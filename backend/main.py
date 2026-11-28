@@ -5425,7 +5425,7 @@ O [amora](@@SITE@@) é o mapa do Pedal Hidrográfico, coletivo de ciclismo urban
 
 ## Mapas históricos de São Paulo
 
-- **Mapa 1850** — mapa histórico de São Paulo, georreferenciado e servido em telhas pelo coletivo. Endereço das telhas (XYZ), pra usar em outros programas: `https://telhas.pedalhidrografi.co/1850/{z}/{x}/{y}.png`.
+- **Mapa 1850** — mapa histórico de São Paulo, georreferenciado, que o coletivo serve em telhas. Endereço das telhas (XYZ), pra usar em outros programas: `https://telhas.pedalhidrografi.co/1850/{z}/{x}/{y}.png`.
 - **SARA 1930** — mosaico das fotos aéreas do levantamento SARA Brasil, de 1930, servido pelo GeoSampa, da Prefeitura de São Paulo (WMS, camada `SaraBrasil_1930`).
 - **Enchente 1929** — a mancha que a cota de 724 metros alcança sobre o relevo de hoje, nas calhas do Tietê, do Pinheiros e do Tamanduateí. É um modelo do coletivo sobre o relevo atual, não um registro da época. Disponível em [GeoJSON](@@SITE@@geo/enchente-1929.geojson).
 

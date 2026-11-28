@@ -29,7 +29,7 @@ O rascunho fica guardado no aparelho: dá para fechar o editor e continuar depoi
 
 No painel '''Camadas''', o grupo ''Mapas históricos e especiais'' tem:
 
-* '''Mapa 1850''': mapa histórico de São Paulo, georreferenciado e servido em telhas pelo coletivo. As mesmas telhas podem ser usadas em outros aplicativos, veja [[Telhas]].
+* '''Mapa 1850''': mapa histórico de São Paulo, georreferenciado, que o coletivo serve em telhas. As mesmas telhas podem ser usadas em outros aplicativos, veja [[Telhas]].
 * '''SARA 1930''': mosaico das fotos aéreas do levantamento SARA Brasil, servido pelo GeoSampa, da Prefeitura de São Paulo.
 * '''Enchente de 1929 (cota 724 m)''': a mancha que a cota de 724 metros alcança sobre o relevo atual, nas calhas do Tietê, do Pinheiros e do Tamanduateí.
 
