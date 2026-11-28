@@ -60,7 +60,8 @@ def first(pattern, text):
 def discover():
     """Uma URL de cada tipo, tirada do próprio site."""
     pages = [("home", "/"), ("Memória", "/memoria"), ("galeria", "/imagens.html"),
-             ("pessoas", "/pessoas.html"), ("censo", "/censo.html")]
+             ("pessoas", "/pessoas.html"), ("censo", "/censo.html"),
+             ("camadas", "/camadas"), ("rotas", "/rotas")]
     _, _, sitemap = get("/sitemap.xml", accept="application/xml")
     tour = first(r"<loc>[^<]*?(/passeio/[^<]+)</loc>", sitemap)
     serie = first(r"<loc>[^<]*?(/serie/[^<]+)</loc>", sitemap)

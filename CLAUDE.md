@@ -524,7 +524,13 @@ ficha, JSON-LD ImageObject/VideoObject), `/imagens/lista/<slug>[/<n>]`
 `/pessoas.html` e `/pessoas/<slug>` (JSON-LD ProfilePage), `/censo.html`
 (tabela de métricas por passeio), `/route/<slug>` (ficha da rota; perdeu o
 `<meta refresh>` — só o script redireciona, então quem não roda JS fica e lê).
-`/memoria`, `/serie/<es>` e `/terms` já eram HTML gerado. Regras:
+`/memoria`, `/serie/<es>` e `/terms` já eram HTML gerado. **`/camadas`** (o que o
+painel de camadas oferece, com os mapas históricos e os endereços das telhas —
+`_LAYERS_MD`, texto à mão que ESPELHA `LAYER_GROUPS`/`OVERLAY_LAYERS` do app.js:
+mudou lá, mude aqui) e **`/rotas`** (índice de todas as rotas salvas, as mesmas
+linhas da home) são páginas próprias, fora do shell (`_doc_page`); `/layers` e
+`/routes` fazem 301 pra elas. As duas estão no sitemap; as `/route/<slug>` NÃO —
+o `location.replace` delas é um redirect pra home pra quem renderiza JS. Regras:
 - **Segurança:** o catálogo é escrito sem auth e os renderers interpolam o
   texto dele cru. `mdhtml` escapa TUDO e só deixa virar link/imagem URL
   relativa ou `http(s)`/`mailto` (`safe_url`); rótulo de link ou célula de

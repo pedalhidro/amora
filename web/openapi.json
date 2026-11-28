@@ -102,6 +102,24 @@
         "responses": {"200": {"$ref": "#/components/responses/HtmlOrMarkdown"}}
       }
     },
+    "/camadas": {
+      "get": {
+        "tags": ["páginas"],
+        "summary": "Camadas do mapa — relevo, águas, transporte e mapas históricos",
+        "description": "HTML ou Markdown: o que o painel de camadas do mapa oferece, com os endereços das telhas reutilizáveis (mapa de 1850, relevo colorido).",
+        "parameters": [{"$ref": "#/components/parameters/format"}],
+        "responses": {"200": {"$ref": "#/components/responses/HtmlOrMarkdown"}}
+      }
+    },
+    "/rotas": {
+      "get": {
+        "tags": ["páginas"],
+        "summary": "Índice das rotas traçadas no editor",
+        "description": "HTML ou Markdown: todas as rotas salvas, mais recentes primeiro, com distância, subida e energia; cada uma linka pra /route/{slug}.",
+        "parameters": [{"$ref": "#/components/parameters/format"}],
+        "responses": {"200": {"$ref": "#/components/responses/HtmlOrMarkdown"}}
+      }
+    },
     "/data/{filename}": {
       "get": {
         "tags": ["dados"],

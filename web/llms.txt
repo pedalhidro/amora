@@ -73,6 +73,11 @@ Fatos rápidos:
   passeios recentes, séries, álbuns e rotas salvas em listas.
 - [Memória Hidrográfica](https://amora.pedalhidrografi.co/memoria): todos
   os passeios com narrativa, mais recentes primeiro.
+- [Camadas](https://amora.pedalhidrografi.co/camadas): o que o mapa
+  sobrepõe — relevo, águas, transporte e os mapas históricos de São Paulo
+  (1850, SARA 1930, enchente de 1929), com os endereços das telhas.
+- [Rotas](https://amora.pedalhidrografi.co/rotas): todas as rotas traçadas
+  no editor, com distância, subida e energia.
 - [Censo](https://amora.pedalhidrografi.co/censo.html): uma tabela com as
   métricas de cada passeio — participantes, energia (kJ), tempos, mídias.
 - [Imagens](https://amora.pedalhidrografi.co/imagens.html): os álbuns e as

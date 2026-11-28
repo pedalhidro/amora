@@ -4573,6 +4573,14 @@ def _build_sitemap_xml(tours_text):
         urls.append("\n".join(lines))
     urls.append(f"  <url>\n    <loc>{escape(SITE_URL)}terms</loc>\n"
                 "    <changefreq>monthly</changefreq>\n  </url>")
+    # /rotas (índice das rotas salvas) e /camadas (documentação das camadas).
+    # As /route/<slug> NÃO entram: a página redireciona por script pra
+    # /#rt=<slug>, e um buscador que renderiza JS a trata como redirect pra
+    # home — o índice é que carrega o texto delas.
+    urls.append(f"  <url>\n    <loc>{escape(SITE_URL)}rotas</loc>\n"
+                "    <changefreq>weekly</changefreq>\n  </url>")
+    urls.append(f"  <url>\n    <loc>{escape(SITE_URL)}camadas</loc>\n"
+                "    <changefreq>monthly</changefreq>\n  </url>")
     for dt, tour_id, title in tours:
         lines = ["  <url>",
                  f"    <loc>{escape(f'{SITE_URL}passeio/{tour_id}')}</loc>"]
@@ -5309,7 +5317,8 @@ def _home_sections_md():
             out += ["", "## Rotas traçadas", "",
                     "Rotas salvas no editor de traçado do amora (as mais recentes "
                     f"de {total}) — cada uma abre no mapa e traz distância, subida e "
-                    "energia estimada:", "", *items]
+                    "energia estimada:", "", *items,
+                    "", f"[Todas as rotas traçadas]({SITE_URL}rotas)."]
     except Exception as e:  # noqa: BLE001
         print(f"[home] rotas salvas falharam: {e}")
 
@@ -5342,7 +5351,10 @@ São Paulo que pedala seguindo rios, córregos e divisores de água. Aqui ficam
 as rotas de todos os passeios, as fotos e os vídeos feitos neles, um editor
 pra traçar rotas (com exportação em GPX) e uma simulação da energia que cada
 pedalada pede, em quilojaules. Tudo é publicado como dados abertos.
-"""
+
+O mapa tem [camadas]({SITE}camadas) de relevo, de águas, de transporte e
+mapas históricos de São Paulo, como o de 1850 e as fotos aéreas de 1930.
+""".replace("{SITE}", SITE_URL)
 
 _HOME_DATA_MD = f"""## Dados abertos
 
@@ -5395,6 +5407,187 @@ def _render_home_html():
             _alternate_links(SITE_URL, turtle=False))
     return _memo(("home-html", version), (_tours_graph(),), build, ttl=120,
                  token=_media_gen())
+
+
+
+# ── Páginas de documentação geradas: /camadas e /rotas ──────────────────────
+# Duas páginas que NÃO são o app: texto que descreve o que o mapa tem, pra
+# quem chega pela busca (ou por um LLM) e não vai abrir o painel de camadas.
+# Seguem a regra do "conteúdo sem JS": um renderer em Markdown, servido cru em
+# Accept: text/markdown e convertido por mdhtml no HTML (_doc_page_html).
+
+# O que o painel de Camadas do app.js oferece (LAYER_GROUPS + OVERLAY_LAYERS),
+# com os rótulos de lá. É texto escrito à mão: mudou um grupo, um rótulo ou a
+# fonte de uma camada no app.js, mude aqui.
+_LAYERS_MD = """# Camadas do mapa do amora
+
+O [amora](@@SITE@@) é o mapa do Pedal Hidrográfico, coletivo de ciclismo urbano da Grande São Paulo que pedala seguindo rios, córregos e divisores de água. Além das rotas dos passeios, o mapa sobrepõe camadas de relevo, de águas, de transporte e mapas históricos de São Paulo. Cada camada pode ser ligada, desligada e ter a opacidade ajustada no painel **Camadas** do mapa, o que permite comparar um mapa antigo com as ruas e o relevo de hoje.
+
+## Mapas históricos de São Paulo
+
+- **Mapa 1850** — mapa histórico de São Paulo, georreferenciado e servido em telhas pelo coletivo. Endereço das telhas (XYZ), pra usar em outros programas: `https://telhas.pedalhidrografi.co/1850/{z}/{x}/{y}.png`.
+- **SARA 1930** — mosaico das fotos aéreas do levantamento SARA Brasil, de 1930, servido pelo GeoSampa, da Prefeitura de São Paulo (WMS, camada `SaraBrasil_1930`).
+- **Enchente 1929** — a mancha que a cota de 724 metros alcança sobre o relevo de hoje, nas calhas do Tietê, do Pinheiros e do Tamanduateí. É um modelo do coletivo sobre o relevo atual, não um registro da época. Disponível em [GeoJSON](@@SITE@@geo/enchente-1929.geojson).
+
+## Relevo e águas
+
+- **Topografia Colorida Grande Sampa** — o relevo da Região Metropolitana de São Paulo em cores, feito pelo coletivo. Telhas: `https://telhas.pedalhidrografi.co/rmsampa-v2/{z}/{x}/{y}.png`.
+- **Relevo Colorido Câmera Topográfica** — elevação em paleta cíclica realçada pela declividade, do mundo todo, servida pela [Câmera Topográfica](https://cameratopo.pedalhidrografi.co/).
+- **Morros e Águas** — rios, córregos, canais e cristas do OpenStreetMap, desenhados sobre o relevo. Cobre a América do Sul.
+
+## Pedal Hidrográfico
+
+- **Rotas do Censo Hidrográfico** — a rota de cada passeio do coletivo. A [Memória Hidrográfica](@@SITE@@memoria) lista todos.
+- **Rotas salvas no Amora** — rotas traçadas no editor do mapa. Veja [todas as rotas](@@SITE@@rotas).
+- **Onde comer (wiki)** — lugares pra comer no caminho, mantidos [no wiki do coletivo](https://pedalhidrografi.co/wiki/Onde_comer).
+- **Imagens contribuídas**, **Vídeo animado** e **Loop de áudio** — fotos, vídeos e sons dos passeios, no lugar onde foram feitos.
+- **Pessoas ao vivo** — quem escolheu compartilhar a própria posição durante um pedal.
+
+## Infraestrutura bicicletável
+
+- **Bicicletários** e **Paraciclos** — onde deixar a bicicleta, com o acesso e o horário.
+- **Ônibus com bicicleta** e **Metrô e trens** — as linhas da Grande São Paulo que levam bicicleta. Os dados destas quatro camadas vêm do [Bici Busão Sampa](https://busao.bicisampa.info/).
+- **Cicloinfra OSM** — ciclovias e ciclofaixas do OpenStreetMap.
+- **Viário OSM** — todas as ruas e caminhos do OpenStreetMap.
+
+## Infraestrutura material
+
+Quatro camadas do [OpenInfraMap](https://openinframap.org/): **Energia**, **Água e esgoto**, **Telecom** e **Petróleo e gás**.
+
+## Mapas base e camadas próprias
+
+- **OpenStreetMap** e **Satélite** são os mapas de fundo.
+- **Custom XYZ** e **Custom WMS** permitem acrescentar ao mapa uma camada de telhas de qualquer endereço.
+
+## Usar estas camadas em outro lugar
+
+As telhas do coletivo (relevo colorido e o mapa de 1850) seguem o padrão XYZ e funcionam em programas como o QGIS e o OsmAnd. O wiki explica como: [Telhas](https://pedalhidrografi.co/wiki/Telhas) e [Como usar mapas no celular](https://pedalhidrografi.co/wiki/Como_usar_mapas_no_celular). Os tiles da Câmera Topográfica têm parâmetros próprios, descritos no [guia dela](https://cameratopo.pedalhidrografi.co/llms.txt).
+"""
+
+_ROUTES_INDEX_MAX = 2000   # teto de segurança da listagem do /rotas
+
+
+def _render_layers_markdown():
+    return _LAYERS_MD.replace("@@SITE@@", SITE_URL)
+
+
+def _render_routes_index_markdown():
+    """/rotas em Markdown: TODAS as rotas salvas (a home lista só as mais
+    recentes), mais novas primeiro, cada uma com distância, subida e energia.
+    Mesmas linhas da home (_saved_routes_md_items)."""
+    items, total = _memo("routes-index", (),
+                         lambda: _saved_routes_md_items(_ROUTES_INDEX_MAX), ttl=120)
+    out = ["# Rotas traçadas no amora", "",
+           "Rotas salvas no editor de traçado do [amora](" + SITE_URL + "), o mapa "
+           "do Pedal Hidrográfico, das mais recentes pras mais antigas. Qualquer "
+           "pessoa pode traçar e salvar uma rota; cada uma abre no mapa e traz "
+           "distância, subida acumulada e a energia estimada da pedalada, em "
+           "quilojaules.", ""]
+    if items:
+        out += [f"## {total} rota{'s' if total != 1 else ''}", "", *items, ""]
+    else:
+        out += ["Nenhuma rota salva ainda.", ""]
+    out += ["## Mais", "",
+            f"- As rotas dos passeios do coletivo ficam na [Memória Hidrográfica]({SITE_URL}memoria).",
+            f"- A mesma lista, em JSON: [saved-routes]({SITE_URL}saved-routes).",
+            f"- Pra traçar uma rota, abra o [mapa]({SITE_URL}) e toque em **Traçar GPX**.",
+            ""]
+    return "\n".join(out)
+
+
+def _doc_page_html(md, title, desc, path):
+    """HTML de uma página de documentação: o Markdown dela convertido por
+    mdhtml, no estilo escuro de /terms e /serie. Página própria (não é o
+    shell do app): não tem o que o service worker pré-cacheia."""
+    import html as _html
+    esc = _html.escape
+    page_url = SITE_URL + path
+    jsonld = _jsonld_tag({
+        "@context": "https://schema.org", "@type": "WebPage",
+        "@id": page_url, "url": page_url, "name": title, "description": desc,
+        "inLanguage": "pt-BR",
+        "isPartOf": {"@id": SITE_URL + "#website"},
+    })
+    body = mdhtml.md_to_html(md, rewrite_url=_site_relative)
+    return f"""<!doctype html><html lang="pt-BR"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{esc(title)}</title>
+<meta name="description" content="{esc(desc)}">
+<link rel="canonical" href="{esc(page_url)}">
+<link rel="alternate" type="text/markdown" href="{esc(page_url)}?format=md">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="amora · Pedal Hidrográfico">
+<meta property="og:title" content="{esc(title)}">
+<meta property="og:description" content="{esc(desc)}">
+<meta property="og:url" content="{esc(page_url)}">
+<meta property="og:image" content="{esc(SITE_URL)}icon-512.png">
+<meta property="og:locale" content="pt_BR">
+<meta name="twitter:card" content="summary">
+{jsonld}
+<base href="/">
+<style>
+{_DOC_PAGE_CSS}
+.wrap{{max-width:720px}}
+nav{{padding:1rem 0 0;font-size:.9rem}}
+h1{{margin-top:1.2rem}}
+h2{{margin:1.8rem 0 .4rem;font-size:1.15rem}}
+ul{{padding-left:1.2rem;color:#c2c6d2}}
+li{{margin:.35rem 0}}
+code{{word-break:break-all}}
+footer{{margin-top:2.5rem;padding-top:1rem;border-top:1px solid #2a2e39}}
+</style></head><body><div class="wrap">
+<nav><a href="/">← amora, o mapa do Pedal Hidrográfico</a></nav>
+<article class="ssr-content">
+{body}
+</article>
+<footer><a href="/">Mapa</a> · <a href="/memoria">Memória Hidrográfica</a> ·
+<a href="/rotas">Rotas</a> · <a href="/camadas">Camadas</a> ·
+<a href="/llms.txt">llms.txt</a> · <a href="https://pedalhidrografi.co/">Pedal Hidrográfico</a></footer>
+</div></body></html>"""
+
+
+def _doc_page(render_md, title, desc, path):
+    """Markdown em Accept: text/markdown (ou ?format=md); senão o HTML."""
+    md = render_md()
+    if _wants_markdown(request):
+        return _markdown_response(md)
+    return _negotiated(Response(_doc_page_html(md, title, desc, path),
+                                mimetype="text/html",
+                                headers={"Cache-Control": "no-cache"}))
+
+
+@app.get("/camadas")
+def layers_page():
+    """As camadas do mapa, descritas em texto — inclusive os mapas históricos
+    de São Paulo (1850, SARA 1930, enchente de 1929) e as telhas reutilizáveis."""
+    return _doc_page(
+        _render_layers_markdown,
+        "Camadas do mapa do amora — relevo, águas e mapas históricos de São Paulo",
+        "As camadas do amora, o mapa do Pedal Hidrográfico: mapa de São Paulo de "
+        "1850, SARA 1930, enchente de 1929, relevo colorido, rios e transporte.",
+        "camadas")
+
+
+@app.get("/rotas")
+def routes_index_page():
+    """Índice de todas as rotas salvas no editor de traçado."""
+    return _doc_page(
+        _render_routes_index_markdown,
+        "Rotas de bicicleta traçadas no amora — Pedal Hidrográfico",
+        "Rotas de bicicleta traçadas no amora, o mapa do Pedal Hidrográfico, com "
+        "distância, subida e energia estimada em quilojaules.",
+        "rotas")
+
+
+# Os nomes em inglês que um link de fora tende a chutar (301: a URL é a pt-BR).
+@app.get("/layers")
+def layers_alias():
+    return redirect("/camadas", code=301)
+
+
+@app.get("/routes")
+def routes_alias():
+    return redirect("/rotas", code=301)
 
 
 def _render_person_markdown(slug, wait=True):
