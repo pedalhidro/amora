@@ -1,0 +1,60 @@
+{{#seo:
+|title=Leva Bici — quais empresas de ônibus, avião, trem e barca aceitam bicicleta
+|description=Leva Bici reúne avaliações de quem levou a bicicleta em ônibus, avião, trem e barca no Brasil, com nota de amigabilidade por empresa e dados abertos.
+}}
+'''Leva Bici''' (escrito ''levabici'' no aplicativo) é um site do [[O que é o Pedal Hidrográfico|Pedal Hidrográfico]] que reúne avaliações de quem levou a bicicleta no transporte coletivo no Brasil: ônibus rodoviário, avião, trem e barca. Cada empresa recebe uma nota de amigabilidade à bicicleta, de 1 a 5, calculada como a média das avaliações. Fica em [https://levabici.pedalhidrografi.co/ levabici.pedalhidrografi.co], é gratuito e não pede cadastro.
+
+Em novembro de 2026 havia 117 avaliações sobre 58 empresas: 50 de ônibus, 3 aéreas, 2 de trem e 3 de barca.
+
+== Quais empresas de ônibus aceitam bicicleta? ==
+
+O ranking [https://levabici.pedalhidrografi.co/onibus Levar bicicleta no ônibus] lista as empresas de ônibus avaliadas, da melhor nota para a pior. Cada empresa tem uma página própria com os relatos, por exemplo a da [https://levabici.pedalhidrografi.co/empresa/1001 1001]. Os relatos dizem o que mais importa na rodoviária:
+
+* se foi preciso desmontar ou embalar a bicicleta;
+* se houve cobrança, e de quanto;
+* se foi preciso pedir autorização;
+* se a viagem foi tranquila ou estressante.
+
+As avaliações contam o que aconteceu com quem viajou, e a prática pode variar de uma viagem para outra; vale confirmar com a empresa antes de embarcar.
+
+== E no avião, no trem e na barca? ==
+
+Há um ranking para cada modal:
+
+* [https://levabici.pedalhidrografi.co/aviao Levar bicicleta no avião]
+* [https://levabici.pedalhidrografi.co/trem Levar bicicleta no trem]
+* [https://levabici.pedalhidrografi.co/barca Levar bicicleta na barca]
+
+Para ônibus urbano, metrô e trem dentro da Grande São Paulo, o aplicativo certo é o [https://busao.bicisampa.info/ Bici Busão Sampa].
+
+== Como avaliar uma viagem? ==
+
+# Abra o [https://levabici.pedalhidrografi.co/ Leva Bici] e toque em '''＋ nova avaliação'''.
+# Escolha a empresa (ou cadastre uma nova), diga de onde para onde foi a viagem e responda às perguntas.
+# Salve. A avaliação entra na hora e pode ser editada depois.
+
+O Leva Bici funciona como um wiki: qualquer pessoa cria, edita e apaga avaliações, sem conta, e toda mudança fica guardada no histórico. Relatos sem assinatura aparecem como anônimos.
+
+== Onde tem o mapa? ==
+
+* A aba '''mapa''' do aplicativo desenha os trajetos avaliados, coloridos pela nota da empresa.
+* O [https://levabici.pedalhidrografi.co/mapa-onibus/ mapa dos ônibus rodoviários do Brasil] mostra as linhas de cada empresa, com as estradas coloridas pela nota.
+
+== De onde vêm os dados? ==
+
+As primeiras avaliações, de 35 empresas de ônibus, foram derivadas do artigo [https://pt.wikivoyage.org/wiki/Bicicletas_como_Bagagem_em_%C3%94nibus_Rodovi%C3%A1rios_do_Brasil Bicicletas como Bagagem em Ônibus Rodoviários do Brasil], do Wikivoyage (CC BY-SA 4.0), e aparecem marcadas com o selo ''fonte''. As demais foram enviadas direto por quem viajou.
+
+== Os dados são abertos? ==
+
+Sim. Tudo é um grafo RDF, validado por SHACL:
+
+* [https://levabici.pedalhidrografi.co/data/reviews.ttl reviews.ttl], todas as empresas e avaliações
+* [https://levabici.pedalhidrografi.co/data/vocab.ttl vocab.ttl], o vocabulário
+* [https://levabici.pedalhidrografi.co/llms.txt llms.txt], guia do site para agentes e modelos de linguagem
+
+O código é livre (AGPL-3.0) e está em [https://github.com/pedalhidro/levabici github.com/pedalhidro/levabici].
+
+== Veja também ==
+
+* [[Aplicativos]]
+* [[Amora]]

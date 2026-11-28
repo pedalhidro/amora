@@ -1,0 +1,46 @@
+{{#seo:
+|title=Bici Busão Sampa — ônibus, metrô e trem que levam bicicleta em São Paulo
+|description=Bici Busão Sampa é um mapa ao vivo dos ônibus, do metrô e dos trens da Grande São Paulo que levam bicicleta, e dos bicicletários e paraciclos da região.
+}}
+'''Bici Busão Sampa''' é um mapa ao vivo dos ônibus, do metrô e dos trens da Grande São Paulo que levam bicicleta, e dos lugares onde deixar a bici. Para a hora em que você abre o mapa, ele mostra em quais linhas a bicicleta está liberada. Fica em [https://busao.bicisampa.info/ busao.bicisampa.info], é gratuito, não pede cadastro e pode ser instalado no celular.
+
+== Posso levar a bicicleta no metrô e no trem? ==
+
+Depende da linha, do dia e do horário. O mapa desenha cada linha de metrô e de trem na cor da situação da bicicleta naquele momento:
+
+* '''verde''': bicicleta liberada;
+* '''amarelo''': a linha opera, mas está fora do horário da bicicleta;
+* '''vermelho''': a linha está fechada ou paralisada.
+
+A cor sai dos horários de operação, das regras de cada operadora (Metrô, CPTM, ViaQuatro, ViaMobilidade) e da situação das linhas ao vivo.
+
+== Quais ônibus levam bicicleta em São Paulo? ==
+
+* '''Ônibus da SPTrans''': só os superarticulados de 23 metros têm suporte para bicicleta (Portaria SMT 32/2016). O mapa mostra a posição ao vivo de cada um e o itinerário da linha. Os superarticulados elétricos não têm suporte e ficam de fora.
+* '''Seletivos da EMTU''': nas linhas seletivas intermunicipais a bicicleta vai no bagageiro, se houver espaço. A EMTU não publica regra nem horário para bicicletas nesses ônibus, então vale confirmar com o motorista.
+
+== Onde deixar a bicicleta? ==
+
+O mapa traz os bicicletários e paraciclos dos 39 municípios da Região Metropolitana, a partir do OpenStreetMap e do GeoSampa, com a cor indicando o acesso naquele momento:
+
+* '''verde''': livre, gratuito e sem cadastro;
+* '''azul''': gratuito, com cadastro no local (é o caso dos bicicletários de estações e terminais);
+* '''rosa''': pago;
+* '''cinza''': só clientes ou pessoas autorizadas;
+* '''vermelho''': fechado agora.
+
+== De onde vêm os dados? ==
+
+SPTrans (posições ao vivo pelo Olho Vivo, linhas e horários), EMTU, a situação das linhas de metrô e trem, GeoSampa (Prefeitura de São Paulo) e OpenStreetMap. As camadas do mapa são refeitas toda semana e podem ser reutilizadas; a lista dos arquivos está em [https://busao.bicisampa.info/llms.txt busao.bicisampa.info/llms.txt].
+
+O código é livre (GPL-3.0) e está em [https://github.com/pedalhidro/bicibusaosampa github.com/pedalhidro/bicibusaosampa].
+
+== E para viajar para fora de São Paulo? ==
+
+Para ônibus rodoviário, avião, trem e barca, o [https://levabici.pedalhidrografi.co/ Leva Bici] reúne avaliações de quem levou a bicicleta, com nota por empresa. É um dos [https://pedalhidrografi.co/wiki/Aplicativos aplicativos do Pedal Hidrográfico], assim como o [https://amora.pedalhidrografi.co/ Amora], que usa as camadas deste mapa.
+
+== Veja também ==
+
+* [[História da Bicicleta em São Paulo]]
+* [[Massa Crítica]]
+* [https://pedalhidrografi.co/ Wiki do Pedal Hidrográfico]

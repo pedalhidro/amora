@@ -1,0 +1,5 @@
+== Algumas coisas ==
+
+* [[Notícias]]
+* [[Bici Busão Sampa]]: mapa ao vivo dos ônibus, metrô e trens que levam bicicleta ([https://busao.bicisampa.info abrir o mapa])
+* [https://pedalhidrografi.co/ Pedal Hidrográfico]: wiki do coletivo que pedala seguindo rios e morros, e os [https://pedalhidrografi.co/wiki/Aplicativos aplicativos] dele

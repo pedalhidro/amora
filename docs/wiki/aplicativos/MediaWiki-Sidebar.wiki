@@ -1,0 +1,17 @@
+* navigation
+** mainpage|mainpage-description
+** recentchanges-url|recentchanges
+** randompage-url|randompage
+** helppage|help-mediawiki
+* Aplicativos
+** https://amora.pedalhidrografi.co/|Amora
+** https://levabici.pedalhidrografi.co/|Leva Bici
+** https://cameratopo.pedalhidrografi.co/|Câmera Topográfica
+** https://simujaules.pedalhidrografi.co/|Simujaules
+** Aplicativos|Todos os aplicativos
+* Outros lugares
+** https://bicisampa.info/|Bicicleta em São Paulo (wiki)
+** https://busao.bicisampa.info/|Bici Busão Sampa
+* SEARCH
+* TOOLBOX
+* LANGUAGES

@@ -1,0 +1,63 @@
+{{#seo:
+|title=Aplicativos do Pedal Hidrográfico
+|description=Os aplicativos livres do Pedal Hidrográfico: Amora (mapa dos passeios), Leva Bici (bicicleta no transporte coletivo), Câmera Topográfica (relevo), Simujaules e outros.
+}}
+Os '''aplicativos do Pedal Hidrográfico''' são ferramentas livres, feitas pelo coletivo, para planejar, registrar e entender pedais a partir do relevo e das águas. Todos rodam no navegador, funcionam no celular e têm o código aberto.
+
+{| class="wikitable"
+! Aplicativo !! Para que serve !! Endereço !! Página no wiki
+|-
+| '''Amora'''
+| Mapa dos passeios do coletivo: rotas, fotos, vídeos, editor de traçado com exportação em GPX e a energia de cada pedal em [[Quilojaules|quilojaules]]
+| [https://amora.pedalhidrografi.co/ amora.pedalhidrografi.co]
+| [[Amora]]
+|-
+| '''Leva Bici'''
+| Avaliações de quem levou a bicicleta em ônibus, avião, trem e barca no Brasil, com nota por empresa
+| [https://levabici.pedalhidrografi.co/ levabici.pedalhidrografi.co]
+| [[Leva Bici]]
+|-
+| '''Câmera Topográfica'''
+| Mapa de relevo em paleta cíclica realçada pela declividade, do mundo todo, com tiles XYZ abertos
+| [https://cameratopo.pedalhidrografi.co/ cameratopo.pedalhidrografi.co]
+| [[Camera Topográfica]]
+|-
+| '''Simujaules'''
+| Simulador bici-geo-energético: calcula a energia mínima para pedalar de um ponto a qualquer outro sobre um modelo de elevação
+| [https://simujaules.pedalhidrografi.co/ simujaules.pedalhidrografi.co]
+| [[Simujaules]]
+|-
+| '''Feira Hidrográfica'''
+| Quadro de avisos da comunidade: ofertas e procuras
+| [https://feira.pedalhidrografi.co/ feira.pedalhidrografi.co]
+|
+|-
+| '''Bici Busão Sampa'''
+| Mapa ao vivo dos ônibus, metrô e trens da Grande São Paulo que levam bicicleta, e dos bicicletários
+| [https://busao.bicisampa.info/ busao.bicisampa.info]
+| [https://bicisampa.info/wiki/Bici_Busão_Sampa no wiki Bicicleta no Sítio Urbano de São Paulo]
+|}
+
+== Qual aplicativo usar? ==
+
+* '''Quero ver por onde o Pedal Hidrográfico já passou''' → [[Amora]], na lista de rotas ou na [https://amora.pedalhidrografi.co/memoria Memória Hidrográfica].
+* '''Quero traçar uma rota e saber quanto esforço ela pede''' → [[Amora]] (botão ''Traçar GPX'').
+* '''Quero saber se uma empresa de ônibus aceita bicicleta''' → [[Leva Bici]].
+* '''Quero levar a bici no ônibus, no metrô ou no trem em São Paulo''' → [https://busao.bicisampa.info/ Bici Busão Sampa].
+* '''Quero enxergar morros, vales e várzeas de qualquer lugar''' → [[Camera Topográfica|Câmera Topográfica]].
+* '''Quero usar o relevo colorido no meu aplicativo de mapas''' → [[Telhas]] e [[Como usar mapas no celular]].
+
+== Dados abertos ==
+
+Os aplicativos publicam o que sabem em formatos abertos, e cada um tem um guia para agentes e modelos de linguagem em <code>/llms.txt</code>:
+
+* Amora: [https://amora.pedalhidrografi.co/llms.txt llms.txt], [https://amora.pedalhidrografi.co/data/tours.ttl passeios em RDF/Turtle], [https://amora.pedalhidrografi.co/feed.xml feed RSS]
+* Leva Bici: [https://levabici.pedalhidrografi.co/llms.txt llms.txt], [https://levabici.pedalhidrografi.co/data/reviews.ttl avaliações em RDF/Turtle]
+* Câmera Topográfica: [https://cameratopo.pedalhidrografi.co/llms.txt llms.txt]
+
+== Veja também ==
+
+* [[Telhas]]
+* [[Mapas]]
+* [[Quilojaules]]
+* [[O que é o Pedal Hidrográfico]]

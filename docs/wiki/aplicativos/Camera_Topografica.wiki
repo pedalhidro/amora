@@ -1,0 +1,87 @@
+{{#seo:
+|title=Câmera Topográfica — mapa de relevo em paleta cíclica e tiles XYZ
+|description=Câmera Topográfica é o mapa de relevo do Pedal Hidrográfico: elevação em paleta cíclica realçada pela declividade, do mundo todo, com tiles XYZ para QGIS e OsmAnd.
+}}
+A '''Câmera Topográfica''' é um mapa de relevo do [[O que é o Pedal Hidrográfico|Pedal Hidrográfico]] em que a elevação vira cor por uma paleta cíclica e a declividade escurece as encostas. O resultado destaca morros, vales, várzeas e divisores de água de um jeito que um mapa de ruas não mostra. Fica em [https://cameratopo.pedalhidrografi.co/ cameratopo.pedalhidrografi.co], cobre o mundo todo e também serve as imagens como telhas (''tiles'') XYZ, para usar em outros programas.
+
+A primeira versão é um aplicativo do Google Earth Engine, que continua no ar em [https://japucoisas.projects.earthengine.app/view/camera-topografica japucoisas.projects.earthengine.app/view/camera-topografica].
+
+== Como funciona? ==
+
+* A '''elevação''' é mapeada para a paleta cíclica ''cmocean.phase''. Por ser cíclica, a paleta pode se repetir várias vezes ao longo da faixa de altitude, o que funciona como curvas de nível coloridas.
+* A '''declividade''' multiplica a cor por um realce do branco ao preto: quanto mais íngreme, mais escuro.
+* A faixa de elevação pode ser ajustada à mão ou seguir automaticamente o que está na tela.
+
+== Qual a cobertura e a resolução? ==
+
+{| class="wikitable"
+! Fonte !! Cobertura !! Resolução
+|-
+| FABDEM || Global || cerca de 30 m
+|-
+| DEM de São Paulo || Região de São Paulo || cerca de 5 m
+|-
+| FABDEM pelo Google Earth Engine (padrão do aplicativo) || Global || cerca de 30 m
+|}
+
+Veja também [[Disponibilidade de Modelos Digitais de Terreno no Brasil]].
+
+== O que dá para fazer no aplicativo? ==
+
+* Ajustar elevação mínima e máxima, declive máximo, gama, número de ciclos da paleta e opacidade.
+* Ligar camadas de contexto do Earth Engine, como MapBiomas, luzes noturnas, aridez, densidade populacional e rios.
+* Desenhar pontos, linhas e polígonos com medidas de comprimento e área, e exportar em GeoJSON.
+* Girar o mapa e instalar como aplicativo no celular.
+* Compartilhar qualquer configuração: a vista, os parâmetros e as camadas ficam no endereço da página.
+
+== Como usar as telhas no QGIS, no OsmAnd e em outros programas? ==
+
+O endereço das telhas segue o padrão XYZ:
+
+<code><nowiki>https://cameratopo.pedalhidrografi.co/{z}/{x}/{y}.png</nowiki></code>
+
+O jeito mais fácil de obter o endereço com os parâmetros da vista atual é o botão '''Copiar URL telhas (Topocor)''' do aplicativo.
+
+* '''QGIS''': no painel ''Navegador'', clique com o botão direito em ''XYZ Tiles'', escolha ''Nova conexão'' e cole o endereço. Há um passo a passo de renderização própria em [[Como renderizar mapas topográficos no QGIS]].
+* '''OsmAnd e outros aplicativos de celular''': veja [[Como usar mapas no celular]].
+* '''Aplicativos de rotas no computador''': veja [[Como usar mapas personalizados nos aplicativos de rotas no computador]].
+
+=== Parâmetros ===
+
+{| class="wikitable"
+! Parâmetro !! O que faz !! Padrão
+|-
+| <code>dem</code> || Fonte da elevação: <code>fabdem</code>, <code>sp</code> ou <code>ee</code> || <code>fabdem</code>
+|-
+| <code>elevMin</code> || Elevação, em metros, no começo da paleta || <code>auto</code>
+|-
+| <code>elevMax</code> || Elevação, em metros, no fim da paleta || <code>auto</code>
+|-
+| <code>slopeMax</code> || Declividade (m/m) que satura em preto || <code>auto</code>
+|-
+| <code>slopeGamma</code> || Gama do realce de declividade || <code>1.2</code>
+|-
+| <code>cycles</code> || Quantas vezes a paleta se repete na faixa, de 1 a 16 || <code>1</code>
+|}
+
+Exemplo, com a paleta repetida quatro vezes entre 700 e 1100 metros sobre o DEM de São Paulo:
+
+<code><nowiki>https://cameratopo.pedalhidrografi.co/{z}/{x}/{y}.png?dem=sp&elevMin=700&elevMax=1100&cycles=4</nowiki></code>
+
+Os valores precisam ser os mesmos em todas as telhas de um mapa; por isso vão no endereço. Fora da cobertura da fonte escolhida, a telha sai transparente.
+
+== Fontes e licenças ==
+
+* FABDEM (Hawker e Neal, Universidade de Bristol): CC BY-NC-SA 4.0.
+* Camadas de contexto: MapBiomas, VIIRS, WorldPop, HydroSHEDS e Global Aridity Index, pelo Google Earth Engine.
+* Mapa base: © colaboradores do OpenStreetMap.
+* Código: livre (AGPL-3.0), em [https://github.com/pedalhidro/cameratopo github.com/pedalhidro/cameratopo].
+
+Um guia do site para agentes e modelos de linguagem está em [https://cameratopo.pedalhidrografi.co/llms.txt llms.txt].
+
+== Veja também ==
+
+* [[Aplicativos]]
+* [[Telhas]]
+* [[Mapas]]
+* [[Amora]], que usa a Câmera Topográfica como camada

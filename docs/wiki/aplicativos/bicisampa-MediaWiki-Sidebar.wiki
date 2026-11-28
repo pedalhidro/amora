@@ -1,0 +1,15 @@
+* navigation
+** mainpage|mainpage-description
+** recentchanges-url|recentchanges
+** randompage-url|randompage
+** helppage|help-mediawiki
+* Ferramentas da bici
+** https://busao.bicisampa.info/|Bici Busão Sampa
+** Bici Busão Sampa|Sobre o Bici Busão
+** https://levabici.pedalhidrografi.co/|Leva Bici
+* Outros lugares
+** https://pedalhidrografi.co/|Pedal Hidrográfico (wiki)
+** https://amora.pedalhidrografi.co/|Amora
+* SEARCH
+* TOOLBOX
+* LANGUAGES

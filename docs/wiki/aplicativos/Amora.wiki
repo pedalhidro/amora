@@ -1,0 +1,91 @@
+{{#seo:
+|title=Amora — o mapa dos passeios do Pedal Hidrográfico
+|description=Amora é o mapa do Pedal Hidrográfico: rotas de todos os passeios, fotos, vídeos, editor de traçado com GPX, energia em quilojaules e mapas históricos de São Paulo.
+}}
+[[Arquivo:Ajudante-carto-energia.png|miniaturadaimagem|Amora, a ajudante cartográfica-energética de passeios]]
+
+'''Amora''' é o mapa do [[O que é o Pedal Hidrográfico|Pedal Hidrográfico]], coletivo de ciclismo urbano da Grande São Paulo que pedala seguindo rios, córregos e divisores de água. O aplicativo reúne as rotas de todos os passeios, as fotos e os vídeos feitos neles, um editor para traçar rotas com exportação em GPX e uma estimativa da energia que cada pedal pede, em [[Quilojaules|quilojaules]]. Fica em [https://amora.pedalhidrografi.co/ amora.pedalhidrografi.co], é gratuito, não pede cadastro e pode ser instalado no celular.
+
+O nome completo é ''amora: ajudante bicigeoenergético''.
+
+== O que dá para fazer no Amora ==
+
+* '''Ver os passeios.''' Cada passeio tem a sua página, com rota, data, narrativa, energia e fotos. Em novembro de 2026 eram mais de 130. A [https://amora.pedalhidrografi.co/memoria Memória Hidrográfica] lista todos, do mais recente ao mais antigo.
+* '''Ver fotos e vídeos no mapa''', no lugar onde foram feitos, e em [https://amora.pedalhidrografi.co/imagens.html álbuns].
+* '''Traçar uma rota''' clicando no mapa, com perfil de elevação e estimativa de energia, e exportar em GPX para o ciclocomputador ou para outro aplicativo.
+* '''Sobrepor camadas''': relevo colorido, rios e morros, ciclovias, metrô e trens, ônibus que levam bicicleta, bicicletários, mapas históricos.
+* '''Acompanhar um pedal ao vivo''': quem quiser pode compartilhar a própria posição por algumas horas, com um apelido.
+* '''Baixar os dados.''' Todo o acervo é publicado como dados abertos.
+
+== Como traçar uma rota e exportar o GPX? ==
+
+# Abra o [https://amora.pedalhidrografi.co/ Amora] e toque em '''Traçar GPX'''.
+# Toque no mapa para colocar os pontos. Os pontos podem ser ligados em linha reta, pelo caminho de menor energia sobre o viário ou pelo de menor energia sobre o terreno. O aplicativo mostra a distância, a subida e a energia estimada.
+# Ao terminar, abra '''Salvar''' e escolha '''Exportar GPX''' para baixar o arquivo, ou salve no servidor para ganhar um link com o nome da rota.
+
+O rascunho fica guardado no aparelho: dá para fechar o editor e continuar depois.
+
+== Como ver o mapa de São Paulo de 1850 e outros mapas históricos? ==
+
+No painel '''Camadas''', o grupo ''Mapas históricos e especiais'' tem:
+
+* '''Mapa 1850''': mapa histórico de São Paulo, georreferenciado e servido em telhas pelo coletivo. As mesmas telhas podem ser usadas em outros aplicativos, veja [[Telhas]].
+* '''SARA 1930''': mosaico das fotos aéreas do levantamento SARA Brasil, servido pelo GeoSampa, da Prefeitura de São Paulo.
+* '''Enchente de 1929 (cota 724 m)''': a mancha que a cota de 724 metros alcança sobre o relevo atual, nas calhas do Tietê, do Pinheiros e do Tamanduateí.
+
+Cada camada tem um controle de opacidade, o que permite comparar o mapa antigo com as ruas e o relevo de hoje.
+
+== O que são os quilojaules de um passeio? ==
+
+O Amora descreve a dificuldade de um pedal pela energia que ele pede, e não só pela distância. A conta leva em consideração a distância e as subidas, e o resultado cai numa das faixas explicadas em [[Quilojaules]], de ''De boa'' a ''Insano''. Quando alguém grava o passeio com GPS, a energia medida aparece ao lado da estimada.
+
+== Quais camadas o mapa tem? ==
+
+{| class="wikitable"
+! Grupo no painel !! Camadas
+|-
+| Pedal Hidrográfico
+| Rotas dos passeios, rotas salvas, Topografia Colorida Grande Sampa, Câmera Topográfica, Morros e Águas, Onde comer
+|-
+| Infraestrutura bicicletável
+| Bicicletários, paraciclos, ônibus com bicicleta, metrô e trens, cicloinfraestrutura e viário do OpenStreetMap
+|-
+| Infraestrutura material
+| Energia, água e esgoto, telecomunicações, petróleo e gás (OpenInfraMap)
+|-
+| Mapas históricos e especiais
+| Mapa 1850, SARA 1930, Enchente de 1929
+|-
+| Mapas base
+| OpenStreetMap, satélite
+|}
+
+As camadas de transporte e de bicicletários vêm do [https://busao.bicisampa.info/ Bici Busão Sampa]. O relevo colorido é o mesmo descrito em [[Telhas]] e em [[Camera Topográfica|Câmera Topográfica]].
+
+== Endereços úteis ==
+
+* [https://amora.pedalhidrografi.co/ Mapa]
+* [https://amora.pedalhidrografi.co/memoria Memória Hidrográfica], todos os passeios com narrativa
+* [https://amora.pedalhidrografi.co/serie/PH Série PH], as edições numeradas do Pedal Hidrográfico
+* [https://amora.pedalhidrografi.co/imagens.html Imagens], álbuns de fotos e vídeos
+* [https://amora.pedalhidrografi.co/censo.html Censo], a tabela com as métricas de cada passeio
+* [https://amora.pedalhidrografi.co/feed.xml Feed RSS] dos passeios
+
+== Os dados são abertos? ==
+
+Sim. Passeios, fotos e vídeos são descritos em RDF/Turtle e podem ser baixados:
+
+* [https://amora.pedalhidrografi.co/data/tours.ttl tours.ttl], o catálogo de passeios
+* [https://amora.pedalhidrografi.co/data/images.ttl images.ttl], fotos e vídeos
+* [https://amora.pedalhidrografi.co/data/data_graphs.ttl manifesto] com todos os arquivos
+* [https://amora.pedalhidrografi.co/llms.txt llms.txt], guia do site para agentes e modelos de linguagem
+
+Cada página do Amora também responde em Markdown, acrescentando <code>?format=md</code> ao endereço. Fotos e vídeos são, em geral, licenciados em CC BY-SA 4.0; cada item informa a própria licença. O código é livre (AGPL-3.0) e está em [https://github.com/pedalhidro/amora github.com/pedalhidro/amora].
+
+== Veja também ==
+
+* [[Aplicativos]]
+* [[Quilojaules]]
+* [[Como preparar passeios]]
+* [[Telhas]]
+* [[Simujaules]]
