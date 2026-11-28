@@ -49,6 +49,8 @@ As primeiras avaliações, de 35 empresas de ônibus, foram derivadas do artigo 
 Sim. Tudo é um grafo RDF, validado por SHACL:
 
 * [https://levabici.pedalhidrografi.co/data/reviews.ttl reviews.ttl], todas as empresas e avaliações
+* [https://levabici.pedalhidrografi.co/data/reviews.json reviews.json], o mesmo conteúdo em JSON
+* [https://levabici.pedalhidrografi.co/llms-full.txt llms-full.txt], uma tabela com todas as empresas e os relatos de cada uma
 * [https://levabici.pedalhidrografi.co/data/vocab.ttl vocab.ttl], o vocabulário
 * [https://levabici.pedalhidrografi.co/llms.txt llms.txt], guia do site para agentes e modelos de linguagem
 

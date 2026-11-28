@@ -40,7 +40,7 @@ O endereço das telhas segue o padrão XYZ:
 
 <code><nowiki>https://cameratopo.pedalhidrografi.co/{z}/{x}/{y}.png</nowiki></code>
 
-O jeito mais fácil de obter o endereço com os parâmetros da vista atual é o botão '''Copiar URL telhas (Topocor)''' do aplicativo.
+A [https://cameratopo.pedalhidrografi.co/docs documentação das telhas] traz todos os parâmetros e exemplos. O jeito mais fácil de obter o endereço com os parâmetros da vista atual é o botão '''Copiar URL telhas (Topocor)''' do aplicativo.
 
 * '''QGIS''': no painel ''Navegador'', clique com o botão direito em ''XYZ Tiles'', escolha ''Nova conexão'' e cole o endereço. Há um passo a passo de renderização própria em [[Como renderizar mapas topográficos no QGIS]].
 * '''OsmAnd e outros aplicativos de celular''': veja [[Como usar mapas no celular]].

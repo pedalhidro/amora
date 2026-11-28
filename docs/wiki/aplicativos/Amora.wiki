@@ -33,7 +33,7 @@ No painel '''Camadas''', o grupo ''Mapas históricos e especiais'' tem:
 * '''SARA 1930''': mosaico das fotos aéreas do levantamento SARA Brasil, servido pelo GeoSampa, da Prefeitura de São Paulo.
 * '''Enchente de 1929 (cota 724 m)''': a mancha que a cota de 724 metros alcança sobre o relevo atual, nas calhas do Tietê, do Pinheiros e do Tamanduateí.
 
-Cada camada tem um controle de opacidade, o que permite comparar o mapa antigo com as ruas e o relevo de hoje.
+Cada camada tem um controle de opacidade, o que permite comparar o mapa antigo com as ruas e o relevo de hoje. A página [https://amora.pedalhidrografi.co/camadas Camadas do mapa] descreve todas, com o endereço das telhas.
 
 == O que são os quilojaules de um passeio? ==
 
@@ -66,6 +66,8 @@ As camadas de transporte e de bicicletários vêm do [https://busao.bicisampa.in
 
 * [https://amora.pedalhidrografi.co/ Mapa]
 * [https://amora.pedalhidrografi.co/memoria Memória Hidrográfica], todos os passeios com narrativa
+* [https://amora.pedalhidrografi.co/camadas Camadas do mapa], o que o mapa sobrepõe
+* [https://amora.pedalhidrografi.co/rotas Rotas], todas as rotas traçadas no editor
 * [https://amora.pedalhidrografi.co/serie/PH Série PH], as edições numeradas do Pedal Hidrográfico
 * [https://amora.pedalhidrografi.co/imagens.html Imagens], álbuns de fotos e vídeos
 * [https://amora.pedalhidrografi.co/censo.html Censo], a tabela com as métricas de cada passeio

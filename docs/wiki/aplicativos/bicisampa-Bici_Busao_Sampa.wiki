@@ -12,7 +12,7 @@ Depende da linha, do dia e do horário. O mapa desenha cada linha de metrô e de
 * '''amarelo''': a linha opera, mas está fora do horário da bicicleta;
 * '''vermelho''': a linha está fechada ou paralisada.
 
-A cor sai dos horários de operação, das regras de cada operadora (Metrô, CPTM, ViaQuatro, ViaMobilidade) e da situação das linhas ao vivo.
+A cor sai dos horários de operação, das regras de cada operadora (Metrô, CPTM, ViaQuatro, ViaMobilidade) e da situação das linhas ao vivo. A regra em vigor e a lista das linhas estão em [https://busao.bicisampa.info/sobre busao.bicisampa.info/sobre].
 
 == Quais ônibus levam bicicleta em São Paulo? ==
 

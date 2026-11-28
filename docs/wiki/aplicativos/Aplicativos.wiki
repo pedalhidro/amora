@@ -53,7 +53,7 @@ Os aplicativos publicam o que sabem em formatos abertos, e cada um tem um guia p
 
 * Amora: [https://amora.pedalhidrografi.co/llms.txt llms.txt], [https://amora.pedalhidrografi.co/data/tours.ttl passeios em RDF/Turtle], [https://amora.pedalhidrografi.co/feed.xml feed RSS]
 * Leva Bici: [https://levabici.pedalhidrografi.co/llms.txt llms.txt], [https://levabici.pedalhidrografi.co/data/reviews.ttl avaliações em RDF/Turtle]
-* Câmera Topográfica: [https://cameratopo.pedalhidrografi.co/llms.txt llms.txt]
+* Câmera Topográfica: [https://cameratopo.pedalhidrografi.co/llms.txt llms.txt], [https://cameratopo.pedalhidrografi.co/docs documentação das telhas]
 
 == Veja também ==
 
