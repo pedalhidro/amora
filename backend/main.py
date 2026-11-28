@@ -5359,6 +5359,21 @@ Markdown (`?format=md`) e, quando descreve uma coisa do acervo, em Turtle
 """
 
 
+# Os outros apps do coletivo, com <a href> de verdade no HTML que os
+# buscadores leem: é o caminho de descoberta deles (o busão não tinha link de
+# página nenhuma — só strings dentro do app.js). A mesma lista vai no
+# llms.txt, que é a home em Markdown; mudou aqui, mude lá.
+_HOME_SIBLINGS_MD = """## Outros mapas e ferramentas do coletivo
+
+- [levabici](https://levabici.pedalhidrografi.co/) — avaliações de quem levou a bicicleta em ônibus, avião, trem e barca no Brasil
+- [Câmera Topográfica](https://cameratopo.pedalhidrografi.co/) — relevo em paleta cíclica realçada pela declividade, com tiles XYZ abertos
+- [Simujaules](https://simujaules.pedalhidrografi.co/) — simulador de campos de energia do pedalar sobre modelos de elevação
+- [Bici Busão Sampa](https://busao.bicisampa.info/) — mapa ao vivo dos ônibus, metrô e trens da Grande São Paulo que levam bicicleta
+- [Wiki do Pedal Hidrográfico](https://pedalhidrografi.co/) — o que é o coletivo, tutoriais e mapas
+- [Bicicleta no Sítio Urbano de São Paulo](https://bicisampa.info/) — wiki sobre a bicicleta em São Paulo
+"""
+
+
 def _render_home_html():
     """index.html com o conteúdo da home pra quem não roda JS: a
     apresentação + o acervo em listas (_home_sections_md) + os ponteiros pros
@@ -5372,7 +5387,8 @@ def _render_home_html():
     version, shell = _shell("index.html")
 
     def build():
-        md = _HOME_INTRO_MD + "\n" + _home_sections_md() + "\n" + _HOME_DATA_MD
+        md = (_HOME_INTRO_MD + "\n" + _home_sections_md() + "\n"
+              + _HOME_DATA_MD + "\n" + _HOME_SIBLINGS_MD)
         return _ssr_inject(
             shell, _ssr_article(md, "tour-article", "tour-article ssr-content",
                                 kind="home"),

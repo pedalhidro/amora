@@ -89,6 +89,22 @@ Fatos rápidos:
 - [/.well-known/api-catalog](https://amora.pedalhidrografi.co/.well-known/api-catalog):
   catálogo de APIs (RFC 9727, linkset JSON).
 
+## Outros mapas e ferramentas do coletivo
+
+- [levabici](https://levabici.pedalhidrografi.co/): avaliações de quem levou
+  a bicicleta em ônibus, avião, trem e barca no Brasil (tem o próprio llms.txt).
+- [Câmera Topográfica](https://cameratopo.pedalhidrografi.co/): relevo em
+  paleta cíclica realçada pela declividade, com tiles XYZ abertos (tem o
+  próprio llms.txt).
+- [Simujaules](https://simujaules.pedalhidrografi.co/): simulador de campos
+  de energia do pedalar sobre modelos de elevação.
+- [Bici Busão Sampa](https://busao.bicisampa.info/): mapa ao vivo dos ônibus,
+  metrô e trens da Grande São Paulo que levam bicicleta.
+- [Wiki do Pedal Hidrográfico](https://pedalhidrografi.co/): o que é o
+  coletivo, tutoriais e mapas.
+- [Bicicleta no Sítio Urbano de São Paulo](https://bicisampa.info/): wiki
+  sobre a bicicleta em São Paulo.
+
 ## Opcional
 
 - [Instagram do coletivo](https://www.instagram.com/pedalhidrografico/)
