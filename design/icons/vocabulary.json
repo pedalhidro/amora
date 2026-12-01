@@ -163,6 +163,18 @@
     "check": {
       "name": "check",
       "description": "Concluir."
+    },
+    "live": {
+      "name": "broadcast",
+      "description": "Passeio vigente e pessoas ao vivo (tela de boas-vindas)."
+    },
+    "bike-parking": {
+      "name": "parking-circle",
+      "description": "Bicicletários e paraciclos (tela de boas-vindas)."
+    },
+    "map": {
+      "name": "map",
+      "description": "Abrir o mapa como estava (tela de boas-vindas)."
     }
   }
 }

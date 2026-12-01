@@ -25,6 +25,11 @@ Wait ~2.5 s after `goto` (waitUntil: 'domcontentloaded') for app boot
 
 ## Gotchas
 
+- **The welcome screen (`#welcome-modal`) opens on every fresh load** and
+  covers the map (the background is `inert`). Scripted flows that aren't
+  about it should load `/?welcome=0`; otherwise click
+  `button[data-intent="none"]` first. It also stays closed on deep links and
+  on a same-tab reload.
 - **Chromium cannot CONNECT through the remote session's egress proxy** (curl
   can; the browser gets ERR_CONNECTION_RESET on every external host — tiles,
   OSRM, Photon, jsdelivr). Playwright's `proxy:` option doesn't help. For
@@ -50,4 +55,4 @@ Wait ~2.5 s after `goto` (waitUntil: 'domcontentloaded') for app boot
   close/reopen after resizing.
 
 Remember the repo conventions: bump `web/sw.js` VERSION + changelog entry in
-`index.html` for any `web/` change.
+`web/changelog.html` for any `web/` change.

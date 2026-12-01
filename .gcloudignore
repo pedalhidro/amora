@@ -49,6 +49,7 @@ features/
 docs/
 design/
 test/
+filme/
 package.json
 .sync-state/
 
