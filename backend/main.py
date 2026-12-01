@@ -380,6 +380,53 @@ def _live_cors(resp):
     return resp
 
 
+def _live_ingest(token, name, fixes, ttl):
+    """Grava os fixes de um token no estado ao vivo: `fixes` em ordem
+    cronológica, cada um (lat, lng, accuracy|None, heading|None, age_s); o
+    ÚLTIMO vira a posição atual. É o miolo do POST /live-location, compartilhado
+    com a ponte do WhatsApp (/whapi/live). False = teto de participantes."""
+    from rwgps import haversine_meters   # cacheado em sys.modules; boot barato
+    with _live_positions_lock:
+        now = _live_now()           # sob o lock: ordena este POST contra os GETs
+        _prune_live(now)
+        prev = _live_positions.get(token)
+        if prev is None and len(_live_positions) >= LIVE_MAX_PEERS:
+            return False
+        trail = prev["trail"] if prev else []
+        last_ts = trail[-1][2] if trail else (prev["ts"] if prev else 0.0)
+        for lat, lng, acc, _hdg, age in fixes:
+            # Instante do fix no relógio do servidor. Nunca antes do último
+            # ponto: o rastro fica em ordem cronológica mesmo com um cliente
+            # atrasado/adiantado (a poda conta com isso).
+            ts = max(now - min(age, ttl - 1), last_ts)
+            # Thinning: só guarda um ponto novo se passou tempo OU distância
+            # suficiente desde o último — limita memória e suaviza a linha. O
+            # `head` sempre reflete o último fix (marcador preciso entre pontos).
+            if not trail:
+                keep = True
+            else:
+                llat, llng, lts = trail[-1][0], trail[-1][1], trail[-1][2]
+                keep = (ts - lts >= LIVE_TRAIL_MIN_GAP_S
+                        or haversine_meters(llat, llng, lat, lng) >= LIVE_TRAIL_MIN_MOVE_M)
+            if keep:
+                # Ponto = [lat, lng, ts, accuracy|None, rt]. A precisão por ponto
+                # alimenta os pontos de incerteza desenhados ao longo do rastro no
+                # cliente; `rt` (recebido em) é o que o cursor ?since= compara.
+                trail.append([lat, lng, ts, acc, now])
+                if len(trail) > LIVE_TRAIL_MAX_POINTS:
+                    del trail[:len(trail) - LIVE_TRAIL_MAX_POINTS]
+            last_ts = ts
+        lat, lng, acc, hdg, _age = fixes[-1]
+        head = {"name": name, "lat": lat, "lng": lng, "ts": last_ts, "ttl": ttl,
+                "trail": trail}
+        if acc is not None:
+            head["accuracy"] = acc
+        if hdg is not None:
+            head["heading"] = hdg
+        _live_positions[token] = head
+    return True
+
+
 @app.route("/live-location", methods=["POST", "OPTIONS"])
 def post_live_location():
     """Atualiza a posição ao vivo de um participante e acumula o rastro (3h).
@@ -420,47 +467,9 @@ def post_live_location():
             if f[4] < ttl:          # fora da janela: seria podado na hora
                 queued.append(f)
     queued.sort(key=lambda f: -f[4])          # mais antigo (maior age) primeiro
-    fixes = queued + [main_fix]
     name = str(data.get("name") or "").strip()[:40]
-    from rwgps import haversine_meters   # cacheado em sys.modules; boot barato
-    with _live_positions_lock:
-        now = _live_now()           # sob o lock: ordena este POST contra os GETs
-        _prune_live(now)
-        prev = _live_positions.get(token)
-        if prev is None and len(_live_positions) >= LIVE_MAX_PEERS:
-            return jsonify(error="muitos participantes ao vivo"), 503
-        trail = prev["trail"] if prev else []
-        last_ts = trail[-1][2] if trail else (prev["ts"] if prev else 0.0)
-        for lat, lng, acc, _hdg, age in fixes:
-            # Instante do fix no relógio do servidor. Nunca antes do último
-            # ponto: o rastro fica em ordem cronológica mesmo com um cliente
-            # atrasado/adiantado (a poda conta com isso).
-            ts = max(now - min(age, ttl - 1), last_ts)
-            # Thinning: só guarda um ponto novo se passou tempo OU distância
-            # suficiente desde o último — limita memória e suaviza a linha. O
-            # `head` sempre reflete o último fix (marcador preciso entre pontos).
-            if not trail:
-                keep = True
-            else:
-                llat, llng, lts = trail[-1][0], trail[-1][1], trail[-1][2]
-                keep = (ts - lts >= LIVE_TRAIL_MIN_GAP_S
-                        or haversine_meters(llat, llng, lat, lng) >= LIVE_TRAIL_MIN_MOVE_M)
-            if keep:
-                # Ponto = [lat, lng, ts, accuracy|None, rt]. A precisão por ponto
-                # alimenta os pontos de incerteza desenhados ao longo do rastro no
-                # cliente; `rt` (recebido em) é o que o cursor ?since= compara.
-                trail.append([lat, lng, ts, acc, now])
-                if len(trail) > LIVE_TRAIL_MAX_POINTS:
-                    del trail[:len(trail) - LIVE_TRAIL_MAX_POINTS]
-            last_ts = ts
-        lat, lng, acc, hdg, _age = main_fix
-        head = {"name": name, "lat": lat, "lng": lng, "ts": last_ts, "ttl": ttl,
-                "trail": trail}
-        if acc is not None:
-            head["accuracy"] = acc
-        if hdg is not None:
-            head["heading"] = hdg
-        _live_positions[token] = head
+    if not _live_ingest(token, name, queued + [main_fix], ttl):
+        return jsonify(error="muitos participantes ao vivo"), 503
     return jsonify(ok=True)
 
 
@@ -549,6 +558,193 @@ def post_live_location_stop():
     with _live_positions_lock:   # mesma disciplina dos outros acessos ao dict
         _live_positions.pop(str(data.get("id") or "").strip(), None)
     return jsonify(ok=True)
+
+
+# ── Ponte WhatsApp → Pessoas ao vivo (Whapi.Cloud) ───────────────────────
+# Quem compartilha "localização em tempo real" num grupo de WhatsApp da lista
+# WHAPI_LIVE_GROUPS aparece na camada "Pessoas ao vivo". O Whapi (o mesmo canal
+# que o sabiá usa pra anunciar) entrega os eventos do número num webhook; este
+# endpoint é o destino. Só grava no MESMO estado em memória do /live-location —
+# nada é persistido e o amora nunca precisa do token do Whapi.
+#
+# Desligada por padrão (404): só existe com WHAPI_LIVE_SECRET E WHAPI_LIVE_GROUPS
+# no ambiente. O segredo tem dois papéis: (1) o Whapi o manda no header
+# WHAPI_LIVE_HEADER; (2) é a chave do HMAC que vira o token público da pessoa.
+# O (2) é o que importa — /live-locations publica o `id` de cada pessoa, e um
+# hash SEM chave de um número de telefone se reverte por força bruta em minutos.
+# Grupos fora da lista são descartados sem deixar rastro (o canal está em grupos
+# de centenas de pessoas que nunca toparam aparecer num mapa público).
+WHAPI_LIVE_HEADER = "X-Amora-Whapi-Secret"
+WHAPI_LIVE_MSGS_MAX = 500       # teto do mapa mensagem → pessoa (memória)
+# id da mensagem de localização → {token, name, chat, last}. Um evento de
+# ATUALIZAÇÃO (messages.patch/put) pode vir só com o que mudou, sem grupo nem
+# remetente: é por aqui que ele acha de quem é. `last` = assinatura do último
+# fix aceito (o Whapi reentrega webhooks que não receberam 200).
+_whapi_live_msgs = {}
+_whapi_live_lock = threading.Lock()
+_WHAPI_CHAT_TYPES = {"text", "image", "video", "gif", "audio", "voice", "short",
+                     "document", "sticker", "link_preview", "contact", "contact_list",
+                     "poll", "reply", "hsm", "interactive", "album"}
+
+
+def _whapi_live_conf():
+    """(segredo, {ids de grupo}) lidos do ambiente a cada chamada — barato, e
+    assim o .env carregado no boot e um teste que troca o ambiente valem."""
+    secret = (os.environ.get("WHAPI_LIVE_SECRET") or "").strip()
+    groups = {g for g in re.split(r"[,;\s]+", os.environ.get("WHAPI_LIVE_GROUPS") or "") if g}
+    return secret, groups
+
+
+def _whapi_live_token(secret, sender):
+    """Token pseudônimo e ESTÁVEL de quem compartilha: HMAC-SHA256 do remetente
+    com o segredo, 32 hex (passa no _valid_live_token; as preferências por
+    pessoa do cliente — cor, esconder rastro — sobrevivem a um cold start)."""
+    import hashlib
+    import hmac
+    return hmac.new(secret.encode("utf-8"), str(sender).encode("utf-8"),
+                    hashlib.sha256).hexdigest()[:32]
+
+
+def _whapi_live_sig(ll):
+    """Assinatura de um fix do WhatsApp — (sequence_number, lat, lng) — ou None
+    se não há coordenada. É o que diz se dois eventos trazem a MESMA posição."""
+    if not isinstance(ll, dict):
+        return None
+    try:
+        return (ll.get("sequence_number"), float(ll.get("latitude")), float(ll.get("longitude")))
+    except (TypeError, ValueError):
+        return None
+
+
+def _whapi_first_name(raw):
+    """Só o primeiro nome do perfil do WhatsApp — o mapa é público."""
+    parts = str(raw or "").split()
+    return parts[0][:40] if parts else ""
+
+
+@app.route("/whapi/live", methods=["POST", "PUT", "PATCH", "DELETE"])
+def whapi_live_webhook():
+    """Webhook do Whapi (modo `body`): eventos `messages` post/put/patch/delete.
+    Aceita a mensagem `live_location` nova (`messages`) e as atualizações dela
+    (`messages_updates[].after_update`) — a doc do Whapi não diz por qual das
+    duas vias as posições seguintes chegam, então as duas valem, e cada evento
+    de um grupo permitido deixa uma linha de log com o FORMATO do que chegou
+    (nunca nome, número ou coordenada). Apagar a mensagem no WhatsApp
+    (`messages_removed`) tira a pessoa do mapa. Sempre 200 pra evento
+    autenticado: qualquer outra resposta faz o Whapi reentregar."""
+    secret, groups = _whapi_live_conf()
+    if not (secret and groups):
+        abort(404)
+    import hmac
+    got = request.headers.get(WHAPI_LIVE_HEADER) or ""
+    if not hmac.compare_digest(got.encode("utf-8"), secret.encode("utf-8")):
+        return jsonify(error="segredo inválido"), 403
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return jsonify(ok=True, accepted=0)
+    ev = body.get("event") if isinstance(body.get("event"), dict) else {}
+    ev_name = f"{ev.get('type') or '?'}.{ev.get('event') or request.method.lower()}"
+    is_post = (ev.get("event") or request.method.lower()) == "post"
+
+    # (id, mensagem, é-atualização, o-que-mudou, posição de antes)
+    items = []
+    for m in body.get("messages") or []:
+        if isinstance(m, dict):
+            items.append((m.get("id"), m, not is_post, None, None))
+    for u in body.get("messages_updates") or []:
+        if isinstance(u, dict) and isinstance(u.get("after_update"), dict):
+            after = u["after_update"]
+            before = u.get("before_update") if isinstance(u.get("before_update"), dict) else {}
+            items.append((u.get("id") or after.get("id"), after, True, u.get("changes"),
+                          _whapi_live_sig(before.get("live_location"))))
+
+    now = time.time()
+    accepted, seen, unknown = 0, [], 0
+    for mid, m, is_update, changes, before_sig in items:
+        ll = m.get("live_location")
+        with _whapi_live_lock:
+            known = _whapi_live_msgs.get(mid) if mid else None
+        chat = m.get("chat_id") or (known["chat"] if known else None)
+        if chat not in groups:
+            # Atualização de localização sem grupo e sem mensagem conhecida
+            # (a instância subiu depois do início do compartilhamento): não dá
+            # pra saber se é de um grupo permitido — fica de fora, mas contada.
+            if chat is None and isinstance(ll, dict):
+                unknown += 1
+            continue
+        # Conversa comum do grupo não vai pro log — só o que pode ser posição
+        # (ou um tipo de evento que ainda não se sabe o que carrega).
+        if is_update or isinstance(ll, dict) or m.get("type") not in _WHAPI_CHAT_TYPES:
+            seen.append({"type": m.get("type"), "update": is_update, "changes": changes,
+                         "keys": sorted(ll) if isinstance(ll, dict) else None})
+        if not isinstance(ll, dict):
+            continue
+        sender = m.get("from")
+        token = _whapi_live_token(secret, sender) if sender else (known["token"] if known else None)
+        if not token:
+            continue
+        name = _whapi_first_name(m.get("from_name")) or (known["name"] if known else "")
+        # Idade do fix: a mensagem nova traz o instante dela; uma atualização
+        # repete o carimbo da mensagem ORIGINAL, então vale a hora da chegada.
+        age = 0.0
+        if not is_update:
+            try:
+                age = max(0.0, now - float(m.get("timestamp")))
+            except (TypeError, ValueError):
+                pass
+        if age >= LIVE_TRAIL_S:
+            continue                # reentrega tardia: já estaria fora da janela
+        # Parado, o rumo do aparelho é ruído — só vale com velocidade.
+        heading = ll.get("degrees")
+        try:
+            if ll.get("speed") is not None and float(ll.get("speed")) < 0.5:
+                heading = None
+        except (TypeError, ValueError):
+            pass
+        try:
+            fix = _live_fix({"lat": ll.get("latitude"), "lng": ll.get("longitude"),
+                             "accuracy": ll.get("accuracy"), "heading": heading, "age": age})
+        except ValueError:
+            continue                # atualização parcial sem coordenada
+        sig = _whapi_live_sig(ll)
+        last = known.get("last") if known else None
+        if is_update:
+            # Uma atualização chega com idade 0, então só vale se a POSIÇÃO
+            # mudou em relação a algo conhecido (o último fix aceito, ou o
+            # `before_update`). Reagir a uma mensagem de localização antiga, ou
+            # editar a legenda dela, também é "atualização" — e sem essa
+            # comparação a pessoa voltaria pro mapa público como se estivesse
+            # ali agora. Sem base (instância recém-subida): só memoriza.
+            base = last if last is not None else before_sig
+            fresh = base is not None and base != sig
+        else:
+            fresh = last != sig     # igual = a mesma entrega de novo
+        with _whapi_live_lock:
+            if mid:
+                _whapi_live_msgs.pop(mid, None)      # reinsere no fim (mais recente)
+                _whapi_live_msgs[mid] = {"token": token, "name": name, "chat": chat, "last": sig}
+                while len(_whapi_live_msgs) > WHAPI_LIVE_MSGS_MAX:
+                    _whapi_live_msgs.pop(next(iter(_whapi_live_msgs)))
+        if not fresh:
+            continue
+        if _live_ingest(token, name, [fix], LIVE_TRAIL_S):
+            accepted += 1
+
+    # Mensagem apagada no WhatsApp → a pessoa sai do mapa na hora.
+    removed = 0
+    for r in body.get("messages_removed") or []:
+        rid = r.get("id") if isinstance(r, dict) else r
+        with _whapi_live_lock:
+            gone = _whapi_live_msgs.pop(rid, None) if isinstance(rid, str) else None
+        if gone:
+            with _live_positions_lock:
+                _live_positions.pop(gone["token"], None)
+            removed += 1
+
+    if seen or unknown or removed:
+        print(f"[whapi-live] {ev_name}: {json.dumps(seen, ensure_ascii=False)} "
+              f"aceitas={accepted} sem-grupo={unknown} removidas={removed}", flush=True)
+    return jsonify(ok=True, accepted=accepted)
 
 
 # ── Validador SHACL (lazy) ───────────────────────────────────────────────

@@ -272,6 +272,30 @@ if [[ "$DEPLOY_CODE" == 1 ]]; then
     echo "  ⚠ RWGPS_API_KEY/RWGPS_AUTH_TOKEN ausentes (ambiente e .env) — sync de rotas privadas falhará."
   fi
 
+  # Ponte WhatsApp → "Pessoas ao vivo" (POST /whapi/live). Mesma fonte das
+  # RWGPS: ambiente (CI), senão .env. --set-env-vars SUBSTITUI o conjunto todo,
+  # então um deploy sem as duas DESLIGA a ponte (o endpoint volta a dar 404 e o
+  # Whapi fica reentregando). Vários grupos: separe por ";" — vírgula quebraria
+  # o --set-env-vars.
+  if [[ ( -z "${WHAPI_LIVE_SECRET:-}" || -z "${WHAPI_LIVE_GROUPS:-}" ) && -f "$REPO_ROOT/.env" ]]; then
+    WHAPI_LIVE_SECRET="${WHAPI_LIVE_SECRET:-$(grep -E '^WHAPI_LIVE_SECRET=' "$REPO_ROOT/.env" | tail -1 | cut -d= -f2- | tr -d '"' | tr -d "'")}"
+    WHAPI_LIVE_GROUPS="${WHAPI_LIVE_GROUPS:-$(grep -E '^WHAPI_LIVE_GROUPS=' "$REPO_ROOT/.env" | tail -1 | cut -d= -f2- | tr -d '"' | tr -d "'")}"
+  fi
+  if [[ -n "${WHAPI_LIVE_SECRET:-}" && -n "${WHAPI_LIVE_GROUPS:-}" ]]; then
+    if [[ "$WHAPI_LIVE_SECRET$WHAPI_LIVE_GROUPS" == *,* ]]; then
+      echo "  ✗ WHAPI_LIVE_SECRET/WHAPI_LIVE_GROUPS não podem ter vírgula (use ';' entre grupos)." >&2
+      exit 2
+    fi
+    if [[ -n "$DRY" ]]; then
+      RUN_ENV_VARS="$RUN_ENV_VARS,WHAPI_LIVE_SECRET=***,WHAPI_LIVE_GROUPS=$WHAPI_LIVE_GROUPS"
+    else
+      RUN_ENV_VARS="$RUN_ENV_VARS,WHAPI_LIVE_SECRET=$WHAPI_LIVE_SECRET,WHAPI_LIVE_GROUPS=$WHAPI_LIVE_GROUPS"
+    fi
+    echo "→ Ponte WhatsApp → Pessoas ao vivo: ligada."
+  else
+    echo "  ↷ WHAPI_LIVE_SECRET/WHAPI_LIVE_GROUPS ausentes — ponte do WhatsApp desligada (/whapi/live = 404)."
+  fi
+
   echo "→ Deploy do service $SERVICE (build pelo Cloud Build a partir de $REPO_ROOT/Dockerfile)…"
   $DRY gcloud run deploy "$SERVICE" \
     --source="$REPO_ROOT" \
