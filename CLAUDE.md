@@ -1103,6 +1103,48 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   enquadramento inicial no meio do pedal. Restaurada no boot só SEM deep
   link (`_bootHasDeepLink`: `/passeio/`, `?tour=`, `#st=`, `#rt=`,
   `#midia=`); a localização volta com `locateControl.start()` sem recentrar.
+- **Tela de boas-vindas (`#welcome-modal`, v440).** Pergunta a intenção, como
+  o busão: `trace` (editor num traçado NOVO, em `energy_road`), `tour`
+  (liga "Pessoas ao vivo", destaca e enquadra o passeio vigente, e um 2º passo
+  pergunta se a pessoa quer transmitir a posição, pelo modal de sempre),
+  `parking` (Bicicletários + Paraciclos) e `none` (não mexe em nada).
+  **Passeio vigente** (definição do coletivo, `currentTourRoute`): horário do
+  passeio − 12 h < agora < horário + 12 h; mais de um na janela → o mais perto
+  de agora; fora dela NÃO há passeio vigente (sem cair no próximo/último — a
+  vista fica onde está e uma faixa avisa). Passeio só com o dia tem `dateMs` à
+  meia-noite de SP, então a janela dele vai do meio-dia da véspera ao meio-dia
+  do dia. As três primeiras aplicam `WELCOME_PRESETS` — **exclusivo**, como no
+  busão: ficam ligadas SÓ as camadas da intenção + UM relevo a 50 %, e todas
+  as outras do painel saem (fotos, Rotas do Censo, históricos…; exceções em
+  `WELCOME_PRESET_KEEP`: "Rota destacada", onde o passeio vigente é desenhado,
+  e as chaves de reprodução "Vídeo animado"/"Loop de áudio"). O relevo
+  (`applyWelcomeTopo`): rmsampa se o lugar em foco (a localização, com "Ir
+  para minha localização"; ou o centro da rota do passeio vigente) cai no
+  miolo de `RMSAMPA_EXTENT` (`inRmsampaCore`, folga de 15 % — a extensão foi
+  MEDIDA nos tiles, não vem de metadado; re-medir se o rmsampa for
+  re-renderizado), senão a Câmera Topográfica com min/max/declividade de volta
+  a `null` (auto). Tudo passa pelos checkboxes/sliders do painel
+  (`setLayerOn`/`setLayerPct`), então PERSISTE: o "sem intenção" da próxima
+  visita abre com o último preset. A vista é posta ANTES de ligar as camadas
+  (as de FGB consultam a vista). Não abre com deep link (`_bootHasDeepLink`),
+  no reload da mesma aba (`welcomed` na sessão) nem com `?welcome=0`
+  (automação); as duas chaves moram em `settings.welcome` (espelho em Ajustes ›
+  Padrões do mapa). Avisos dela vão em faixa (`welcomeNotice`), não no toast
+  comum — ligar o Viário dispara os toasts de carga dele, que cobririam o
+  aviso.
+- **"Traçar até aqui" (`routeToRowHtml`).** Popups de ponto clicável (pino da
+  busca, bicicletários, paraciclos, fotos, vídeos, Onde comer, estações) levam
+  uma fila `.route-to` com `data-lat/lng/name` e dois botões, tratados por
+  delegação no documento (vale também pra cópia do popup de foto na folha):
+  "da minha localização" (traçado novo `[Partida → ponto]`, via
+  `prepareEditorReplace`; sai de "Reta" pra `ROUTE_TO_DEFAULT_MODE`) e "do fim
+  do traçado" (vira o próximo waypoint do rascunho — reaberto se o editor
+  estava fechado; o botão só aparece com rascunho, acertado no `popupopen` por
+  `syncRouteToRows`). Popup de ponto NOVO: chame `routeToRowHtml` no HTML dele
+  (`{fixed: true}` se o popup é montado uma vez só, como o das fotos). Por
+  isso bicicletários e Onde comer ABREM o popup com o editor aberto (antes o
+  editor engolia o clique) — e o toque no mapa que FECHA um popup no editor
+  não cria waypoint (`_popupOpenAtPreclick` em `onMapClickInDrawing`).
 - **Folhas no celular (bottom sheets).** O `makeCloseDot` entra como PRIMEIRO
   filho (`prepend`) e o `addMaximizeDot` logo depois; no toque a bolinha de
   fechar é sticky — modal novo: prepend a bolinha. Maximizar só persiste no

@@ -55,6 +55,14 @@ const SETTINGS_DEFAULTS = {
     startZoom: 12,                      // aplicado no load inicial
     baseLayer: 'osm',                   // 'osm' | 'satellite'
   },
+  welcome: {
+    // Tela de boas-vindas (ver "Tela de boas-vindas" lá embaixo). As duas
+    // chaves da tela: "Mostrar esta tela novamente" e "Ir para minha
+    // localização" — esta nasce desligada, porque liga o pedido de permissão
+    // de GPS do navegador.
+    everyVisit: true,
+    gotoLocation: false,
+  },
   cameraTopo: {
     // Câmera Topográfica: relevo servido como tiles XYZ por
     // cameratopo.pedalhidrografi.co com a fonte Google Earth Engine (dem=ee —
@@ -367,6 +375,7 @@ function showPhotoFallbackModal(innerHtml) {
     '<div class="modal-content photo-fallback-content">' +
       innerHtml +
     '</div>';
+  syncRouteToRows(modal);   // a cópia do popup herda o estado de quando foi montado
   // 1º filho (prepend): gruda no topo quando a ficha rola (ver "Folhas que
   // ROLAM" no CSS) e é o 1º controle pro VoiceOver.
   modal.querySelector('.photo-fallback-content').prepend(makeCloseDot(() => {
@@ -1265,6 +1274,10 @@ function railPopupHtml(title, lines) {
     + '<a href="https://busao.bicisampa.info/" target="_blank" rel="noopener">bici liberada agora? busao.bicisampa.info ↗</a>'
     + '</div>';
 }
+// Estação: o popup de linhas + "Traçar até aqui" (ver routeToRowHtml).
+function railStationPopupHtml(name, lines, lat, lon) {
+  return railPopupHtml(name, lines).replace(/<\/div>$/, `${routeToRowHtml(lat, lon, name)}</div>`);
+}
 // Clique abre o popup — menos no editor de traçado, que é dono do clique.
 function railOnClick(layer, html) {
   layer.on('click', (e) => {
@@ -1307,7 +1320,7 @@ function loadRail() {
           pane, radius: 5, color: ring, weight: 2.5, fillColor: tokens.map.rail.station, fillOpacity: 1,
         });
         st.bindTooltip(escapeHtml(p.name || ''), { direction: 'top', offset: [0, -6] });
-        railOnClick(st, () => railPopupHtml(p.name, lines));
+        railOnClick(st, () => railStationPopupHtml(p.name, lines, lat, lon));
         st.addTo(railStations);
       }
     }
@@ -1510,7 +1523,8 @@ function comerPopupHtml(p) {
     + `<p class="comer-bike">🚲 ${p.bicicleta ? escapeHtml(p.bicicleta) : '<em>sem info da bicicleta ainda</em>'}</p>`
     + (where ? `<p class="comer-where">${escapeHtml(where)}${p.aproximado ? ' <em>(posição aproximada)</em>' : ''}</p>` : '')
     + `<p class="comer-links">${links.join(' · ')}</p>`
-    + '<p class="comer-note">Horários mudam: confira antes de sair.</p></div>';
+    + '<p class="comer-note">Horários mudam: confira antes de sair.</p>'
+    + routeToRowHtml(p.lat, p.lon, p.nome || p.id) + '</div>';
 }
 
 function loadComer() {
@@ -1532,9 +1546,9 @@ function loadComer() {
           pane, radius: 7, color: tokens.map.marker.outline, weight: 2, fillColor: COMER_COLOR, fillOpacity: 1,
         });
         m.bindTooltip(escapeHtml(p.nome || p.id), { direction: 'top', offset: [0, -7] });
+        // No editor de traçado o popup também abre: é por ele que o lugar
+        // entra na rota ("Traçar até aqui" — ver routeToRowHtml).
         m.bindPopup(() => comerPopupHtml(p), { maxWidth: 280 });
-        // O editor de traçado é dono do clique.
-        m.on('click', () => { if (drawingMode) m.closePopup(); });
         m.addTo(comerLayer);
         comerMarkers.set(p.id, m);
       }
@@ -1625,7 +1639,7 @@ function parkingIcon(kind, colorKey) {
   return parkingIcons.get(key);
 }
 
-function parkingPopupHtml(p) {
+function parkingPopupHtml(p, latlng) {
   const s = _parkingMod.parkingStatus(p);
   const acc = _parkingMod.ACCESS[p.access];
   const facts = [p.operator, p.capacity && `${p.capacity} vagas`, p.covered && 'coberto'].filter(Boolean);
@@ -1636,7 +1650,8 @@ function parkingPopupHtml(p) {
     + (facts.length ? `<p class="parking-facts">${escapeHtml(facts.join(' · '))}</p>` : '')
     + (acc ? `<p><span class="parking-dot" style="background:${PARKING_COLORS[p.access]}"></span><b>${escapeHtml(acc.label)}</b><br>${escapeHtml(acc.detail)}${p.biometric ? ' Entrada com biometria.' : ''}</p>` : '')
     + (s.detail ? `<p>${s.open === false ? `<span class="parking-dot" style="background:${PARKING_COLORS.closed}"></span>` : ''}${escapeHtml(s.detail)}</p>` : '')
-    + `<p class="parking-src">Fonte: ${source} · <a href="https://busao.bicisampa.info/" target="_blank" rel="noopener">busao.bicisampa.info ↗</a></p></div>`;
+    + `<p class="parking-src">Fonte: ${source} · <a href="https://busao.bicisampa.info/" target="_blank" rel="noopener">busao.bicisampa.info ↗</a></p>`
+    + (latlng ? routeToRowHtml(latlng.lat, latlng.lng, p.name || PARKING_LABEL[p.kind]) : '') + '</div>';
 }
 
 // Recolore só os que abriram/fecharam desde a última chamada.
@@ -1676,9 +1691,9 @@ function loadParking() {
         pane: PARKING_PANE[p.kind], keyboard: false, icon: parkingIcon(p.kind, p.access),
       });
       marker.bindTooltip(escapeHtml(p.name || PARKING_LABEL[p.kind]), { direction: 'top', offset: [0, -10] });
-      marker.bindPopup(() => parkingPopupHtml(p), { maxWidth: 280 });
-      // O editor de traçado é dono do clique.
-      marker.on('click', () => { if (drawingMode) marker.closePopup(); });
+      // No editor de traçado o popup também abre: é por ele que o
+      // bicicletário entra na rota ("Traçar até aqui" — ver routeToRowHtml).
+      marker.bindPopup(() => parkingPopupHtml(p, marker.getLatLng()), { maxWidth: 280 });
       parkingMarkers.push({ marker, props: p });
     }
     renderParking();
@@ -3562,6 +3577,7 @@ function renderClipPopupHtml(c) {
         (c.vhash ? `<dt>vHash</dt><dd><code>${escapeHtml(c.vhash)}</code></dd>` : '') +
       `</dl>` +
       (actions ? `<div class="photo-actions">${actions}</div>` : '') +
+      routeToRowHtml(c.lat, c.lng, '') +
     `</div>`
   );
 }
@@ -4551,6 +4567,9 @@ function buildPhotoMarkers(photos) {
         `<img src="${escapeHtml(ph.file)}" loading="lazy" alt="${escapeHtml(mediaA11yLabel('photo', ph))}" />` +
         `<dl class="photo-details">${rows}</dl>` +
         (actions ? `<div class="photo-actions">${actions}</div>` : '') +
+        // Popup estático (montado uma vez): o estado do botão "do fim do
+        // traçado" é acertado a cada abertura (syncRouteToRows).
+        routeToRowHtml(ph.lat, ph.lng, '', { fixed: true }) +
       `</div>`,
       { maxWidth: 440, className: 'photo-popup-wrap', autoPan: false },
     );
@@ -8947,6 +8966,10 @@ function hideActionToast(id) {
 }
 
 // ─── Boot ────────────────────────────────────────────────────────────────────
+// `routesReady` resolve quando as rotas estão no mapa (ou o boot desistiu) —
+// quem age logo no load e depende delas espera por ela (tela de boas-vindas).
+let _resolveRoutesReady;
+const routesReady = new Promise((resolve) => { _resolveRoutesReady = resolve; });
 boot()
   .catch((err) => {
     console.error(err);
@@ -8954,6 +8977,7 @@ boot()
     routesStatus.textContent = `Falha: ${err.message}`;
   })
   .finally(() => {
+    _resolveRoutesReady();
     // After the page is ready, decode any #st=... shared route from the URL;
     // sem estado embutido, tenta o deep link de rota salva por nome
     // (#rt=<slug>, plantado pelo 303 de /route/<slug>).
@@ -10788,6 +10812,10 @@ async function onMapClickInDrawing(e) {
     map.closePopup(_tpPopup);
     return;
   }
+  // Idem pros outros popups (foto, bicicletário, Onde comer — que no editor
+  // abrem pra oferecer "Traçar até aqui"): o toque que FECHA o popup não cria
+  // ponto. O Leaflet já o fechou; `_popupOpenAtPreclick` lembra que havia um.
+  if (_popupOpenAtPreclick) return;
   const tp = createTrackpoint(e.latlng);
   trackpoints.push(tp);
 
@@ -13745,8 +13773,10 @@ async function insertWaypointAt(idx, latlng, init = {}) {
 //     endereço como rótulo — dá pra montar partida → paradas → chegada só
 //     buscando endereços em sequência;
 //   • fora do editor → voa até o lugar e solta um pino temporário cujo popup
-//     oferece "Traçar a partir daqui" (entra no editor com o endereço como
-//     ponto de partida). O pino nunca vira trackpoint nem persiste.
+//     oferece "Rota da minha localização até aqui", "Rota do fim do traçado
+//     até aqui" (ver "Traçar até aqui" abaixo) e "Traçar a partir daqui"
+//     (entra no editor com o endereço como ponto de partida). O pino nunca
+//     vira trackpoint nem persiste.
 const geoSearchBtn = document.getElementById('geo-search-btn');
 const geoSearchPanel = document.getElementById('geo-search-panel');
 const geoSearchInput = document.getElementById('geo-search-input');
@@ -13967,6 +13997,9 @@ function dropGeoSearchPin(item, latlng) {
     detail.textContent = item.detail;
     div.appendChild(detail);
   }
+  // "Traçar até aqui": da minha localização / do fim do traçado (ver
+  // routeToRowHtml — os cliques são tratados por delegação no documento).
+  div.insertAdjacentHTML('beforeend', routeToRowHtml(latlng.lat, latlng.lng, item.label));
   const traceHere = document.createElement('button');
   traceHere.type = 'button';
   traceHere.textContent = '🗺︎ Traçar a partir daqui';
@@ -13996,6 +14029,139 @@ function dropGeoSearchPin(item, latlng) {
   });
   geoSearchMarker = marker;
 }
+
+// ─── "Traçar até aqui" (popups de pontos clicáveis) ─────────────────────────
+// O pino da busca de endereços, bicicletários, paraciclos, fotos, vídeos, Onde
+// comer e estações ganham no popup uma fila com dois botões:
+//   • "da minha localização até aqui" → traçado NOVO [onde estou → o ponto]
+//     (o rascunho que havia sai do caminho guardado, como nos carregamentos);
+//   • "do fim do traçado até aqui" → o ponto vira o PRÓXIMO waypoint do
+//     traçado em andamento — o do editor aberto ou, com ele fechado, o
+//     rascunho guardado (reaberto). Só aparece quando há um.
+// O HTML é uma fila com data-lat/lng/name (routeToRowHtml), embutida por quem
+// monta o popup; os cliques são tratados aqui, por delegação no documento —
+// vale também pra cópia do popup de foto na folha (photo-fallback-modal).
+// Traçado novo por atalho não nasce em "Reta": quem pede uma rota até um lugar
+// quer um caminho — o de menor energia pelo viário, a especialidade da casa.
+const ROUTE_TO_DEFAULT_MODE = 'energy_road';
+
+function hasDraftRoute() {
+  if (drawingMode) return trackpoints.length >= 1;
+  return !!readStoredDraft(TRACE_DRAFT_KEY);
+}
+
+// `fixed`: popup montado UMA vez (fotos — e possivelmente antes de o editor
+// existir): não lê estado; o botão "do fim" nasce oculto e syncRouteToRows
+// acerta a cada abertura.
+function routeToRowHtml(lat, lng, name, { fixed = false } = {}) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return '';
+  const end = !fixed && hasDraftRoute();
+  return `<div class="route-to" data-lat="${lat}" data-lng="${lng}" data-name="${escapeHtml(name || '')}">`
+    + `<button type="button" class="route-to-btn" data-from="me">${uiIcon('location')} Rota da minha localização até aqui</button>`
+    + `<button type="button" class="route-to-btn" data-from="end"${end ? '' : ' hidden'}>${uiIcon('trace')} Rota do fim do traçado até aqui</button>`
+    + '</div>';
+}
+function syncRouteToRows(root) {
+  const has = hasDraftRoute();
+  for (const b of (root || document).querySelectorAll('.route-to-btn[data-from="end"]')) b.hidden = !has;
+}
+map.on('popupopen', (e) => syncRouteToRows(e.popup.getElement?.()));
+
+// Onde estou AGORA: o último fix do "Mostrar minha localização" se ele está
+// ligado; senão um pedido avulso ao navegador (o toque no botão é o gesto que
+// autoriza a pergunta de permissão).
+function getMyLatLng() {
+  const live = locateControl?._active ? locateControl._event?.latlng : null;
+  if (live) return Promise.resolve(L.latLng(live.lat, live.lng));
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) { reject(new Error('sem geolocalização')); return; }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => resolve(L.latLng(pos.coords.latitude, pos.coords.longitude)),
+      reject,
+      { enableHighAccuracy: true, maximumAge: 15000, timeout: 15000 },
+    );
+  });
+}
+function myLocationErrorText(err) {
+  if (err?.code === 1) return geoDeniedHelp();
+  return 'Não consegui obter sua localização agora — tente de novo em céu aberto.';
+}
+function setTraceRoutingMode(mode) {
+  routingMode = mode;
+  traceRoutingMode.value = mode;
+}
+
+let _routeToBusy = false;   // um pedido de localização por vez (toque duplo)
+async function routeFromMyLocationTo(latlng, name) {
+  if (_routeToBusy) return;
+  _routeToBusy = true;
+  try {
+    showToast('Buscando sua localização…', 15000);
+    let me;
+    try { me = await getMyLatLng(); }
+    catch (err) { showToast(myLocationErrorText(err), 9000); return; }
+    closePhotoPreview();
+    removeGeoSearchPin();
+    // Traçado NOVO: o que havia (editor aberto ou rascunho guardado) sai do
+    // caminho guardado — ↶ / "↺ Restaurar" trazem de volta.
+    const stashed = prepareEditorReplace();
+    if (previewMode) exitPreviewMode();
+    for (const t of trackpoints) map.removeLayer(t.marker);
+    trackpoints = [];
+    pendingRouteSeq++;
+    currentSavedRouteId = null;
+    defaultSaveName = '';
+    if (routingMode === 'straight') setTraceRoutingMode(ROUTE_TO_DEFAULT_MODE);
+    map.fitBounds(L.latLngBounds([me, latlng]).pad(0.15), { maxZoom: 16 });
+    // "Partida", não "minha localização": o nome do ponto vai junto no GPX e
+    // no link de quem compartilhar a rota.
+    await insertWaypointAt(0, me, { name: 'Partida' });
+    const routed = insertWaypointAt(trackpoints.length, latlng, name ? { name } : {});
+    announceStashedDraft('Rota da sua localização até aqui', stashed);
+    await routed;
+  } finally {
+    _routeToBusy = false;
+  }
+}
+
+async function routeFromDraftEndTo(latlng, name) {
+  if (!hasDraftRoute()) {
+    showToast('Não há traçado em andamento — use “da minha localização” ou comece um no Traçar.', 6000);
+    return;
+  }
+  closePhotoPreview();
+  removeGeoSearchPin();
+  if (!drawingMode) {
+    enterDrawingMode();
+    restoreTraceDraft();   // o rascunho guardado volta (com o modo dele)
+  } else if (previewMode) {
+    exitPreviewMode();
+  }
+  const end = trackpoints[trackpoints.length - 1]?.marker.getLatLng();
+  // Só mexe na vista se o fim do traçado não está nela (o destino está: foi
+  // clicado agora).
+  if (end && !map.getBounds().contains(end)) {
+    map.fitBounds(L.latLngBounds([end, latlng]).pad(0.15), { maxZoom: 16 });
+  }
+  await insertWaypointAt(trackpoints.length, latlng, name ? { name } : {});
+}
+
+document.addEventListener('click', (ev) => {
+  const btn = ev.target.closest?.('.route-to-btn[data-from]');
+  if (!btn) return;
+  const row = btn.closest('.route-to');
+  const lat = Number(row?.dataset.lat), lng = Number(row?.dataset.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+  ev.preventDefault();
+  geoSearchPickTs = Date.now();   // o popup some sob o cursor — ver onMapClickInDrawing
+  const latlng = L.latLng(lat, lng);
+  const name = row.dataset.name || '';
+  const run = btn.dataset.from === 'end' ? routeFromDraftEndTo : routeFromMyLocationTo;
+  run(latlng, name).catch((err) => {
+    console.warn('[route-to]', err);
+    showToast(`Não deu pra traçar até aqui: ${err.message}`);
+  });
+});
 
 geoSearchBtn?.addEventListener('click', () => {
   if (geoSearchPanel.hidden) openGeoSearch();
@@ -18543,3 +18709,330 @@ async function loadGpxIntoEditor(gpxText, fileName = '') {
     if (btn) { e.preventDefault(); btn.click(); } else { modal.hidden = true; }
   });
 })();
+
+// ─── Tela de boas-vindas ─────────────────────────────────────────────────────
+// Pergunta o que a pessoa veio fazer (como o busao.bicisampa.info) e arruma o
+// mapa pra isso. Abre a cada visita enquanto "Mostrar esta tela novamente"
+// (settings.welcome.everyVisit) estiver marcado; NÃO abre com deep link
+// (_bootHasDeepLink — o link já diz o que a pessoa quer), no reload/descarte da
+// MESMA aba (a sessão já foi recebida — ver SESSION_STATE_KEY) nem com
+// `?welcome=0` (automação/testes). Reabre por Ajustes › Padrões do mapa.
+//
+// Intenções:
+//   trace   → editor num traçado NOVO, em "Menor energia pelo viário";
+//   tour    → liga "Pessoas ao vivo", destaca e enquadra o passeio vigente
+//             (currentTourRoute: ±12 h do horário dele; fora disso não há —
+//             a vista fica onde está) e, num 2º passo, pergunta se a pessoa
+//             quer transmitir a própria posição (opt-in, pelo modal de sempre);
+//   parking → liga Bicicletários e Paraciclos;
+//   none    → não mexe em nada: o mapa abre como estava.
+// trace/tour/parking ligam também as camadas de WELCOME_PRESETS e UM relevo a
+// 50 % (applyWelcomeTopo): a "Topografia Colorida Grande Sampa" quando o lugar
+// em foco — a localização, com "Ir para minha localização" marcado, ou a rota
+// do passeio vigente — está no miolo da cobertura dela; senão o "Relevo
+// Colorido Câmera Topográfica" em modo auto, que cobre qualquer lugar.
+// O preset é EXCLUSIVO (como o do busão): só as camadas da intenção ficam
+// ligadas; as outras do painel saem (ver WELCOME_PRESET_KEEP pras exceções).
+// Tudo passa pelos checkboxes/sliders do painel de camadas, então persiste
+// como um clique — o "sem intenção" da próxima visita reabre com o que ficou.
+
+// Cobertura dos tiles rmsampa-v2 (medida nos tiles z14, pelo eixo central —
+// as bordas são aproximadas) e a folga que define o "miolo": quem está a menos
+// de 15 % da borda veria metade da tela sem relevo.
+const RMSAMPA_EXTENT = { west: -47.20, south: -24.11, east: -45.77, north: -23.08 };
+const RMSAMPA_CORE_MARGIN = 0.15;
+function inRmsampaCore(latlng) {
+  if (!latlng) return false;
+  const e = RMSAMPA_EXTENT;
+  const mx = (e.east - e.west) * RMSAMPA_CORE_MARGIN;
+  const my = (e.north - e.south) * RMSAMPA_CORE_MARGIN;
+  return latlng.lng >= e.west + mx && latlng.lng <= e.east - mx
+    && latlng.lat >= e.south + my && latlng.lat <= e.north - my;
+}
+
+const WELCOME_TOPO_PCT = 50;
+const WELCOME_BASE_LAYERS = ['osm-overpass', 'osm-viario', 'osm'];   // Morros e Águas, Viário OSM, OpenStreetMap
+// O preset é EXCLUSIVO, como o do busão: ficam ligadas SÓ as camadas da
+// intenção (estas + o relevo escolhido) e todas as outras do painel saem.
+const WELCOME_PRESETS = {
+  trace:   [...WELCOME_BASE_LAYERS],
+  tour:    [...WELCOME_BASE_LAYERS, 'live-people'],
+  parking: [...WELCOME_BASE_LAYERS, 'bicicletarios', 'paraciclos'],
+};
+// Fora do preset — não são camadas do MAPA: a "Rota destacada" só existe
+// enquanto há destaque (o passeio vigente é desenhado nela), e "Vídeo animado"
+// / "Loop de áudio" são as chaves de reprodução da Animação.
+const WELCOME_PRESET_KEEP = new Set(['route-highlight', 'clips-ghost', 'audio-loop']);
+const WELCOME_GOTO_ZOOM = 15;          // rua a rua; paraciclos aparecem a partir do 14
+const WELCOME_LOCATE_WAIT_MS = 8000;   // espera pelo 1º fix antes de escolher o relevo
+const WELCOME_ROUTES_WAIT_MS = 15000;
+
+// Liga/desliga e ajusta a opacidade pelo PAINEL (mesmo caminho de um clique:
+// show/hide da camada + persistência). Só dispara quando muda.
+function setLayerOn(id, on) {
+  const cb = document.querySelector(`.layer-panel .layer-row[data-id="${CSS.escape(id)}"] input[type="checkbox"]`);
+  if (!cb || cb.checked === !!on) return;
+  cb.checked = !!on;
+  cb.dispatchEvent(new Event('change', { bubbles: true }));
+}
+function setLayerPct(id, pct) {
+  const slider = document.querySelector(`.layer-panel input.opacity-slider[data-id="${CSS.escape(id)}"]`);
+  if (!slider || Number(slider.value) === pct) return;
+  slider.value = String(pct);
+  slider.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+// UM relevo a 50 %: rmsampa (Grande Sampa) ou a Câmera Topográfica em modo
+// auto — min/max de elevação e declividade máxima voltam a `null`, que o
+// servidor de tiles resolve por percentis (ver cameraTopoTileUrl).
+function applyWelcomeTopo(useRmsampa) {
+  const on = useRmsampa ? 'rmsampa' : 'camera-topo';
+  const off = useRmsampa ? 'camera-topo' : 'rmsampa';
+  if (!useRmsampa) {
+    const c = settings.cameraTopo;
+    if (c.minElev != null || c.maxElev != null || c.maxSlope != null) {
+      c.minElev = null; c.maxElev = null; c.maxSlope = null;
+      saveSettings();
+      refreshCameraTopo();
+    }
+  }
+  setLayerOn(off, false);
+  setLayerPct(on, WELCOME_TOPO_PCT);
+  setLayerOn(on, true);
+}
+function applyWelcomePreset(intent, useRmsampa) {
+  const on = WELCOME_PRESETS[intent];
+  if (!on) return;
+  const keep = new Set([...on, useRmsampa ? 'rmsampa' : 'camera-topo', ...WELCOME_PRESET_KEEP]);
+  // Primeiro sai o que não é da intenção (fotos, rotas do censo, mapas
+  // históricos…), depois entra o que é.
+  for (const l of [...BASE_LAYERS, ...OVERLAY_LAYERS]) {
+    if (!keep.has(l.id)) setLayerOn(l.id, false);
+  }
+  applyWelcomeTopo(useRmsampa);
+  for (const id of on) setLayerOn(id, true);
+}
+
+// O passeio VIGENTE (definição do coletivo): o que começa em até 12 h ou
+// começou há até 12 h — horário do passeio − 12 h < agora < horário + 12 h.
+// Se mais de um cabe na janela, o mais perto de agora. Fora dela NÃO há
+// passeio vigente (nada de cair no próximo ou no último). Só entre os que têm
+// rota (passeio sem rota não está em `routes`). Devolve { key, r } ou null.
+const TOUR_CURRENT_WINDOW_MS = 12 * 3600 * 1000;
+function currentTourRoute(now = Date.now()) {
+  let best = null;
+  for (const [key, r] of routes) {
+    if (!r.bounds || !Number.isFinite(r.dateMs)) continue;
+    const gap = Math.abs(r.dateMs - now);
+    if (gap < TOUR_CURRENT_WINDOW_MS && (!best || gap < best.gap)) best = { key, r, gap };
+  }
+  return best;
+}
+
+// Liga o "Mostrar minha localização" (o ponto azul) e devolve o 1º fix como
+// { latlng } — ou { denied: true } se a pessoa negou a permissão, ou {} sem
+// geolocalização. Tem que ser chamada DENTRO do toque: é o gesto que autoriza
+// o pedido.
+function welcomeLocate() {
+  if (!locateControl) return Promise.resolve({});
+  const live = locateControl._active ? locateControl._event?.latlng : null;
+  if (live) return Promise.resolve({ latlng: live });
+  return new Promise((resolve) => {
+    const finish = (v) => {
+      map.off('locationfound', onFound);
+      map.off('locationerror', onErr);
+      resolve(v);
+    };
+    const onFound = (e) => finish({ latlng: e.latlng });
+    // Só a permissão negada encerra; "sem fix por enquanto" (code 2/3) segue tentando.
+    const onErr = (e) => { if (e.code === 1) finish({ denied: true }); };
+    map.on('locationfound', onFound);
+    map.on('locationerror', onErr);
+    try { locateControl.start(); } catch (_) { finish({}); }
+  });
+}
+const welcomeSleep = (ms, value) => new Promise((resolve) => setTimeout(() => resolve(value), ms));
+
+async function runWelcomeIntent(intent) {
+  // "Ir para minha localização" não vale pro passeio vigente (a vista é a rota).
+  const goto = intent !== 'tour' && !!settings.welcome?.gotoLocation;
+  const locating = goto ? welcomeLocate() : null;   // síncrono, ainda dentro do toque
+  const flyWhenFound = (res) => {
+    if (res?.latlng) map.flyTo(res.latlng, Math.max(map.getZoom(), WELCOME_GOTO_ZOOM));
+  };
+  if (intent === 'none') {
+    locating?.then(flyWhenFound);
+    return;
+  }
+
+  // 1) Onde o mapa vai olhar — ANTES de ligar camadas (Viário e Morros e Águas
+  //    consultam a vista: não vale buscar a de abertura pra jogar fora).
+  let focus = null;       // ponto que decide o relevo
+  let tour = null;
+  let geoDenied = false;
+  if (goto) {
+    showToast('Buscando sua localização…', WELCOME_LOCATE_WAIT_MS);
+    const res = await Promise.race([locating, welcomeSleep(WELCOME_LOCATE_WAIT_MS, null)]);
+    if (res?.latlng) {
+      map.setView(res.latlng, Math.max(map.getZoom(), WELCOME_GOTO_ZOOM), { animate: false });
+      focus = res.latlng;
+    } else if (res?.denied) {
+      geoDenied = true;
+    } else if (res === null) {
+      // O GPS ainda não respondeu: segue (relevo que cobre qualquer lugar) e
+      // voa pra lá quando o fix chegar.
+      showToast('Ainda sem sinal de GPS — o mapa vai até você quando ele chegar.', 5000);
+      locating.then(flyWhenFound);
+    }
+  }
+  if (intent === 'tour') {
+    await Promise.race([routesReady, welcomeSleep(WELCOME_ROUTES_WAIT_MS)]);
+    tour = currentTourRoute();
+    if (tour) {
+      map.fitBounds(tour.r.bounds, { padding: [40, 40], animate: false });
+      focus = tour.r.bounds.getCenter();
+    }
+  } else if (intent === 'trace') {
+    // enterDrawingMode esmaece/desarma as rotas que já estão no mapa — espera
+    // elas chegarem (sem travar o editor se a rede estiver fora).
+    await Promise.race([routesReady, welcomeSleep(4000)]);
+  }
+
+  // 2) Camadas da intenção + o relevo do lugar em foco.
+  applyWelcomePreset(intent, inRmsampaCore(focus));
+  // Permissão de localização negada: onde liberar — em faixa, porque o toast
+  // do controle é coberto na hora pelos toasts de carga das camadas.
+  if (geoDenied) welcomeNotice('welcome-geo', { text: geoDeniedHelp(), action: 'Entendi', onAction: () => {} });
+
+  // 3) O que é só da intenção.
+  if (intent === 'trace') {
+    const stashed = prepareEditorReplace();   // editor num traçado NOVO; o rascunho fica guardado
+    if (previewMode) exitPreviewMode();
+    for (const t of trackpoints) map.removeLayer(t.marker);
+    trackpoints = [];
+    pendingRouteSeq++;
+    currentSavedRouteId = null;
+    defaultSaveName = '';
+    setTraceRoutingMode(ROUTE_TO_DEFAULT_MODE);
+    redrawAndMetrics();
+    updateTraceControls();
+    // Avisos em FAIXA (showActionToast), não no toast comum: ligar o Viário e
+    // o Morros e Águas dispara os toasts de carga deles logo em seguida, que
+    // cobririam o aviso na hora.
+    if (stashed) {
+      welcomeNotice('welcome-draft', {
+        text: `Traçado novo — seu rascunho anterior (${stashed.wp.length} pontos${stashed.n ? ` · ${stashed.n}` : ''}) ficou guardado.`,
+        action: '↺ Restaurar',
+        onAction: restorePrevDraft,
+      });
+    } else {
+      maybeShowTraceLegendOnce();   // quem nunca usou o editor vê a legenda dos gestos
+    }
+  } else if (intent === 'tour') {
+    if (tour) {
+      addRouteHighlight(tour.key);
+      const e = tour.r.entry;
+      const code = formatNumbers(e);
+      welcomeNotice('welcome-tour', {
+        text: `Passeio vigente: ${[code, e.name].filter(Boolean).join(' — ') || buildLabel(e)}`
+          + (Number.isFinite(tour.r.dateMs) ? ` · ${formatDay(tour.r.dateMs)}` : ''),
+        action: 'Abrir passeio',
+        onAction: () => openRouteModal(tour.key),
+      });
+    } else {
+      welcomeNotice('welcome-tour', {
+        text: 'Nenhum passeio vigente agora (nas próximas ou nas últimas 12 h) — as pessoas ao vivo seguem no mapa.',
+        action: 'Ver as rotas',
+        onAction: () => setLayerOn('routes', true),
+      });
+    }
+  }
+}
+// Faixa com ação que some sozinha (ou no toque da ação).
+function welcomeNotice(id, { text, action, onAction, ms = 20000 }) {
+  showActionToast({ id, text, action, onAction: () => { hideActionToast(id); onAction(); } });
+  setTimeout(() => hideActionToast(id), ms);
+}
+
+const welcomeModal = document.getElementById('welcome-modal');
+const welcomeStepIntent = document.getElementById('welcome-step-intent');
+const welcomeStepShare = document.getElementById('welcome-step-share');
+const welcomeGoto = document.getElementById('welcome-goto');
+const welcomeEvery = document.getElementById('welcome-every');
+
+function openWelcome() {
+  if (!welcomeModal) return;
+  if (!settings.welcome) settings.welcome = { ...SETTINGS_DEFAULTS.welcome };
+  welcomeStepIntent.hidden = false;
+  welcomeStepShare.hidden = true;
+  welcomeGoto.checked = !!settings.welcome.gotoLocation;
+  welcomeEvery.checked = settings.welcome.everyVisit !== false;
+  closeOtherMobileDialogs('welcome');
+  welcomeModal.hidden = false;
+  saveSessionState({ welcomed: true });
+}
+function closeWelcome() {
+  if (welcomeModal) welcomeModal.hidden = true;
+}
+function setWelcomeSetting(key, value) {
+  if (!settings.welcome) settings.welcome = { ...SETTINGS_DEFAULTS.welcome };
+  settings.welcome[key] = value;
+  saveSettings();
+  // O espelho em Ajustes › Padrões do mapa.
+  const mirror = settingsModal?.querySelector(`[data-setting="welcome.${key}"]`);
+  if (mirror) syncSettingsControl(mirror);
+}
+function startWelcomeIntent(intent, { share = false } = {}) {
+  closeWelcome();
+  runWelcomeIntent(intent).catch((err) => {
+    console.warn('[welcome]', err);
+    showToast(`Não consegui arrumar o mapa: ${err.message}`);
+  });
+  if (share) openShareNameModal();
+}
+if (welcomeModal) {
+  welcomeGoto.addEventListener('change', () => setWelcomeSetting('gotoLocation', welcomeGoto.checked));
+  welcomeEvery.addEventListener('change', () => setWelcomeSetting('everyVisit', welcomeEvery.checked));
+  // Fechar sem escolher (fora da folha, bolinha, Esc) = "sem intenção" — menos
+  // no 2º passo: ali a intenção (passeio vigente) já foi escolhida, e fechar
+  // só responde "agora não" à pergunta de compartilhar.
+  const dismissWelcome = () => {
+    if (!welcomeStepShare.hidden) startWelcomeIntent('tour');
+    else closeWelcome();
+  };
+  document.getElementById('welcome-close')?.addEventListener('click', dismissWelcome);
+  welcomeModal.addEventListener('click', (e) => {
+    if (e.target === welcomeModal) { dismissWelcome(); return; }
+    const share = e.target.closest('button[data-share]')?.dataset.share;
+    if (share) { startWelcomeIntent('tour', { share: share === 'yes' }); return; }
+    const intent = e.target.closest('button[data-intent]')?.dataset.intent;
+    if (!intent) return;
+    // Passeio vigente: antes, a pergunta sobre transmitir a própria posição
+    // (dispensada pra quem já está transmitindo).
+    if (intent === 'tour' && !settings.liveLocation?.enabled) {
+      welcomeStepIntent.hidden = true;
+      welcomeStepShare.hidden = false;
+      welcomeStepShare.querySelector('button[data-share]')?.focus();
+      return;
+    }
+    startWelcomeIntent(intent);
+  });
+  // ↑/↓ andam entre as opções (o Tab e o Esc são do controlador de modais).
+  welcomeModal.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    const buttons = [...welcomeModal.querySelectorAll('.welcome-choices button')].filter((b) => b.offsetParent !== null);
+    const i = buttons.indexOf(document.activeElement);
+    if (i < 0) return;
+    e.preventDefault();
+    buttons[(i + (e.key === 'ArrowDown' ? 1 : buttons.length - 1)) % buttons.length].focus();
+  });
+  document.getElementById('welcome-again')?.addEventListener('click', () => {
+    closeSettings();
+    openWelcome();
+  });
+  const skip = _bootHasDeepLink
+    || settings.welcome?.everyVisit === false
+    || readSessionState().welcomed
+    || new URLSearchParams(location.search).get('welcome') === '0';
+  if (!skip) openWelcome();
+}

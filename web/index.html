@@ -242,6 +242,9 @@
           <h3>Mapa</h3>
           <p>Arraste para mover, scroll/pinça para zoom. Para <strong>girar</strong>: dois dedos girando (celular) ou Shift + roda do mouse (computador); a bússola que aparece à esquerda volta o norte pra cima. O painel de camadas (canto sup. direito) controla visibilidade e opacidade de cada camada — base (OSM ou satélite), sobreposições (Topografia colorida, SARA Brasil 1930, rotas cadastradas) e duas camadas customizáveis (XYZ e WMS — clique no <svg class="icon" data-icon="edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4"/><path d="M13.5 6.5l4 4"/></svg> para colar uma URL).</p>
 
+          <p>Ao abrir, a <strong>tela de boas-vindas</strong> pergunta o que você veio fazer — traçar uma rota de baixo custo energético, ver o passeio vigente e as pessoas ao vivo, ver bicicletários e paraciclos, ou só abrir o mapa como estava — e deixa ligadas só as camadas daquilo (as outras você religa no painel de camadas). Ela reabre em Ações › Ajustes › Padrões do mapa, onde também dá pra desligá-la.</p>
+          <p>O pino da busca de endereços e os popups de bicicletários, paraciclos, fotos, vídeos, Onde comer e estações têm <strong>Rota da minha localização até aqui</strong> (traçado novo, de onde você está até o ponto) e <strong>Rota do fim do traçado até aqui</strong> (o ponto vira a próxima parada do traçado em andamento).</p>
+
           <h3>Rotas do Censo Hidrográfico</h3>
           <p>A barra lateral lista as rotas em ordem decrescente de data. Use o filtro de data para mostrar só as rotas dentro de uma janela. Clique numa rota para abrir o post do Instagram + atalho para abrir no RideWithGPS, ou para entrar no editor (<em>Editar este traçado</em>) com aquela rota carregada.</p>
 
@@ -404,6 +407,41 @@
           <p class="muted share-name-note" id="share-name-native-note" hidden>No app a transmissão continua com a tela apagada.</p>
           <div class="settings-actions">
             <button type="button" id="share-name-confirm"><svg class="icon" data-icon="location" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0"/></svg> Compartilhar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Boas-vindas: o que a pessoa veio fazer (ver "Tela de boas-vindas" em
+         app.js). Abre a cada visita enquanto "Mostrar esta tela novamente"
+         estiver marcado; deep links e o reload da mesma aba pulam. -->
+    <div id="welcome-modal" class="modal welcome-modal" hidden>
+      <div class="modal-content welcome-content">
+        <header>
+          <h2>amora · Pedal Hidrográfico</h2>
+          <button class="close" id="welcome-close" type="button" aria-label="Fechar">&times;</button>
+        </header>
+        <div class="welcome-body">
+          <div id="welcome-step-intent">
+            <p class="welcome-lead">O que você quer fazer?</p>
+            <div class="welcome-choices">
+              <button type="button" data-intent="trace"><svg class="icon icon-lg" data-icon="trace" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M19 7a2 2 0 1 0 0 -4a2 2 0 0 0 0 4"/><path d="M11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5"/></svg><span><b>Traçar uma rota de baixo custo energético</b><small>Abre o editor num traçado novo, pelo caminho de menor energia</small></span></button>
+              <button type="button" data-intent="tour"><svg class="icon icon-lg" data-icon="live" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.364 19.364a9 9 0 1 0 -12.728 0"/><path d="M15.536 16.536a5 5 0 1 0 -7.072 0"/><path d="M11 13a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/></svg><span><b>Ver o passeio vigente e pessoas ao vivo</b><small>Destaca a rota do passeio do Pedal Hidrográfico e mostra quem está transmitindo</small></span></button>
+              <button type="button" data-intent="parking"><svg class="icon icon-lg" data-icon="bike-parking" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 16v-8h3.334c.92 0 1.666 .895 1.666 2s-.746 2 -1.666 2h-3.334"/><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/></svg><span><b>Ver bicicletários e paraciclos</b><small>Onde deixar a bicicleta, e o que está aberto agora</small></span></button>
+              <button type="button" data-intent="none"><svg class="icon icon-lg" data-icon="map" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l6 -3l6 3l6 -3v13l-6 3l-6 -3l-6 3v-13"/><path d="M9 4v13"/><path d="M15 7v13"/></svg><span><b>Abrir sem intenção</b><small>O mapa como você deixou da última vez</small></span></button>
+            </div>
+            <label class="welcome-toggle"><input type="checkbox" id="welcome-goto"><span>Ir para minha localização <small>(não vale para o passeio vigente)</small></span></label>
+            <label class="welcome-toggle"><input type="checkbox" id="welcome-every" checked><span>Mostrar esta tela novamente</span></label>
+            <p class="muted welcome-note">Dá para reabrir depois em Ações › Ajustes › Padrões do mapa.</p>
+          </div>
+          <!-- 2º passo, só do passeio vigente: transmitir a própria posição é opt-in. -->
+          <div id="welcome-step-share" hidden>
+            <p class="welcome-lead">Quer compartilhar sua localização também?</p>
+            <p class="muted">Quem estiver no mapa vê sua posição e o seu rastro — com apelido, por tempo limitado, e você para quando quiser.</p>
+            <div class="welcome-choices">
+              <button type="button" data-share="yes"><svg class="icon icon-lg" data-icon="location" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0"/></svg><span><b>Sim, compartilhar</b><small>Escolha o apelido e por quanto tempo guardar o rastro</small></span></button>
+              <button type="button" data-share="no"><svg class="icon icon-lg" data-icon="view" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6"/></svg><span><b>Agora não</b><small>Só ver o passeio e quem está transmitindo</small></span></button>
+            </div>
           </div>
         </div>
       </div>
@@ -802,6 +840,13 @@
                 <option value="satellite">Satélite (Esri)</option>
               </select>
             </label>
+            <label class="settings-row">
+              <span>Mostrar a tela de boas-vindas ao abrir</span>
+              <input type="checkbox" data-setting="welcome.everyVisit">
+            </label>
+            <div class="settings-actions">
+              <button type="button" id="welcome-again">Ver a tela de boas-vindas</button>
+            </div>
           </section>
 
           <!-- Imagens — controla qualidade dos marcadores -->
