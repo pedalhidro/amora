@@ -1226,11 +1226,13 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   enquadramento inicial no meio do pedal. Restaurada no boot só SEM deep
   link (`_bootHasDeepLink`: `/passeio/`, `?tour=`, `#st=`, `#rt=`,
   `#midia=`); a localização volta com `locateControl.start()` sem recentrar.
-- **Tela de boas-vindas (`#welcome-modal`, v448–v449).** Pergunta a intenção, como
+- **Tela de boas-vindas (`#welcome-modal`, v448–v450).** Pergunta a intenção, como
   o busão: `trace` (editor num traçado NOVO, em `energy_road`), `tour`
   (liga "Pessoas ao vivo", destaca e enquadra o passeio vigente, e um 2º passo
   pergunta se a pessoa quer transmitir a posição, pelo modal de sempre),
-  `parking` (Bicicletários + Paraciclos) e `none` (não mexe em nada).
+  `parking` (Bicicletários + Paraciclos + Onde comer) e `none` (não mexe em
+  nada). Base das três: Viário OSM + OpenStreetMap (`WELCOME_BASE_LAYERS`) —
+  "Morros e Águas" saiu na v450 e, como o preset é exclusivo, elas a DESLIGAM.
   **Passeio vigente** (definição do coletivo, `currentTourRoute`): horário do
   passeio − 12 h < agora < horário + 12 h; mais de um na janela → o mais perto
   de agora; fora dela NÃO há passeio vigente (sem cair no próximo/último — a

@@ -19029,7 +19029,7 @@ async function loadGpxIntoEditor(gpxText, fileName = '') {
 //             (currentTourRoute: ±12 h do horário dele; fora disso não há —
 //             a vista fica onde está) e, num 2º passo, pergunta se a pessoa
 //             quer transmitir a própria posição (opt-in, pelo modal de sempre);
-//   parking → liga Bicicletários e Paraciclos;
+//   parking → liga Bicicletários, Paraciclos e Onde comer;
 //   none    → não mexe em nada: o mapa abre como estava.
 // trace/tour/parking ligam também as camadas de WELCOME_PRESETS e UM relevo a
 // 50 % (applyWelcomeTopo): a "Topografia Colorida Grande Sampa" SEMPRE que o
@@ -19056,13 +19056,16 @@ function inRmsampa(latlng) {
 }
 
 const WELCOME_TOPO_PCT = 50;
-const WELCOME_BASE_LAYERS = ['osm-overpass', 'osm-viario', 'osm'];   // Morros e Águas, Viário OSM, OpenStreetMap
+// Viário OSM + OpenStreetMap. "Morros e Águas" (osm-overpass) saiu daqui na
+// v450 por decisão do coletivo — e, como o preset é exclusivo, as três
+// intenções a DESLIGAM.
+const WELCOME_BASE_LAYERS = ['osm-viario', 'osm'];
 // O preset é EXCLUSIVO, como o do busão: ficam ligadas SÓ as camadas da
 // intenção (estas + o relevo escolhido) e todas as outras do painel saem.
 const WELCOME_PRESETS = {
   trace:   [...WELCOME_BASE_LAYERS],
   tour:    [...WELCOME_BASE_LAYERS, 'live-people'],
-  parking: [...WELCOME_BASE_LAYERS, 'bicicletarios', 'paraciclos'],
+  parking: [...WELCOME_BASE_LAYERS, 'bicicletarios', 'paraciclos', 'onde-comer'],
 };
 // Fora do preset — não são camadas do MAPA: a "Rota destacada" só existe
 // enquanto há destaque (o passeio vigente é desenhado nela), e "Vídeo animado"
@@ -19175,8 +19178,8 @@ async function runWelcomeIntent(intent) {
     return;
   }
 
-  // 1) Onde o mapa vai olhar — ANTES de ligar camadas (Viário e Morros e Águas
-  //    consultam a vista: não vale buscar a de abertura pra jogar fora).
+  // 1) Onde o mapa vai olhar — ANTES de ligar camadas (o Viário consulta a
+  //    vista: não vale buscar a de abertura pra jogar fora).
   let focus = null;       // ponto que decide o relevo
   let tour = null;
   let geoDenied = false;
@@ -19227,9 +19230,9 @@ async function runWelcomeIntent(intent) {
     setTraceRoutingMode(ROUTE_TO_DEFAULT_MODE);
     redrawAndMetrics();
     updateTraceControls();
-    // Avisos em FAIXA (showActionToast), não no toast comum: ligar o Viário e
-    // o Morros e Águas dispara os toasts de carga deles logo em seguida, que
-    // cobririam o aviso na hora.
+    // Avisos em FAIXA (showActionToast), não no toast comum: ligar o Viário
+    // dispara os toasts de carga dele logo em seguida, que cobririam o aviso
+    // na hora.
     if (stashed) {
       welcomeNotice('welcome-draft', {
         text: `Traçado novo — seu rascunho anterior (${stashed.wp.length} pontos${stashed.n ? ` · ${stashed.n}` : ''}) ficou guardado.`,
