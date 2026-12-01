@@ -616,6 +616,33 @@ def _whapi_live_sig(ll):
         return None
 
 
+# Chaves cujo VALOR entra no esqueleto de diagnóstico: são enumerações do
+# protocolo (tipo do evento/mensagem, o que mudou, estado), nunca conteúdo.
+_WHAPI_SHAPE_VALUES = {"type", "subtype", "event", "method", "changes", "status", "source", "code"}
+
+
+def _whapi_shape(o, key=None, depth=0):
+    """Esqueleto de um evento do Whapi pro log de diagnóstico: as chaves e o
+    TIPO de cada valor — nunca o valor (nome, número, texto, coordenada), fora
+    as enumerações de _WHAPI_SHAPE_VALUES. Serve pra descobrir por qual evento
+    uma coisa chega sem guardar o que ela diz."""
+    if isinstance(o, dict):
+        if depth >= 6:
+            return "{…}"
+        return {str(k)[:40]: _whapi_shape(v, k, depth + 1) for k, v in list(o.items())[:40]}
+    if isinstance(o, list):
+        if key in _WHAPI_SHAPE_VALUES:
+            return [str(x)[:30] for x in o[:10]]
+        return [_whapi_shape(o[0], key, depth + 1), f"×{len(o)}"] if o else []
+    if isinstance(o, bool):
+        return "bool"
+    if isinstance(o, (int, float)):
+        return o if key in _WHAPI_SHAPE_VALUES else "num"
+    if isinstance(o, str):
+        return o[:30] if key in _WHAPI_SHAPE_VALUES else f"str{len(o)}"
+    return type(o).__name__
+
+
 def _whapi_first_name(raw):
     """Só o primeiro nome do perfil do WhatsApp — o mapa é público."""
     parts = str(raw or "").split()
@@ -722,7 +749,8 @@ def whapi_live_webhook():
         with _whapi_live_lock:
             if mid:
                 _whapi_live_msgs.pop(mid, None)      # reinsere no fim (mais recente)
-                _whapi_live_msgs[mid] = {"token": token, "name": name, "chat": chat, "last": sig}
+                _whapi_live_msgs[mid] = {"token": token, "name": name, "chat": chat, "last": sig,
+                                         "sender": str(sender or (known or {}).get("sender") or "")}
                 while len(_whapi_live_msgs) > WHAPI_LIVE_MSGS_MAX:
                     _whapi_live_msgs.pop(next(iter(_whapi_live_msgs)))
         if not fresh:
@@ -741,6 +769,21 @@ def whapi_live_webhook():
                 _live_positions.pop(gone["token"], None)
             removed += 1
 
+    # Diagnóstico (12/2026): o Whapi só entregou a 1ª posição de cada partilha
+    # e nenhum evento `messages` depois. Qualquer OUTRO tipo de evento só chega
+    # se o webhook for inscrito nele (whapi-live-webhook.py --all-events), e aí
+    # cada um deixa o esqueleto no log, com três marcas pra casar com a
+    # partilha em curso sem imprimir id nenhum: o corpo cita um grupo
+    # permitido? uma mensagem de localização conhecida? quem a mandou?
+    if ev.get("type") != "messages" or seen or unknown:
+        raw = request.get_data(cache=True, as_text=True) or ""
+        with _whapi_live_lock:
+            recent = list(_whapi_live_msgs.items())[-20:]
+        print(f"[whapi-debug] {ev_name} "
+              f"grupo={any(g in raw for g in groups)} "
+              f"msg={any(i in raw for i, _ in recent)} "
+              f"pessoa={any(v.get('sender') and v['sender'] in raw for _, v in recent)} "
+              f"forma={json.dumps(_whapi_shape(body), ensure_ascii=False)[:1800]}", flush=True)
     if seen or unknown or removed:
         print(f"[whapi-live] {ev_name}: {json.dumps(seen, ensure_ascii=False)} "
               f"aceitas={accepted} sem-grupo={unknown} removidas={removed}", flush=True)

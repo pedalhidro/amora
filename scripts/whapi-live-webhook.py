@@ -13,6 +13,7 @@ confere que nada além da entrada do amora mudou.
     python scripts/whapi-live-webhook.py             # só mostra (não grava)
     python scripts/whapi-live-webhook.py --apply     # liga (ou atualiza)
     python scripts/whapi-live-webhook.py --remove    # desliga
+    python scripts/whapi-live-webhook.py --apply --all-events   # diagnóstico: todos os eventos
     python scripts/whapi-live-webhook.py --restore .sync-state/whapi-settings-….json
 
 Ordem pra ligar: (1) WHAPI_LIVE_SECRET + WHAPI_LIVE_GROUPS no .env do amora e
@@ -93,6 +94,9 @@ def main():
     g.add_argument("--apply", action="store_true", help="grava: liga ou atualiza o webhook do amora")
     g.add_argument("--remove", action="store_true", help="grava: tira o webhook do amora")
     g.add_argument("--restore", metavar="ARQUIVO", help="grava: volta as configurações de um backup")
+    ap.add_argument("--all-events", action="store_true",
+                    help="com --apply: inscreve em TODOS os tipos de evento do canal (diagnóstico "
+                         "— o backend loga o esqueleto de cada um; volte ao normal com --apply)")
     ap.add_argument("--force", action="store_true",
                     help="com --apply: registra mesmo se o endpoint não respondeu 200")
     args = ap.parse_args()
@@ -132,7 +136,13 @@ def main():
                 sys.exit("Não registro um webhook que não responde 200 — faça o deploy "
                          "primeiro (ou --force).")
         others = [w for w in hooks if not is_ours(w)]
-        mine = {"url": args.url, "events": EVENTS, "mode": "body",
+        events = EVENTS
+        if args.all_events:
+            st, allowed = http("GET", f"{WHAPI_BASE}/settings/events", auth)
+            if st != 200 or not isinstance(allowed, list):
+                sys.exit(f"Whapi GET /settings/events → HTTP {st}")
+            events = [{"type": e["type"], "method": e["method"]} for e in allowed]
+        mine = {"url": args.url, "events": events, "mode": "body",
                 "headers": {HEADER: secret}, "webhook_max_age_seconds": MAX_AGE_S}
         new = dict(settings, webhooks=others + ([] if args.remove else [mine]))
 
