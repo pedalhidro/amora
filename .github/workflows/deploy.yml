@@ -54,9 +54,6 @@
 # gh variable set GCP_DEPLOY_SA --repo pedalhidro/amora --body "$SA"
 # gh secret   set RWGPS_API_KEY    --repo pedalhidro/amora --body "<valor do .env>"
 # gh secret   set RWGPS_AUTH_TOKEN --repo pedalhidro/amora --body "<valor do .env>"
-# # 4) (opcional) ponte WhatsApp → Pessoas ao vivo — ver scripts/whapi-live-webhook.py
-# gh secret   set WHAPI_LIVE_SECRET --repo pedalhidro/amora --body "<valor do .env>"
-# gh secret   set WHAPI_LIVE_GROUPS --repo pedalhidro/amora --body "<valor do .env>"
 # ─────────────────────────────────────────────────────────────────────────────
 
 name: Deploy to Cloud Run
@@ -108,10 +105,6 @@ jobs:
           # sobre o .env, que não existe no runner).
           RWGPS_API_KEY: ${{ secrets.RWGPS_API_KEY }}
           RWGPS_AUTH_TOKEN: ${{ secrets.RWGPS_AUTH_TOKEN }}
-          # Ponte WhatsApp → Pessoas ao vivo (/whapi/live). Sem os dois, o
-          # deploy DESLIGA a ponte (--set-env-vars substitui o conjunto todo).
-          WHAPI_LIVE_SECRET: ${{ secrets.WHAPI_LIVE_SECRET }}
-          WHAPI_LIVE_GROUPS: ${{ secrets.WHAPI_LIVE_GROUPS }}
         # --no-catalog-push: NÃO empurra tours.ttl/identities.ttl (dual-writer;
         # o bucket é vigente). Deploy de código + sync de shapes/ontology só.
         run: bash scripts/deploy-cloudrun.sh --no-catalog-push

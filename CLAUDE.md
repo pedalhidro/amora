@@ -348,9 +348,7 @@ one optional hosted deploy target, not a dependency.
   `mock_location.sh` (empurra posições de
   teste da localização ao vivo pro backend — random walk, 1 ponto/3 s; bate no
   remoto amora por padrão, `--local` p/ 127.0.0.1:8080; curl não precisa de
-  CORS), `whapi-live-webhook.py` (liga/desliga/confere o webhook do Whapi da
-  ponte WhatsApp → Pessoas ao vivo; sem argumentos só mostra — ver "Ponte do
-  WhatsApp" no resumo de endpoints), `exiftool_ph.config`. The one-shot migrations (`migrate-*.py`:
+  CORS), `exiftool_ph.config`. The one-shot migrations (`migrate-*.py`:
   bnodes→IRIs, catalog split, IRI host/slug moves, date offsets, …) and the
   legacy `build-photos.py` / `build-routes.mjs` / `gen-synthetic-rdf.py`
   were removed in 10/2026 once production showed none of the old patterns —
@@ -1117,31 +1115,6 @@ Key flows:
   ficava exposto a lost update entre instâncias — o store não tem
   precondição de geração). min=0 continua o default por custo; o warm-up de
   boot amortece o cold start.
-  **Ponte do WhatsApp (`POST /whapi/live`).** Quem compartilha "localização em
-  tempo real" num grupo de WhatsApp da lista `WHAPI_LIVE_GROUPS` entra na
-  camada "Pessoas ao vivo" — o endpoint é o destino de um webhook do Whapi (o
-  canal do sabiá) e grava no MESMO `_live_positions` via `_live_ingest`, o
-  miolo compartilhado com o `/live-location`; o frontend não sabe a
-  diferença. Desligada (404) sem `WHAPI_LIVE_SECRET` + `WHAPI_LIVE_GROUPS` no
-  ambiente (`.env` local; secrets do GitHub no CI — **um deploy sem os dois
-  desliga a ponte**, porque `--set-env-vars` substitui o conjunto). O segredo
-  vai no header `X-Amora-Whapi-Secret` E é a chave do HMAC que vira o `id`
-  público da pessoa: `/live-locations` publica esse id, e hash sem chave de
-  número de telefone se reverte por força bruta — não troque por um hash
-  puro. Grupo fora da lista é descartado sem log (o canal está em grupos de
-  centenas de pessoas); do nome do perfil só sai o primeiro nome. Aceita a
-  mensagem nova (`messages`, idade pelo `timestamp`) e as atualizações
-  (`messages_updates[].after_update` / `messages.put`, idade 0; a atualização
-  parcial acha grupo e pessoa pelo id da mensagem em `_whapi_live_msgs`, que
-  morre no cold start — atualização órfã fica de fora); `messages_removed`
-  (apagar a mensagem no zap) tira a pessoa do mapa. **Não confirmado** (12/2026):
-  a doc do Whapi só mostra a 1ª posição e o REST não mostrou atualização em 11
-  min de teste — cada evento de grupo permitido loga o FORMATO do que chegou
-  (`[whapi-live] …`, sem nome/número/coordenada) justamente pra descobrir por
-  onde as atualizações vêm, se vêm. Registro do webhook:
-  `scripts/whapi-live-webhook.py` (relê as configurações inteiras e só troca
-  a entrada do amora — o `PATCH /settings` do Whapi zera o que for omitido, e
-  o canal alimenta o webhook da Feira).
 
 ## Clips workflow
 
