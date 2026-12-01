@@ -168,7 +168,7 @@
     <!-- SSR:CONTENT -->
     <header class="topbar">
       <div class="title">
-        <h1><img class="title-icon" src="img/amora-icon.png" alt="" width="96" height="96" /><span class="title-text">amora: ajudante bicigeoenergético</span><img class="title-icon" src="img/amora-icon.png" alt="" width="96" height="96" /></h1>
+        <h1><button type="button" id="title-home" class="title-btn" title="Abrir a tela de boas-vindas"><img class="title-icon" src="img/amora-icon.png" alt="" width="96" height="96" /><span class="title-text">amora: ajudante bicigeoenergético</span><img class="title-icon" src="img/amora-icon.png" alt="" width="96" height="96" /></button></h1>
       </div>
       <nav class="topbar-actions">
       <input type="file" id="photos-import-input" accept=".ttl,.zip,text/turtle,application/zip" hidden />
@@ -255,7 +255,7 @@
           <h3>Mapa</h3>
           <p>Arraste para mover, scroll/pinça para zoom. Para <strong>girar</strong>: dois dedos girando (celular) ou Shift + roda do mouse (computador); a bússola que aparece à esquerda volta o norte pra cima. O painel de camadas (canto sup. direito) controla visibilidade e opacidade de cada camada — base (OSM ou satélite), sobreposições (Topografia colorida, SARA Brasil 1930, rotas cadastradas) e duas camadas customizáveis (XYZ e WMS — clique no <svg class="icon" data-icon="edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4"/><path d="M13.5 6.5l4 4"/></svg> para colar uma URL).</p>
 
-          <p>Ao abrir, a <strong>tela de boas-vindas</strong> pergunta o que você veio fazer — traçar uma rota de baixo custo energético, ver o passeio vigente e as pessoas ao vivo, ver bicicletários e paraciclos, ou só abrir o mapa como estava — e deixa ligadas só as camadas daquilo (as outras você religa no painel de camadas). Ela reabre em Ações › Ajustes › Padrões do mapa, onde também dá pra desligá-la.</p>
+          <p>Ao abrir, a <strong>tela de boas-vindas</strong> pergunta o que você veio fazer — traçar uma rota de baixo custo energético, ver o passeio vigente e as pessoas ao vivo, ver bicicletários e paraciclos, ou só abrir o mapa como estava — e deixa ligadas só as camadas daquilo (as outras você religa no painel de camadas). Ela reabre com um toque no logo do amora, na barra de cima; em Ações › Ajustes › Padrões do mapa dá pra desligá-la.</p>
           <p>O pino da busca de endereços e os popups de bicicletários, paraciclos, fotos, vídeos, Onde comer e estações têm <strong>Rota da minha localização até aqui</strong> (traçado novo, de onde você está até o ponto) e <strong>Rota do fim do traçado até aqui</strong> (o ponto vira a próxima parada do traçado em andamento).</p>
 
           <h3>Rotas do Censo Hidrográfico</h3>
@@ -445,7 +445,7 @@
             </div>
             <label class="welcome-toggle"><input type="checkbox" id="welcome-goto"><span>Ir para minha localização <small>(não vale para o passeio vigente)</small></span></label>
             <label class="welcome-toggle"><input type="checkbox" id="welcome-every" checked><span>Mostrar esta tela novamente</span></label>
-            <p class="muted welcome-note">Dá para reabrir depois em Ações › Ajustes › Padrões do mapa.</p>
+            <p class="muted welcome-note">Para voltar a esta tela, toque no logo do amora, na barra de cima.</p>
           </div>
           <!-- 2º passo, só do passeio vigente: transmitir a própria posição é opt-in. -->
           <div id="welcome-step-share" hidden>

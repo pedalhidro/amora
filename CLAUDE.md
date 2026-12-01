@@ -1226,7 +1226,7 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   enquadramento inicial no meio do pedal. Restaurada no boot só SEM deep
   link (`_bootHasDeepLink`: `/passeio/`, `?tour=`, `#st=`, `#rt=`,
   `#midia=`); a localização volta com `locateControl.start()` sem recentrar.
-- **Tela de boas-vindas (`#welcome-modal`, v448).** Pergunta a intenção, como
+- **Tela de boas-vindas (`#welcome-modal`, v448–v449).** Pergunta a intenção, como
   o busão: `trace` (editor num traçado NOVO, em `energy_road`), `tour`
   (liga "Pessoas ao vivo", destaca e enquadra o passeio vigente, e um 2º passo
   pergunta se a pessoa quer transmitir a posição, pelo modal de sempre),
@@ -1241,18 +1241,22 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   as outras do painel saem (fotos, Rotas do Censo, históricos…; exceções em
   `WELCOME_PRESET_KEEP`: "Rota destacada", onde o passeio vigente é desenhado,
   e as chaves de reprodução "Vídeo animado"/"Loop de áudio"). O relevo
-  (`applyWelcomeTopo`): rmsampa se o lugar em foco (a localização, com "Ir
-  para minha localização"; ou o centro da rota do passeio vigente) cai no
-  miolo de `RMSAMPA_EXTENT` (`inRmsampaCore`, folga de 15 % — a extensão foi
-  MEDIDA nos tiles, não vem de metadado; re-medir se o rmsampa for
-  re-renderizado), senão a Câmera Topográfica com min/max/declividade de volta
-  a `null` (auto). Tudo passa pelos checkboxes/sliders do painel
+  (`applyWelcomeTopo`) é o rmsampa SEMPRE que o lugar em foco está dentro de
+  `RMSAMPA_EXTENT` (`inRmsampa`, sem folga — decisão do coletivo na v449: a
+  Câmera entrava em quase toda abertura): o foco é a localização (com "Ir
+  para minha localização"), o centro da rota do passeio vigente ou, sem nenhum
+  dos dois, o centro de onde o mapa está olhando; um fix de GPS que chega
+  depois da espera reescolhe. Só fora da cobertura entra a Câmera Topográfica,
+  com min/max/declividade de volta a `null` (auto). A extensão é um retângulo
+  cheio, MEDIDO nos tiles (z12: 221 de 221) — não vem de metadado; re-medir se
+  o rmsampa for re-renderizado. Tudo passa pelos checkboxes/sliders do painel
   (`setLayerOn`/`setLayerPct`), então PERSISTE: o "sem intenção" da próxima
   visita abre com o último preset. A vista é posta ANTES de ligar as camadas
   (as de FGB consultam a vista). Não abre com deep link (`_bootHasDeepLink`),
   no reload da mesma aba (`welcomed` na sessão) nem com `?welcome=0`
-  (automação); as duas chaves moram em `settings.welcome` (espelho em Ajustes ›
-  Padrões do mapa). Avisos dela vão em faixa (`welcomeNotice`), não no toast
+  (automação); reabre pelo logo da barra de cima (`#title-home`, um `<button>`
+  dentro do `<h1>`) e por Ajustes; as duas chaves moram em `settings.welcome`
+  (espelho em Ajustes › Padrões do mapa). Avisos dela vão em faixa (`welcomeNotice`), não no toast
   comum — ligar o Viário dispara os toasts de carga dele, que cobririam o
   aviso.
 - **"Traçar até aqui" (`routeToRowHtml`).** Popups de ponto clicável (pino da

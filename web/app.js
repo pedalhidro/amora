@@ -19020,7 +19020,8 @@ async function loadGpxIntoEditor(gpxText, fileName = '') {
 // (settings.welcome.everyVisit) estiver marcado; NÃO abre com deep link
 // (_bootHasDeepLink — o link já diz o que a pessoa quer), no reload/descarte da
 // MESMA aba (a sessão já foi recebida — ver SESSION_STATE_KEY) nem com
-// `?welcome=0` (automação/testes). Reabre por Ajustes › Padrões do mapa.
+// `?welcome=0` (automação/testes). Reabre pelo logo da barra de cima
+// (#title-home) e por Ajustes › Padrões do mapa.
 //
 // Intenções:
 //   trace   → editor num traçado NOVO, em "Menor energia pelo viário";
@@ -19031,27 +19032,27 @@ async function loadGpxIntoEditor(gpxText, fileName = '') {
 //   parking → liga Bicicletários e Paraciclos;
 //   none    → não mexe em nada: o mapa abre como estava.
 // trace/tour/parking ligam também as camadas de WELCOME_PRESETS e UM relevo a
-// 50 % (applyWelcomeTopo): a "Topografia Colorida Grande Sampa" quando o lugar
-// em foco — a localização, com "Ir para minha localização" marcado, ou a rota
-// do passeio vigente — está no miolo da cobertura dela; senão o "Relevo
+// 50 % (applyWelcomeTopo): a "Topografia Colorida Grande Sampa" SEMPRE que o
+// lugar em foco está dentro da cobertura dela — a localização (com "Ir para
+// minha localização"), o centro da rota do passeio vigente ou, sem nenhum dos
+// dois, o centro de onde o mapa está olhando; só fora dela entra o "Relevo
 // Colorido Câmera Topográfica" em modo auto, que cobre qualquer lugar.
 // O preset é EXCLUSIVO (como o do busão): só as camadas da intenção ficam
 // ligadas; as outras do painel saem (ver WELCOME_PRESET_KEEP pras exceções).
 // Tudo passa pelos checkboxes/sliders do painel de camadas, então persiste
 // como um clique — o "sem intenção" da próxima visita reabre com o que ficou.
 
-// Cobertura dos tiles rmsampa-v2 (medida nos tiles z14, pelo eixo central —
-// as bordas são aproximadas) e a folga que define o "miolo": quem está a menos
-// de 15 % da borda veria metade da tela sem relevo.
+// Cobertura dos tiles rmsampa-v2: um retângulo cheio (conferido tile a tile no
+// z12: 221 de 221; bordas medidas no z14). É a camada da casa — vale pra
+// qualquer ponto DENTRO do retângulo, sem folga: até a v448 só valia o miolo
+// (15 % de folga) e só com a localização em mãos, e quase toda abertura caía
+// na Câmera Topográfica. Re-medir se o rmsampa for re-renderizado.
 const RMSAMPA_EXTENT = { west: -47.20, south: -24.11, east: -45.77, north: -23.08 };
-const RMSAMPA_CORE_MARGIN = 0.15;
-function inRmsampaCore(latlng) {
+function inRmsampa(latlng) {
   if (!latlng) return false;
   const e = RMSAMPA_EXTENT;
-  const mx = (e.east - e.west) * RMSAMPA_CORE_MARGIN;
-  const my = (e.north - e.south) * RMSAMPA_CORE_MARGIN;
-  return latlng.lng >= e.west + mx && latlng.lng <= e.east - mx
-    && latlng.lat >= e.south + my && latlng.lat <= e.north - my;
+  return latlng.lng >= e.west && latlng.lng <= e.east
+    && latlng.lat >= e.south && latlng.lat <= e.north;
 }
 
 const WELCOME_TOPO_PCT = 50;
@@ -19161,8 +19162,13 @@ async function runWelcomeIntent(intent) {
   // "Ir para minha localização" não vale pro passeio vigente (a vista é a rota).
   const goto = intent !== 'tour' && !!settings.welcome?.gotoLocation;
   const locating = goto ? welcomeLocate() : null;   // síncrono, ainda dentro do toque
+  // Fix que chega DEPOIS da espera: o mapa voa pra lá — e, nas intenções que
+  // escolhem relevo, ele acompanha o lugar novo (o que foi escolhido antes
+  // valia pra vista de abertura).
   const flyWhenFound = (res) => {
-    if (res?.latlng) map.flyTo(res.latlng, Math.max(map.getZoom(), WELCOME_GOTO_ZOOM));
+    if (!res?.latlng) return;
+    map.flyTo(res.latlng, Math.max(map.getZoom(), WELCOME_GOTO_ZOOM));
+    if (intent !== 'none') applyWelcomeTopo(inRmsampa(res.latlng));
   };
   if (intent === 'none') {
     locating?.then(flyWhenFound);
@@ -19183,8 +19189,8 @@ async function runWelcomeIntent(intent) {
     } else if (res?.denied) {
       geoDenied = true;
     } else if (res === null) {
-      // O GPS ainda não respondeu: segue (relevo que cobre qualquer lugar) e
-      // voa pra lá quando o fix chegar.
+      // O GPS ainda não respondeu: segue com a vista que há e voa pra lá
+      // quando o fix chegar (flyWhenFound reescolhe o relevo).
       showToast('Ainda sem sinal de GPS — o mapa vai até você quando ele chegar.', 5000);
       locating.then(flyWhenFound);
     }
@@ -19202,8 +19208,9 @@ async function runWelcomeIntent(intent) {
     await Promise.race([routesReady, welcomeSleep(4000)]);
   }
 
-  // 2) Camadas da intenção + o relevo do lugar em foco.
-  applyWelcomePreset(intent, inRmsampaCore(focus));
+  // 2) Camadas da intenção + o relevo do lugar em foco. Sem localização nem
+  //    rota, o foco é o centro de onde o mapa está olhando.
+  applyWelcomePreset(intent, inRmsampa(focus || map.getCenter()));
   // Permissão de localização negada: onde liberar — em faixa, porque o toast
   // do controle é coberto na hora pelos toasts de carga das camadas.
   if (geoDenied) welcomeNotice('welcome-geo', { text: geoDeniedHelp(), action: 'Entendi', onAction: () => {} });
@@ -19334,6 +19341,8 @@ if (welcomeModal) {
     closeSettings();
     openWelcome();
   });
+  // O logo da barra de cima é o "início": abre a tela a qualquer momento.
+  document.getElementById('title-home')?.addEventListener('click', openWelcome);
   const skip = _bootHasDeepLink
     || settings.welcome?.everyVisit === false
     || readSessionState().welcomed

@@ -127,6 +127,27 @@ body.header-hidden .leaflet-top {
   line-height: 1.25;
   text-align: left;
 }
+/* O título (logo + nome) é um botão: abre a tela de boas-vindas. Só o
+   comportamento é de botão — caixa, tipografia e alinhamento são os do h1
+   (inclusive no celular, onde `.topbar button` daria altura e padding). */
+.topbar .title-btn {
+  display: flex;
+  align-items: center;
+  justify-content: inherit;
+  gap: inherit;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
 /* Título embrulhou em 2+ linhas (celular estreito em retrato) — centraliza
    em vez de deixar a 2ª linha "pendurada" à esquerda. Alternado via JS
    (updateTitleAlignment em app.js), que mede o texto renderizado; a partir
