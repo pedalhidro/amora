@@ -3340,8 +3340,10 @@ async function openMapPicker(initLat, initLon, onConfirm, opts = {}) {
     const initialZoom = hasInit ? 16 : 12;
     if (!_picker || !_picker.map) {
       const map = L.map($('#map-picker-mapbox'));
+      // Telhas do OSM: crédito no canto, com o link da licença; sem o prefixo do Leaflet.
+      map.attributionControl.setPrefix(false);
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '© OpenStreetMap',
+        attribution: '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>',
         maxZoom: 19,
       }).addTo(map);
       const marker = L.marker(start, { draggable: true }).addTo(map);

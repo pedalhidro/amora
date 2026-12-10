@@ -693,7 +693,8 @@ export function createPoster(ctx) {
             <button type="button" class="secondary-btn" data-act="export-png">⤓ Baixar PNG</button>
             <button type="button" class="secondary-btn" data-act="export-jpg">⤓ JPG</button>
           </div>
-          <label class="poster-inline poster-row"><input type="checkbox" data-k="attribution"> Créditos das camadas no canto da arte</label>
+          <label class="poster-inline poster-row"><input type="checkbox" data-k="attribution"> Créditos das outras camadas no canto da arte</label>
+          <p class="poster-hint">O crédito do OpenStreetMap aparece sempre que a arte usa dados dele: é o que a licença pede.</p>
           <button type="button" class="secondary-btn poster-danger" data-act="reset">🗑 Começar uma arte nova</button>
         </section>
       </div>
@@ -1127,16 +1128,21 @@ export function createPoster(ctx) {
   }
 
   // ─── Desenho da arte ───────────────────────────────────────────────────────
+  // A linha de créditos da arte, das mesmas partes do crédito do mapa (app.js,
+  // "Créditos do mapa"): OpenStreetMap primeiro, sem repetir. Duas regras da
+  // diretriz de atribuição da OSMF pra IMAGEM: o crédito do OSM não é opcional
+  // quando a arte usa dado dele (a caixa de seleção só tira os OUTROS), e onde
+  // não dá pra clicar o endereço da licença vai escrito.
   function attributionText() {
-    const a = map.attributionControl?._attributions || {};
-    const parts = [];
-    for (const [html, n] of Object.entries(a)) {
-      if (!n) continue;
-      // DOMParser: documento inerte (nada de carregar <img> de uma atribuição custom).
-      const t = new DOMParser().parseFromString(html, 'text/html').body.textContent.trim();
-      if (t && !parts.includes(t)) parts.push(t);
+    const parts = ctx.creditParts ? ctx.creditParts() : [];
+    const osmUrl = String(ctx.osmCopyrightUrl || '');
+    const isOsm = (p) => !!osmUrl && p.html.includes(osmUrl);
+    const out = [];
+    for (const p of parts) {
+      if (isOsm(p)) out.push(`${p.text} (${osmUrl.replace(/^https?:\/\/(www\.)?/, '')})`);
+      else if (state.attribution) out.push(p.text);
     }
-    return parts.join(' · ');
+    return out.join(' · ');
   }
   // Desenha a arte inteira em `g` (o canvas da prévia ou o da exportação: os
   // dois têm o tamanho da arte). Devolve o layout pro <svg> de interação. Na
@@ -1281,7 +1287,7 @@ export function createPoster(ctx) {
     }
     if (state.compass.on) out.deco.compass = drawCompass(g);
     if (state.scale.on) out.deco.scale = drawScale(g);
-    if (state.attribution) {
+    {
       const text = attributionText();
       if (text) {
         const st = textStyle({ font: 'plex', size: 14, color: 'rgba(255,255,255,0.92)', halo: 'outline', haloColor: 'rgba(0,0,0,0.75)', haloSize: 1.2 });
@@ -2213,6 +2219,7 @@ export function createPoster(ctx) {
     map.on('move zoom viewreset resize', onMapChange);
     map.on('rotate', onRotate);
     map.on('moveend zoomend rotateend', onMapIdle);
+    map.on('creditchange', onMapChange);   // camada entrou/saiu: a linha de créditos muda
     map.closePopup();
     renderStep();
     layout();
@@ -2249,6 +2256,7 @@ export function createPoster(ctx) {
     map.off('move zoom viewreset resize', onMapChange);
     map.off('rotate', onRotate);
     map.off('moveend zoomend rotateend', onMapIdle);
+    map.off('creditchange', onMapChange);
     for (const l of routeLayers) map.removeLayer(l);
     routeLayers = [];
     artCanvas.remove();

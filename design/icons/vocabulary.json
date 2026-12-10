@@ -219,6 +219,10 @@
     "expand": {
       "name": "arrows-maximize",
       "description": "Ver grande: abre a foto ou o vídeo em tela cheia."
+    },
+    "credits": {
+      "name": "copyright",
+      "description": "Créditos e licenças dos dados do mapa."
     }
   }
 }

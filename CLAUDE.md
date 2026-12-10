@@ -1170,6 +1170,49 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   (`design/icons/vocabulary.json`, `npm run build:icons` → `web/lib/icons.js` +
   os `<svg>` escritos no `index.html`); no JS, `uiIcon('swap')`. Texto de botão
   com ícone se troca com `innerHTML`/`setTopbarLabel`, nunca `textContent`.
+- **Crédito ao OpenStreetMap (v452; diretriz de atribuição da OSMF).** O
+  controle de atribuição do Leaflet é o crédito do mapa — **nunca o esconda por
+  CSS** (até a v451 um `display: none` tirava o crédito do mapa inteiro). Quem
+  manda nele é `mapCredit` (app.js, "Créditos do mapa"): abre no boot e a cada
+  fonte NOVA na visita, recolhe com 5 s à vista (o relógio para enquanto uma
+  folha o cobre) ou no primeiro gesto no mapa — o que a diretriz permite — e,
+  recolhido, some. Exceção: com as telhas de `tile.openstreetmap.org` no mapa
+  fica o link "© OpenStreetMap" (a política de uso das telhas pede o crédito à
+  vista; `OSM_TILE_CREDIT_STAYS = false` troca pela leitura só-da-diretriz).
+  Regras:
+  - Camada com dado do OSM declara `attribution` começando por `OSM_CREDIT`,
+    com as outras fontes juntadas por `CREDIT_SEP` (é por ele que `mapCredit`
+    separa e tira as repetidas). O que não é `L.Layer` com `attribution` (as
+    camadas de FGB, o editor de traçado, que roteia e busca sobre o OSM) entra
+    e sai por `mapCredit.add(html)` / `.remove(html)`.
+  - Nada de `ctl.setPosition()`: o `onAdd` do Leaflet refaz o contêiner e
+    reconta as camadas que já estão no mapa (o crédito nunca mais zerava). O nó
+    é movido entre os cantos (desktop: embaixo à esquerda; ≤ 760 px: em cima à
+    direita, sob o botão de camadas).
+  - Depois de recolhido, a licença tem que continuar achável: **Mais › Créditos
+    e licenças** (`#subir-credits`), o pé do painel de camadas e a linha da tela
+    de início — qualquer elemento com `data-open-credits` abre a Ajuda em
+    `#help-credits` (`openCredits`; o foco cai no título porque ele ganha
+    `autofocus` por um instante — o controlador de a11y é quem foca). Fonte nova
+    entra na lista do `#help-credits` no `index.html`.
+  - **Imagem não tem link: o endereço vai escrito.** O card de rota
+    (`_render_route_og`) desenha `_OSM_IMAGE_CREDIT` quando desenhou a
+    hidrografia; o PNG leva a marca `_ROUTE_OG_MARK` num tEXt e um blob guardado
+    sem ela é tratado como velho e refeito no próximo GET (mudou o desenho do
+    card → suba a marca). Na Arte de anúncio (`attributionText` em
+    `lib/poster.js`, das partes de `mapCredit.parts()`) o crédito do OSM sai
+    SEMPRE que há dado dele no mapa; a caixa do passo 3 só tira os das outras
+    fontes. `mapCredit` dispara `creditchange` no mapa quando as partes mudam (a
+    arte redesenha a linha).
+  - Páginas embutidas com mapa próprio (`georef.html`, o seletor de posição do
+    `upload_images.html`): `setPrefix(false)` + `attribution` com o link.
+  - **Os arquivos publicados são banco de dados derivado (ODbL).**
+    `build-viario.py` escreve `ignore/LICENSE.txt` (o `build-fgb.yml` sobe pra
+    `viario/LICENSE.txt` no GCS e nos dois R2, sem derrubar o job se falhar) e,
+    com GDAL ≥ 3.9, grava crédito + licença no cabeçalho de cada FGB
+    (`_licence_lco`; o runner do CI traz o 3.8, onde isso é vazio). Os dois
+    leitores (o flatgeobuf do navegador e o do backend) leem o arquivo com
+    cabeçalho — conferido. `/camadas`, `llms.txt` e o README dizem a licença.
 - **Água é `WATER_COLOR` (`#867627`), não azul.** Decisão do coletivo: rio
   do interior carregado de sedimento é amarelo/marrom/preto; azul lê como
   oceano. Toda camada de água nova (preenchimento, linha, ponto) usa

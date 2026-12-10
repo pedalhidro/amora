@@ -236,6 +236,140 @@ if (window.ResizeObserver) {
   new ResizeObserver(() => map.invalidateSize()).observe(map.getContainer());
 }
 
+// ─── Créditos do mapa ────────────────────────────────────────────────────────
+// A diretriz de atribuição da OSMF (osmfoundation.org/wiki/Licence/
+// Attribution_Guidelines) pede o crédito À VISTA quando o mapa aparece, num
+// canto dele, sem exigir toque — e deixa recolher: no primeiro gesto no mapa
+// (arrastar, zoom, clique) ou depois de cinco segundos. Recolhido, a licença
+// tem que seguir achável: Mais › Créditos e licenças e o pé do painel de
+// camadas. É o que este bloco faz, em cima do controle de atribuição do
+// próprio Leaflet (que já sabe o que está no mapa):
+//   • ABERTO ao carregar e sempre que entra uma fonte ainda não mostrada nesta
+//     visita — a linha inteira, OpenStreetMap primeiro;
+//   • RECOLHIDO: nada no mapa. A exceção são as telhas de tile.openstreetmap.org:
+//     a política de uso delas (operations.osmfoundation.org/policies/tiles) é
+//     mais dura que a diretriz — crédito no mapa, nunca atrás de um botão.
+//     Enquanto essa camada está à vista fica só o link "© OpenStreetMap".
+// Cada camada declara o crédito em partes separadas por CREDIT_SEP; a mesma
+// parte vinda de várias camadas aparece uma vez. Camada com dado do OSM usa
+// OSM_CREDIT TAL QUAL (é por igualdade que ele vai pra frente e fica).
+const OSM_COPYRIGHT_URL = 'https://www.openstreetmap.org/copyright';
+const OSM_CREDIT = `<a href="${OSM_COPYRIGHT_URL}" target="_blank" rel="noopener">© OpenStreetMap</a>`;
+const CREDIT_SEP = ' · ';
+// false = recolhe também com as telhas do OSM à vista (a leitura frouxa: a
+// política de telhas manda "seguir a diretriz", e a diretriz deixa recolher).
+const OSM_TILE_CREDIT_STAYS = true;
+// Metrô e trens, ônibus e bicicletários chegam já preparados pelo busão.
+const BUSAO_CREDIT = '<a href="https://busao.bicisampa.info/" target="_blank" rel="noopener">Bici Busão Sampa</a>';
+const CREDIT_OPEN_MS = 5000;
+const mapCredit = (() => {
+  const ctl = map.attributionControl;
+  const el = ctl.getContainer();
+  ctl.setPrefix(false);
+  el.classList.add('map-credit');
+  el.setAttribute('role', 'note');
+  el.setAttribute('aria-label', 'Créditos do mapa');
+  const seen = new Set();   // partes (pelo texto) já mostradas nesta visita
+  let open = false;
+  let shownMs = 0;          // quanto tempo a linha aberta ficou DE FATO à vista
+  let timer = null;
+  let osmTilesOn = false;
+  let partsKey = '';        // as partes da última vez, pra avisar quando mudam
+  const textOf = (html) => new DOMParser().parseFromString(html, 'text/html').body.textContent.trim();
+  // As partes à vista agora: [{html, text}], OpenStreetMap primeiro, sem repetir.
+  function parts() {
+    const out = [];
+    const texts = new Set();
+    for (const [html, n] of Object.entries(ctl._attributions || {})) {
+      if (!n) continue;
+      for (const part of html.split(CREDIT_SEP)) {
+        const text = textOf(part);
+        if (!text || texts.has(text)) continue;
+        texts.add(text);
+        if (part === OSM_CREDIT) out.unshift({ html: part, text });
+        else out.push({ html: part, text });
+      }
+    }
+    return out;
+  }
+  // À vista de verdade: aba visível e nada por cima (folha, modal, véu).
+  function onTop() {
+    if (document.hidden || el.hidden) return false;
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) return false;
+    const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return !!top && el.contains(top);
+  }
+  function tick() {
+    timer = null;
+    if (!open) return;
+    if (onTop()) {
+      shownMs += 500;
+      if (shownMs >= CREDIT_OPEN_MS) { collapse(); return; }
+    } else {
+      shownMs = 0;   // coberto (tela de início, folha): os 5 s recomeçam
+    }
+    timer = setTimeout(tick, 500);
+  }
+  function render() {
+    const now = parts();
+    if (!open && now.some((p) => !seen.has(p.text))) { open = true; shownMs = 0; }
+    if (open && !now.length) open = false;
+    if (open && !timer) timer = setTimeout(tick, 500);
+    const stays = OSM_TILE_CREDIT_STAYS && osmTilesOn;
+    const show = open ? now : now.filter((p) => stays && p.html === OSM_CREDIT);
+    const html = show.map((p) => p.html).join(CREDIT_SEP);
+    if (el.innerHTML !== html) el.innerHTML = html;
+    el.classList.toggle('is-open', open);
+    el.hidden = !show.length;
+    // Quem desenha o crédito por conta própria (a Arte de anúncio) refaz a linha.
+    const key = now.map((p) => p.text).join('|');
+    if (key !== partsKey) { partsKey = key; map.fire('creditchange'); }
+  }
+  function collapse() {
+    if (!open) return;
+    open = false;
+    clearTimeout(timer); timer = null;
+    for (const p of parts()) seen.add(p.text);
+    render();
+  }
+  ctl._update = render;   // o Leaflet chama a cada camada que entra ou sai
+  // Gesto no mapa (arrastar, clicar, rodinha, tecla) recolhe; no próprio
+  // crédito não — é a pessoa indo ler a licença.
+  const onGesture = (ev) => { if (open && !el.contains(ev.target)) collapse(); };
+  const box = map.getContainer();
+  box.addEventListener('pointerdown', onGesture, { capture: true, passive: true });
+  box.addEventListener('wheel', onGesture, { capture: true, passive: true });
+  box.addEventListener('keydown', onGesture, true);
+  // Canto: embaixo à esquerda no desktop (a direita é das folhas e do painel de
+  // camadas); no celular embaixo é das folhas, então vai sob o botão de camadas.
+  // O nó é MOVIDO entre os cantos; nada de ctl.setPosition(): ele refaz o
+  // contêiner e reconta as camadas que já estão no mapa (o crédito nunca mais
+  // zerava).
+  const place = () => {
+    const corner = window.matchMedia('(max-width: 760px)').matches
+      ? '.leaflet-top.leaflet-right' : '.leaflet-bottom.leaflet-left';
+    const host = box.querySelector(corner);
+    if (host && el.parentNode !== host) host.appendChild(el);
+  };
+  place();
+  window.addEventListener('resize', place);
+  render();
+  return {
+    parts,
+    // Camadas que não são L.Layer com `attribution` (as de FGB, o editor de
+    // traçado) entram e saem por aqui; o Leaflet conta as referências.
+    add(html) { ctl.addAttribution(html); },
+    remove(html) { ctl.removeAttribution(html); },
+    // A camada de telhas cujo crédito FICA enquanto ela está no mapa.
+    watchTiles(layer) {
+      layer.on('add remove', () => { osmTilesOn = map.hasLayer(layer); render(); });
+      osmTilesOn = map.hasLayer(layer);
+      render();
+    },
+  };
+})();
+
 // ─── Ordem de empilhamento das camadas (z-index por pane) ────────────────────
 // Cada camada de mapa reordenável vive no seu próprio pane, numa faixa de
 // z-index entre o tilePane (200) e o markerPane (600) do Leaflet — assim
@@ -587,8 +721,9 @@ const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 19,
   crossOrigin: TILE_CORS,
   pane: LAYER_PANE('osm'),
-  attribution: '&copy; OpenStreetMap contributors',
+  attribution: OSM_CREDIT,
 });
+mapCredit.watchTiles(osm);
 const satellite = L.tileLayer(
   'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
   {
@@ -686,8 +821,8 @@ const WATER_COLOR_DARK = tokens.map.water.outline;      // contornos sobre o WAT
 // LRU em memória serve os tiles-pai do overzoom e o clique-pra-inspecionar.
 const OIM_TILE_BASE = 'https://openinframap.org/map';
 const OIM_MAX_ZOOM = 17;
-const OIM_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-  + ' · <a href="https://openinframap.org/copyright">OpenInfraMap</a>';
+const OIM_ATTRIBUTION = OSM_CREDIT + CREDIT_SEP
+  + '<a href="https://openinframap.org/copyright" target="_blank" rel="noopener">OpenInfraMap</a>';
 
 // MVT (Mapbox Vector Tile, protobuf) → { [camada]: { extent, features:
 // [{ type, props, rings }] } }. type: 1 ponto, 2 linha, 3 polígono. `rings` é
@@ -1266,7 +1401,7 @@ const RAIL_DEFAULT_PCT = 100;
 const railTracks = L.featureGroup();
 const railStations = L.featureGroup();
 const railLayer = L.layerGroup([railTracks], {
-  attribution: '© OpenStreetMap · linhas: <a href="https://busao.bicisampa.info/">Bici Busão Sampa</a>',
+  attribution: [OSM_CREDIT, BUSAO_CREDIT].join(CREDIT_SEP),
 });
 // Cor vinda de outro site entra num atributo style: só aceita hex.
 const railColor = (c) => (/^#[0-9a-f]{3,8}$/i.test(c || '') ? c : tokens.map.rail.unknown);
@@ -1355,7 +1490,7 @@ map.getPane(LAYER_PANE('metro-trens')).style.opacity = String(RAIL_DEFAULT_PCT /
 const BUS_BIKE_DEFAULT_PCT = 100;
 const BUS_BIKE_COLOR = { sptrans: tokens.map.bus.sptrans, emtu: tokens.map.bus.emtu };
 const busBikeLayer = L.featureGroup([], {
-  attribution: '© OpenStreetMap, SPTrans, EMTU · linhas: <a href="https://busao.bicisampa.info/">Bici Busão Sampa</a>',
+  attribution: [OSM_CREDIT, 'SPTrans', 'EMTU', BUSAO_CREDIT].join(CREDIT_SEP),
 });
 let _busBikeLoad = null;
 
@@ -1626,7 +1761,7 @@ const parkingSvg = (kind, fill, closed = false) => {
 const PARKING_PANE = { paraciclo: 'bikeParkingPara', bicicletario: 'bikeParkingBici' };
 map.createPane(PARKING_PANE.paraciclo, NOROTATE_PANE).style.zIndex = '590';
 map.createPane(PARKING_PANE.bicicletario, NOROTATE_PANE).style.zIndex = '591';
-const PARKING_ATTRIBUTION = '© OpenStreetMap, GeoSampa · bicicletários e paraciclos: <a href="https://busao.bicisampa.info/">Bici Busão Sampa</a>';
+const PARKING_ATTRIBUTION = [OSM_CREDIT, 'GeoSampa', BUSAO_CREDIT].join(CREDIT_SEP);
 const parkingLayers = {
   bicicletario: L.layerGroup([], { attribution: PARKING_ATTRIBUTION }),
   paraciclo: L.layerGroup([], { attribution: PARKING_ATTRIBUTION }),
@@ -2406,6 +2541,7 @@ function makeOsmFgbLayer({ id, label, sources,
 
   return {
     show() {
+      if (!active) mapCredit.add(OSM_CREDIT);   // extrato do OSM, desenho nosso
       active = true;
       // `rotate`: girar muda a bbox (o getBounds do leaflet-rotate cobre os
       // quatro cantos) — o mesmo debounce espera o giro assentar.
@@ -2417,6 +2553,7 @@ function makeOsmFgbLayer({ id, label, sources,
       queueMicrotask(refresh);
     },
     hide() {
+      if (active) mapCredit.remove(OSM_CREDIT);
       active = false;   // isStale() → a carga em voo para de baixar
       map.off('moveend rotate', onMoveEnd);
       clearTimeout(debounce);
@@ -6218,6 +6355,8 @@ async function openPosterEditor(opts = {}) {
     _poster ??= import('./lib/poster.js').then((m) => m.createPoster({
       map,
       decodePolyline: decodePolylineSafe,
+      creditParts: () => mapCredit.parts(),
+      osmCopyrightUrl: OSM_COPYRIGHT_URL,
       readTraceDraft: () => readStoredDraft(TRACE_DRAFT_KEY),
       draftShareState,
       editRoute: editRouteForPoster,
@@ -8748,6 +8887,11 @@ layerPanel.onAdd = function () {
     try { localStorage.setItem(LAYERS_HIDDEN_KEY, '1'); } catch {}
   }, 'Fechar camadas'));
 
+  // Pé do painel: o crédito do mapa, sempre à mão de quem escolhe camadas — é
+  // um dos dois lugares onde a licença segue achável com o crédito recolhido.
+  const credit = L.DomUtil.create('p', 'layer-credit', div);
+  credit.innerHTML = `${OSM_CREDIT}${CREDIT_SEP}<button type="button" class="credit-more" data-open-credits>Créditos e licenças</button>`;
+
   L.DomEvent.disableClickPropagation(div);
   L.DomEvent.disableScrollPropagation(div);
   return div;
@@ -11237,6 +11381,9 @@ document.addEventListener('keydown', (e) => {
 });
 
 function enterDrawingMode() {
+  // O roteamento (ruas, OSRM) e a busca usam dado do OpenStreetMap: com o
+  // editor aberto o crédito conta como fonte à vista, mesmo sem camada do OSM.
+  if (!drawingMode) mapCredit.add(OSM_CREDIT);
   drawingMode = true;
   document.body.classList.add('drawing');
   // Toda sessão de desenho começa DESVINCULADA de qualquer rota do servidor.
@@ -11353,6 +11500,7 @@ function exitDrawingMode() {
     showToast('O rascunho fica guardado só neste aparelho. Para não perder, toque em Salvar.', 6000);
   }
   closeTraceInfo();
+  if (drawingMode) mapCredit.remove(OSM_CREDIT);
   drawingMode = false;
   previewMode = false;
   document.body.classList.remove('drawing', 'trace-preview');
@@ -18791,6 +18939,26 @@ function setHelpOpen(open) {
   helpModal.hidden = !open;
 }
 helpClose?.addEventListener('click', () => setHelpOpen(false));
+// "Créditos e licenças" (Mais, pé do painel de camadas): a Ajuda aberta já na
+// seção das fontes — o lugar onde a licença do OpenStreetMap fica achável
+// quando o crédito do mapa está recolhido.
+function openCredits() {
+  if (typeof closeSubirModal === 'function') closeSubirModal();
+  closeOtherMobileDialogs('help');
+  // O foco de quem abre um diálogo é do controlador de a11y, que tenta três
+  // vezes (até 80 ms) e prefere o que tiver `autofocus`: marcar o título dos
+  // créditos é o jeito de o foco cair nele, e não no título da Ajuda.
+  const h = document.getElementById('help-credits');
+  if (h) { h.setAttribute('tabindex', '-1'); h.setAttribute('autofocus', ''); }
+  setHelpOpen(true);
+  if (!h) return;
+  const show = () => h.scrollIntoView({ block: 'start' });
+  show();
+  setTimeout(() => { show(); h.removeAttribute('autofocus'); }, 160);
+}
+document.addEventListener('click', (ev) => {
+  if (ev.target.closest?.('[data-open-credits]')) openCredits();
+});
 helpModal?.addEventListener('click', (e) => {
   if (e.target === helpModal) setHelpOpen(false);
 });

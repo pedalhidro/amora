@@ -298,15 +298,19 @@
             <li>Fora da América do Sul não há ruas nem rios nas camadas do amora, e o Traçar segue só pelo relevo.</li>
           </ul>
 
-          <h3>Fontes de dados &amp; atribuição</h3>
+          <h3 id="help-credits">Créditos e licenças</h3>
+          <p>O mapa de fundo, as ruas, os rios, as ciclovias, a busca de endereços e o traçado pelas ruas usam dados do <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>, que são abertos sob a <a href="https://opendatacommons.org/licenses/odbl/" target="_blank" rel="noopener">Open Database License (ODbL)</a>. Os arquivos que o amora prepara a partir deles (ruas, rios e ciclovias da América do Sul, e a rede de ruas de São Paulo) seguem a mesma licença.</p>
           <ul>
-            <li>Tiles base: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> (ODbL).</li>
+            <li>Mapa de fundo: telhas do <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>.</li>
+            <li>Infraestrutura (energia, água, telecom, petróleo e gás): <a href="https://openinframap.org/copyright" target="_blank" rel="noopener">OpenInfraMap</a>, sobre o OpenStreetMap.</li>
+            <li>Metrô e trens, ônibus com bicicleta, bicicletários e paraciclos: <a href="https://busao.bicisampa.info/" target="_blank" rel="noopener">Bici Busão Sampa</a>, com dados do OpenStreetMap, do GeoSampa, da SPTrans e da EMTU.</li>
+            <li>Busca de endereços: <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a>, sobre o OpenStreetMap.</li>
             <li>Satélite: <a href="https://www.esri.com" target="_blank" rel="noopener">Esri World Imagery</a> — Maxar, Earthstar Geographics, GIS User Community.</li>
             <li>Topografia Colorida Grande Sampa: rasterização própria (Pedal Hidrográfico) sobre o MDT LiDAR de São Paulo — dados brutos pela <a href="https://geosampa.prefeitura.sp.gov.br" target="_blank" rel="noopener">PMSP/GeoSampa</a> (2017) e processamento em MDT pelo <a href="https://centrodametropole.fflch.usp.br" target="_blank" rel="noopener">CEM-USP</a> — e sobre o <a href="https://www.igc.sp.gov.br" target="_blank" rel="noopener">MDT do IGC-SP</a> 1:10.000 (2010, Instituto Geográfico e Cartográfico do Estado de São Paulo).</li>
             <li>SARA Brasil 1930: mosaico aerofotográfico do <a href="https://geosampa.prefeitura.sp.gov.br" target="_blank" rel="noopener">GeoSampa</a> (Prefeitura de São Paulo).</li>
             <li>Elevação: <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a> (FABDEM / Copernicus DEM).</li>
-            <li>Roteamento ciclismo/a-pé: <a href="https://project-osrm.org" target="_blank" rel="noopener">OSRM</a> sobre OSM.</li>
-            <li>Hidrografia, cristas e infra cicloviária: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (ODbL), via extrato da <a href="https://download.geofabrik.de" target="_blank" rel="noopener">Geofabrik</a> assado em FlatGeobuf.</li>
+            <li>Traçado de bicicleta e a pé: <a href="https://project-osrm.org" target="_blank" rel="noopener">OSRM</a>, sobre o OpenStreetMap.</li>
+            <li>Ruas, rios, cristas e ciclovias: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> (ODbL), via extrato da <a href="https://download.geofabrik.de" target="_blank" rel="noopener">Geofabrik</a> assado em FlatGeobuf.</li>
           </ul>
 
           <h3>Privacidade</h3>
@@ -463,6 +467,7 @@
             <label class="welcome-toggle"><input type="checkbox" id="welcome-goto"><span>Levar o mapa até onde eu estou</span></label>
             <label class="welcome-toggle"><input type="checkbox" id="welcome-every" checked><span>Mostrar esta tela ao abrir o amora</span></label>
             <p class="muted welcome-note">Para voltar aqui: <strong>Mais › Tela de início</strong>.</p>
+            <p class="muted welcome-credit">Dados do mapa: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> e outras fontes. A lista está em <strong>Mais › Créditos e licenças</strong>.</p>
           </div>
           <!-- 2º passo, só do passeio vigente: transmitir a própria posição é opt-in. -->
           <div id="welcome-step-share" hidden>
@@ -1076,6 +1081,7 @@
           <button type="button" id="subir-download-gpx" class="subir-action"><svg class="icon" data-icon="gpx" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"/><path d="M12 17v-6"/><path d="M9.5 14.5l2.5 2.5l2.5 -2.5"/></svg> <span>Baixar rotas (GPX)<small>As rotas visíveis, num arquivo .zip</small></span></button>
           <button type="button" id="subir-settings" class="subir-action"><svg class="icon" data-icon="settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065"/><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/></svg> <span>Ajustes</span></button>
           <button type="button" id="subir-help" class="subir-action"><svg class="icon" data-icon="help" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 16v.01"/><path d="M12 13a2 2 0 0 0 .914 -3.782a1.98 1.98 0 0 0 -2.414 .483"/></svg> <span>Ajuda<small>Como usar, novidades e custos do projeto</small></span></button>
+          <button type="button" id="subir-credits" class="subir-action" data-open-credits><svg class="icon" data-icon="credits" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M14 9.75a3.016 3.016 0 0 0 -4.163 .173a2.993 2.993 0 0 0 0 4.154a3.016 3.016 0 0 0 4.163 .173"/></svg> <span>Créditos e licenças<small>De onde vêm os dados do mapa</small></span></button>
         </div>
       </div>
     </div>

@@ -154,6 +154,17 @@ semana, hora ou ano. Nada de ISO (`2026-10-24`) na tela.
   Traçar, os avisos `working` saem na linha de estado da barra (`#trace-status`).
 - **Avançado**: o que pouca gente mexe fica num `<details>` com esse nome (Ajustes,
   "Detalhes técnicos" da foto e da pessoa, identificador do passeio).
+- **Crédito do mapa** (`.map-credit`, o controle de atribuição do Leaflet, guiado por
+  `mapCredit` no `app.js`): aparece aberto quando o amora abre ou quando entra uma fonte
+  nova, e recolhe depois de 5 s à vista ou no primeiro gesto no mapa. É o que a diretriz
+  de atribuição do OpenStreetMap permite, e é o que deixa o mapa inteiro para o mapa.
+  Recolhido, some; com as telhas do OpenStreetMap ligadas fica só o link "© OpenStreetMap"
+  (a política de uso das telhas pede o crédito à vista). No desktop mora embaixo à
+  esquerda; no celular, em cima à direita, sob o botão de camadas (embaixo é das folhas).
+  Letra de 13 px sobre o painel a 88 %. A lista completa fica em **Mais › Créditos e
+  licenças**, também alcançada pelo pé do painel de camadas e pela tela de início. Em
+  imagem (arte de anúncio, cartão de link) o crédito vai escrito, com o endereço da
+  licença, porque ali não dá para clicar.
 
 ### Palavras
 

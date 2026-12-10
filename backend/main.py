@@ -3830,6 +3830,15 @@ img {{ max-width: 100%; height: auto; border-radius: 8px; }}
 # rotas salvas antes do pré-render existir.
 _ROUTE_OG_W, _ROUTE_OG_H = 1200, 630
 _ROUTE_OG_KEY = "route_og/{rid}.png"
+# Marca gravada no PNG (chunk tEXt) a cada mudança do DESENHO do card. Um blob
+# guardado sem a marca atual é de um desenho antigo e é refeito no próximo GET
+# — sem trocar a chave nem deixar órfão no bucket. v2: crédito do OpenStreetMap.
+_ROUTE_OG_MARK = ("amora", "og-v2")
+_ROUTE_OG_MARK_BYTES = b"amora\x00og-v2"
+# O card desenha rios e cristas do OpenStreetMap: imagem estática leva o mesmo
+# crédito do mapa e, como não dá pra clicar numa imagem, o endereço da licença
+# vai escrito (diretriz de atribuição da OSMF, "Static images").
+_OSM_IMAGE_CREDIT = "© OpenStreetMap · openstreetmap.org/copyright"
 _route_og_cache = {}            # (rid, updated) → bytes PNG
 _ROUTE_OG_CACHE_MAX = 32
 
@@ -4043,6 +4052,17 @@ def _render_route_og(entry):
         except Exception as e:  # noqa: BLE001 — sem fontTools/brotli, card sai sem badge
             print(f"[route-og] badge de energia falhou: {e}")
 
+    # ── Crédito do OpenStreetMap (canto inferior esquerdo), só quando o card
+    # de fato desenhou dado dele.
+    if drawn:
+        try:
+            font = _og_font(17 * ss)
+            tb = d.textbbox((0, 0), _OSM_IMAGE_CREDIT, font=font)
+            d.text((36 * ss - tb[0], h - 36 * ss - tb[3]), _OSM_IMAGE_CREDIT, font=font,
+                   fill=(52, 60, 70), stroke_width=3 * ss, stroke_fill=(238, 241, 244))
+        except Exception as e:  # noqa: BLE001 — sem fontTools/brotli não há fonte
+            print(f"[route-og] crédito do OSM falhou: {e}")
+
     logo = Image.open(WEB / "img" / "amora-icon.png").convert("RGBA")
     lw = 120 * ss
     logo = logo.resize((lw, lw), Image.LANCZOS)
@@ -4052,8 +4072,11 @@ def _render_route_og(entry):
     # PNG-8 (paleta adaptativa): a arte é de cores chapadas, quantiza sem
     # perda visível e corta o peso ~3× — o WhatsApp rejeita og:image grande.
     img = img.quantize(colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    from PIL import PngImagePlugin
+    meta = PngImagePlugin.PngInfo()
+    meta.add_text(*_ROUTE_OG_MARK)
     buf = io.BytesIO()
-    img.save(buf, "PNG", optimize=True)
+    img.save(buf, "PNG", optimize=True, pnginfo=meta)
     return buf.getvalue()
 
 
@@ -4131,6 +4154,8 @@ def route_og_png(slug):
             png = STORE.read_bytes(_ROUTE_OG_KEY.format(rid=rid))
         except Exception:  # noqa: BLE001
             png = None
+        if png is not None and _ROUTE_OG_MARK_BYTES not in png:
+            png = None   # desenho antigo (sem o crédito): refaz e regrava abaixo
         if png is not None:
             _og_cache_put(key, png)
     if png is None:
@@ -5462,6 +5487,14 @@ Quatro camadas do [OpenInfraMap](https://openinframap.org/): **Energia**, **Águ
 ## Usar estas camadas em outro lugar
 
 As telhas do coletivo (relevo colorido e o mapa de 1850) seguem o padrão XYZ e funcionam em programas como o QGIS e o OsmAnd. O wiki explica como: [Telhas](https://pedalhidrografi.co/wiki/Telhas) e [Como usar mapas no celular](https://pedalhidrografi.co/wiki/Como_usar_mapas_no_celular). Os tiles da Câmera Topográfica têm parâmetros próprios, descritos no [guia dela](https://cameratopo.pedalhidrografi.co/llms.txt).
+
+## De onde vêm os dados e as licenças
+
+O mapa de fundo **OpenStreetMap**, as camadas **Morros e Águas**, **Cicloinfra OSM** e **Viário OSM**, as do OpenInfraMap, as de transporte e de onde deixar a bicicleta, a busca de lugares e as rotas calculadas no editor usam dados do OpenStreetMap: [© OpenStreetMap](https://www.openstreetmap.org/copyright), de quem contribui com ele, sob a [Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/1-0/).
+
+O amora publica os extratos que ele mesmo lê: vias, cursos d'água, cristas e ciclovias da América do Sul e o oceano do mundo, em FlatGeobuf, em `https://fabdem.pedalhidrografi.co/viario/<nome>.fgb` (`south-america-viario`, `south-america-hidro`, `south-america-cicloinfra`, `south-america-water-areas`, `south-america-water-rivers`, `world-sea`), e a malha viária da Grande São Paulo em `https://telhas.pedalhidrografi.co/viario/sampa-viario-graph.bin`. São bancos de dados derivados do OpenStreetMap e seguem sob a mesma licença: quem usar dá o crédito ao OpenStreetMap e, se alterar os dados, distribui o resultado sob a ODbL. O aviso que acompanha os arquivos fica em `https://fabdem.pedalhidrografi.co/viario/LICENSE.txt`.
+
+As outras fontes de cada camada estão em **Mais › Créditos e licenças**, no mapa.
 """
 
 _ROUTES_INDEX_MAX = 2000   # teto de segurança da listagem do /rotas
