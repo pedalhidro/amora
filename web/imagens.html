@@ -590,6 +590,8 @@
     header a { padding: 12px 0 12px 12px; }
     .adv summary { padding: 13px 0; }
   }
+  .lb-nogeo { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
+  .lb-nogeo[hidden] { display: none; }
 </style>
 <link href="./lib/tom-select.min.css" rel="stylesheet">
 <!-- media-query.js é um <script> CLÁSSICO (publica window.PhidroMediaQuery),
@@ -712,6 +714,7 @@
         <button id="lb-map" type="button" class="btn btn-primary">📍 Ver no mapa</button>
         <button id="lb-share" type="button" class="btn">🔗 Compartilhar</button>
       </div>
+      <p class="lb-nogeo" id="lb-nogeo" hidden>Sem lugar marcado, por isso não aparece no mapa.</p>
       <div class="lb-meta" id="lb-meta"></div>
       <div class="lb-lists">
         <label class="facet"><span>Listas desta mídia <em class="lb-lists-hint">(salva sozinho)</em></span><select id="lb-lists-select" multiple placeholder="nenhuma"></select></label>
@@ -2495,9 +2498,13 @@ function openLightbox(rec, opts = {}) {
   // caso típico das fotos de celular sem localização): o botão fica
   // desabilitado e diz o porquê, em vez de "ir pro mapa" e não mostrar nada.
   const mapBtn = $('#lb-map');
+  // Sem lugar marcado não há o que mostrar no mapa: o botão SOME (um botão
+  // apagado dizendo "Sem localização" era a 1ª coisa da ficha) e fica uma
+  // nota discreta dizendo o porquê.
+  mapBtn.hidden = !rec.geo;
   mapBtn.disabled = !rec.geo;
-  mapBtn.textContent = rec.geo ? '📍 Ver no mapa' : '📍 Sem localização';
-  mapBtn.title = rec.geo ? 'Abre o mapa nesta mídia' : 'Esta mídia não tem GPS, então não aparece no mapa';
+  mapBtn.title = 'Abre o mapa nesta foto';
+  $('#lb-nogeo').hidden = !!rec.geo;
   // Mídia
   const media = $('#lb-media');
   if (rec.kind === 'video' && rec.clipUrl) {

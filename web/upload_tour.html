@@ -43,6 +43,9 @@
   button[type="submit"]:hover:not([disabled]) { background: var(--accent-hover); border-color: var(--accent-hover); color: #201206; }
   button.linkish { background: transparent; border: 1px dashed var(--border); color: var(--accent); font-size: .85rem; padding: .3rem .6rem; }
   button.linkish:hover { border-color: var(--accent); color: var(--accent); }
+  details.adv { margin-top: 1rem; }
+  details.adv > summary { cursor: pointer; color: var(--accent); font-size: .9rem; padding: .5rem 0; }
+  details.adv > summary + label { margin-top: .3rem; }
   button.danger  { background: transparent; border: 0; color: var(--err); font-size: 1.1rem; padding: 0 .4rem; line-height: 1; }
   button.danger-action {
     background: rgba(230, 90, 90, 0.14); border: 1px solid rgba(230, 90, 90, 0.6); color: #b3261e;
@@ -166,12 +169,11 @@
      title="Volta pro censo sem salvar nada">← Voltar ao censo (sem salvar)</a>
 </div>
 
-<h1>Cadastrar / editar passeio</h1>
+<h1>Cadastrar ou editar passeio</h1>
 <p class="lede">
-  Gera um <code>pas:&lt;slug&gt;</code> conforme <code>ph:TourShape</code>
-  e envia pra <code>POST /upload-tour</code>. Campos com "+ adicionar"
-  suportam criar entidades novas (séries, pessoas, organizadores, provedores)
-  inline.
+  O nome, a data e a série são obrigatórios. O resto você preenche quando souber:
+  dá para voltar e completar depois do passeio. Nos campos de busca, digite um
+  nome novo e aperte Enter para criar.
 </p>
 
 <!-- Rascunho restaurado (localStorage) — preenchido pelo script. -->
@@ -180,63 +182,63 @@
 <form id="form" autocomplete="off">
 
   <fieldset>
-    <legend>Identificação</legend>
+    <legend>O passeio</legend>
+    <label class="required" for="t-title">Nome do passeio</label>
+    <input type="text" id="t-title" required placeholder="ex.: Água Preta e Tiburtino">
     <div class="row">
       <div>
-        <label class="required" for="t-id">Slug do passeio (IRI)</label>
-        <input type="text" id="t-id" required pattern="[A-Za-z0-9\-]+" placeholder="slug aleatório">
-        <small>Vira <code>pas:&lt;slug&gt;</code>. Já vem preenchido com um slug aleatório — pode trocar (sem <code>_</code>). Edição: campo travado.</small>
-      </div>
-      <div>
-        <label class="required" for="t-title">Nome do passeio</label>
-        <input type="text" id="t-title" required placeholder="ex.: Água Preta e Tiburtino">
-      </div>
-    </div>
-    <div class="row">
-      <div>
-        <label class="required" for="t-date">Data + hora agendada</label>
+        <label class="required" for="t-date">Data e hora marcadas</label>
         <input type="text" id="t-date" required
                pattern="\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2})?"
                placeholder="2026-06-11 20:00">
-        <small>Formato 24h: <code>AAAA-MM-DD HH:MM</code> — ou escolha no 📅.</small>
+        <small>Escolha no 📅, ou digite assim: <code>2026-06-11 20:00</code>.</small>
       </div>
       <div>
         <label for="t-instagram">Link do Instagram (opcional)</label>
         <input type="url" id="t-instagram" placeholder="https://www.instagram.com/p/...">
       </div>
     </div>
-    <label for="t-announcement">Imagem do anúncio (arquivo)</label>
+    <label for="t-announcement">Arte do anúncio</label>
     <input type="file" id="t-announcement" accept="image/jpeg,image/png,image/webp,image/gif,image/heic">
-    <small>Upload vai pra <code>tour_assets/&lt;id&gt;/announcement.&lt;ext&gt;</code>. Vira <code>schema:image &lt;URL&gt;</code> no TTL automaticamente.</small>
+    <small>A imagem que foi para o grupo. Aparece na página do passeio.</small>
 
-    <label for="t-narrative">Narrativa do passeio</label>
-    <textarea id="t-narrative" placeholder="Descreva o passeio…"></textarea>
+    <label for="t-narrative">Como foi (ou como vai ser)</label>
+    <textarea id="t-narrative" placeholder="Conte o passeio: por onde passa, o que tem de bonito, o que aconteceu…"></textarea>
+
+    <!-- O identificador já vem pronto e quase ninguém precisa mexer: fica a um
+         toque, fora da primeira leitura. Segue `required` (o TTL depende dele). -->
+    <details class="adv" id="adv-id">
+      <summary>Avançado</summary>
+      <label class="required" for="t-id">Identificador do passeio</label>
+      <input type="text" id="t-id" required pattern="[A-Za-z0-9\-]+" placeholder="gerado sozinho">
+      <small>Já vem pronto. É o final do endereço permanente do passeio (<code>pas:&lt;identificador&gt;</code>): letras, números e hífen. Depois de salvo, não muda.</small>
+    </details>
   </fieldset>
 
   <fieldset>
-    <legend>Séries (uma ou mais) + edição</legend>
+    <legend>Série e número da edição</legend>
     <div id="series-rows">
       <!-- Linhas inseridas dinamicamente; uma já presente na inicialização. -->
     </div>
     <div class="actions">
       <button type="button" class="linkish" id="add-series">+ adicionar outra série</button>
     </div>
-    <small>Cada linha vira <code>ph:inSeriesEdition &lt;…/passeio/&lt;série&gt;/&lt;n&gt;&gt;</code> (uma edição de série).</small>
+    <small>Por exemplo: Pedal Hidrográfico, edição 118. Um passeio pode ser de mais de uma série.</small>
 
-    <label for="t-organizer">Organização(ões) — opcional</label>
+    <label for="t-organizer">Quem organiza (coletivos, opcional)</label>
     <select multiple id="t-organizer" placeholder="busca ou digita…"></select>
-    <small>Vira <code>schema:organizer</code>. Novas: viram <code>phd:org_&lt;slug&gt; a schema:Organization</code>.</small>
+    <small>Para um coletivo novo, digite o nome e aperte Enter.</small>
   </fieldset>
 
   <fieldset>
     <legend>Rota</legend>
     <div class="row">
       <div>
-        <label for="t-route-url">URL da rota</label>
+        <label for="t-route-url">Link da rota</label>
         <input type="url" id="t-route-url" placeholder="https://ridewithgps.com/routes/… ou …/route/<nome> (rota salva)">
       </div>
       <div>
-        <label for="t-route-provider">Provedor</label>
+        <label for="t-route-provider">De onde é o link</label>
         <select id="t-route-provider" placeholder="busca ou digita…"></select>
       </div>
     </div>
@@ -244,11 +246,11 @@
 
   <fieldset>
     <legend>Pessoas</legend>
-    <label for="t-authors">Autoras (organizam / dirigem) — opcional</label>
+    <label for="t-authors">Quem puxa o passeio (opcional)</label>
     <select multiple id="t-authors" placeholder="busca ou digita…"></select>
-    <small>Vira <code>prov:wasAttributedTo</code>. Novas pessoas: digite o nome e <em>Enter</em>.</small>
+    <small>Para uma pessoa nova, digite o nome e aperte Enter.</small>
 
-    <label for="t-providers">Quem subiu (pav:providedBy) — opcional</label>
+    <label for="t-providers">Quem está cadastrando (opcional)</label>
     <select multiple id="t-providers" placeholder="busca ou digita…"></select>
 
     <!-- Listagem nominal de participantes e iniciantes — só visível
@@ -256,55 +258,55 @@
          principal. Mantém os triples no TTL independente do toggle (a
          renderização é controlada lá; os dados ficam aqui). -->
     <div id="attendee-fields" hidden>
-      <label for="t-attendees-list">Participantes (lista nominal — opcional)</label>
+      <label for="t-attendees-list">Quem foi (nomes, opcional)</label>
       <select multiple id="t-attendees-list" placeholder="busca ou digita…"></select>
-      <small>Vira <code>schema:attendee</code>. Independente do contador <em>Participantes</em> (em Métricas reais).</small>
+      <small>Os nomes de quem foi. A contagem fica mais abaixo, em "Depois do passeio".</small>
 
-      <label for="t-newcomers-list">Iniciantes (lista nominal — opcional)</label>
+      <label for="t-newcomers-list">Quem veio pela primeira vez (nomes, opcional)</label>
       <select multiple id="t-newcomers-list" placeholder="busca ou digita…"></select>
-      <small>Vira <code>ph:hasNewcomer</code>. SHACL impede uma pessoa de ser iniciante mais de uma vez na mesma série.</small>
+      <small>Cada pessoa só estreia uma vez em cada série.</small>
     </div>
   </fieldset>
 
   <fieldset>
-    <legend>Métricas estimadas (antes do passeio)</legend>
+    <legend>Antes do passeio</legend>
     <div class="row">
       <div>
         <label for="t-energy-kj">Energia estimada (kJ)</label>
         <input type="number" id="t-energy-kj" min="0" step="any" placeholder="ex.: 220">
-        <small>Vira <code>ph:energyEstimate</code>.</small>
+        <small>O número que o Traçar mostra para a rota. É ele que dá a faixa (De boa, Ok, Endorfinado…).</small>
       </div>
     </div>
   </fieldset>
 
   <fieldset>
-    <legend>Métricas reais (após o passeio)</legend>
+    <legend>Depois do passeio</legend>
     <div class="row">
       <div>
-        <label for="t-departed">Partiu em</label>
+        <label for="t-departed">Saiu às</label>
         <input type="text" id="t-departed"
                pattern="\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2})?"
                placeholder="2026-06-11 20:05">
-        <small>Vira <code>ph:departedAt</code>. Formato 24h: <code>AAAA-MM-DD HH:MM</code> — ou 📅.</small>
+        <small>A hora em que o grupo saiu de verdade. Escolha no 📅 ou digite <code>2026-06-11 20:05</code>.</small>
       </div>
       <div>
-        <label for="t-arrived">Chegou em</label>
+        <label for="t-arrived">Chegou às</label>
         <input type="text" id="t-arrived"
                pattern="\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2})?"
                placeholder="2026-06-11 23:40">
-        <small>Vira <code>ph:arrivedAt</code>. Formato 24h: <code>AAAA-MM-DD HH:MM</code> — ou 📅.</small>
+        <small>Escolha no 📅 ou digite <code>2026-06-11 23:40</code>.</small>
       </div>
     </div>
     <div class="row">
       <div>
         <label for="t-total-time">Tempo total</label>
         <input type="text" id="t-total-time" placeholder="HH:MM — ex.: 3:35">
-        <small id="t-total-hint">Chegou em − Partiu em. Com os dois horários é calculado (travado); com um só, digite e o outro é deduzido; sem nenhum, vira ph:totalDuration.</small>
+        <small id="t-total-hint">Da saída à chegada. Com os dois horários preenchidos, é calculado sozinho; com um só, digite o tempo e o outro horário é deduzido.</small>
       </div>
       <div>
-        <label for="t-moving-time">Tempo de movimento</label>
+        <label for="t-moving-time">Tempo pedalando</label>
         <input type="text" id="t-moving-time" placeholder="HH:MM ou HH:MM:SS — ex.: 2:35">
-        <small>Vira <code>ph:movingDuration "PT…"^^xsd:duration</code>.</small>
+        <small>Sem contar as paradas.</small>
       </div>
     </div>
     <div class="row">
@@ -312,62 +314,62 @@
         <label for="t-departure-loc">Local de saída</label>
         <input type="text" id="t-departure-loc"
                placeholder="ex.: Bar Nova Magnata — Metrô Barra Funda">
-        <small>Vira <code>ph:departureLocation</code>. Texto livre.</small>
+        <small>O ponto de encontro, do jeito que o grupo chama.</small>
       </div>
       <div>
         <label for="t-arrival-loc">Local de chegada</label>
         <input type="text" id="t-arrival-loc"
                placeholder="ex.: CPTM Guaianases">
-        <small>Vira <code>ph:arrivalLocation</code>. Texto livre.</small>
+        <small>Onde o passeio terminou.</small>
       </div>
     </div>
     <div class="row3">
       <div>
-        <label for="t-attendees">Participantes</label>
+        <label for="t-attendees">Quantas pessoas foram</label>
         <input type="number" id="t-attendees" min="0" step="1" placeholder="ex.: 14">
-        <small>Vira <code>ph:countAttendee</code>.</small>
+
       </div>
       <div>
-        <label for="t-newcomers">Iniciantes</label>
+        <label for="t-newcomers">Quantas pela primeira vez</label>
         <input type="number" id="t-newcomers" min="0" step="1" placeholder="ex.: 3">
-        <small>Vira <code>ph:countNewcomer</code>.</small>
+
       </div>
       <div>
         <label for="t-measured-kj">Energia medida (kJ)</label>
         <input type="number" id="t-measured-kj" min="0" step="any" placeholder="ex.: 195">
-        <small>Vira <code>ph:measuredEnergy</code>.</small>
+        <small>O que o ciclocomputador de alguém marcou.</small>
       </div>
     </div>
     <div class="checkboxes" style="margin-top:.8rem">
       <label><input type="checkbox" id="t-had-bonde"> Teve bonde?</label>
       <label><input type="checkbox" id="t-had-rain"> Choveu?</label>
     </div>
-    <small>Cada um vira <code>ph:hadBonde true</code> / <code>ph:hadRain true</code>. Marcação ausente = omitido (não negado).</small>
-    <label for="t-activities" style="margin-top:.8rem">Atividades gravadas</label>
+    <small>Deixar sem marcar não quer dizer "não": quer dizer que ninguém anotou.</small>
+    <label for="t-activities" style="margin-top:.8rem">Gravações do passeio</label>
     <select multiple id="t-activities" placeholder="cole uma URL e Enter…"></select>
-    <small>Link da gravação GPS real de quem pedalou (RideWithGPS/Strava trip) — distinta da rota planejada acima. Cada uma vira <code>ph:linkActivity</code>; usado por scripts de backfill pra extrair métricas reais (partida/chegada/duração/energia medida).</small>
+    <small>O link da gravação de GPS de quem pedalou (RideWithGPS ou Strava). Não é a rota planejada lá de cima: é o que foi pedalado de verdade.</small>
   </fieldset>
 
   <fieldset>
-    <legend>Incidentes</legend>
-    <label for="t-incidents">Incidentes</label>
+    <legend>Imprevistos</legend>
+    <label for="t-incidents">O que aconteceu de imprevisto</label>
     <select multiple id="t-incidents" placeholder="digite e Enter…"></select>
-    <small>Cada entrada vira <code>ph:hadIncident "..."@pt</code>.</small>
+    <small>Pneu furado, queda, chuva forte… Um por vez: escreva e aperte Enter.</small>
   </fieldset>
 
   <div id="notices" role="status" aria-live="polite"></div>
 
   <div class="actions">
-    <button type="button" id="preview">Preview TTL</button>
-    <button type="submit" id="send">Enviar →</button>
+    <button type="submit" id="send">Salvar passeio</button>
+    <button type="button" id="preview" class="linkish" title="Mostra os dados que serão gravados, no formato do acervo (Turtle)">Ver os dados gerados</button>
     <!-- Aparecem só em modo edição (carregado via ?id=…) -->
     <button type="button" id="upload-media" hidden
        title="Abre o formulário de envio com este passeio pré-selecionado">📷 Enviar mídias deste passeio</button>
-    <button type="button" id="delete-tour" class="danger-action" hidden>Apagar passeio ✕</button>
+    <button type="button" id="delete-tour" class="danger-action" hidden>Apagar passeio</button>
   </div>
 
   <fieldset id="ttl-zone" hidden>
-    <legend>TTL gerado</legend>
+    <legend>Dados gerados (Turtle)</legend>
     <pre id="ttl-out"></pre>
   </fieldset>
 
@@ -377,14 +379,18 @@
 // Helpers comuns das páginas (?api=N: ver o comentário do import no subir.html).
 import {
   escapeHtml, turtleEscape, TTL_PREFIXES, randPersonSlug, setupEmbeddedPage,
-  loadN3, loadTomSelect, fmtDateTime, parseDuration, attachDateTimePicker,
-} from './lib/utils.js?api=1';
+  loadN3, loadTomSelect, fmtDateTime, parseDuration, attachDateTimePicker, localizeFilePicker,
+} from './lib/utils.js?api=2';
 const $  = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
 // Embutido no iframe do app: o título vive na faixa do header do modal —
 // esconde o <h1>/lede internos pra não duplicar (+ bloqueia a pinça).
 setupEmbeddedPage(['h1', '.lede']);
+// O seletor de arquivo do navegador fala a língua do navegador; este, a do site.
+const announcePicker = localizeFilePicker($('#t-announcement'), {
+  label: 'Escolher imagem', empty: 'Nenhuma imagem escolhida',
+});
 
 // ── Estado do form pro app-pai (contrato `phidro-form-state`) + rascunho ───
 // Embutido num sheet do app, o form avisa se tem trabalho em curso (`busy`:
@@ -891,7 +897,7 @@ function buildTtl() {
   let totalDur = null;
   if (totalRaw && !departed && !arrived) {
     totalDur = parseDuration(totalRaw);
-    if (!totalDur) throw new Error(`tempo total inválido: "${totalRaw}" — use HH:MM`);
+    if (!totalDur) throw new Error(`não entendi o tempo total "${totalRaw}". Escreva assim: 3:35`);
   }
   const measured  = $('#t-measured-kj').value;
   const hadBonde  = $('#t-had-bonde').checked;
@@ -907,9 +913,9 @@ function buildTtl() {
   const attendeesList = attendeesTs.getValue();
   const newcomersList = newcomersTs.getValue();
 
-  if (!id) throw new Error('id ausente');
-  if (!title) throw new Error('título ausente');
-  if (!date) throw new Error('data ausente');
+  if (!id) throw new Error('falta o identificador do passeio (em Avançado)');
+  if (!title) throw new Error('falta o nome do passeio');
+  if (!date) throw new Error('falta a data e a hora do passeio');
 
   // Coleta séries+editions; valida que pelo menos uma é válida.
   const seriesPairs = [];   // [{ code, edition }]
@@ -918,12 +924,12 @@ function buildTtl() {
     const edn  = parseInt(editionEl.value, 10);
     if (!code) continue;
     if (!Number.isInteger(edn) || edn < 1) {
-      throw new Error(`série "${code}" sem número de edição válido`);
+      throw new Error(`falta o número da edição na série "${code}"`);
     }
     seriesPairs.push({ code, edition: edn });
   }
   if (seriesPairs.length === 0) {
-    throw new Error('pelo menos uma série + edição é obrigatória');
+    throw new Error('falta dizer de qual série é o passeio, e o número da edição');
   }
 
   const tourIri = `pas:${id}`;
@@ -1053,9 +1059,9 @@ $('#preview').addEventListener('click', () => {
     }
     $('#ttl-out').textContent = ttl;
     $('#ttl-zone').hidden = false;
-    notice('Preview gerado. Confirme antes de enviar.', 'ok');
+    notice('Estes são os dados que serão gravados. Confira e salve.', 'ok');
   } catch (e) {
-    notice(`Erro: ${escapeHtml(e.message)}`, 'err');
+    notice(`Antes de salvar: ${escapeHtml(e.message)}.`, 'err');
   }
 });
 
@@ -1103,14 +1109,14 @@ $('#form').addEventListener('submit', async (ev) => {
   try {
     ttl = buildTtl();
   } catch (e) {
-    notice(`Erro: ${escapeHtml(e.message)}`, 'err');
+    notice(`Antes de salvar: ${escapeHtml(e.message)}.`, 'err');
     return;
   }
   $('#ttl-out').textContent = ttl;
   $('#ttl-zone').hidden = false;
 
   $('#send').disabled = true;
-  $('#send').textContent = 'Enviando…';
+  $('#send').textContent = 'Salvando…';
   // Snapshot do que está indo — o que a pessoa digitar DURANTE o envio segue
   // "sujo" (e no rascunho) depois do ✓.
   const sentSnap = snapshotForm();
@@ -1131,45 +1137,44 @@ $('#form').addEventListener('submit', async (ev) => {
       const aurl = saneUrl(json.announcement_url)
         ? ` · <a href="${escapeHtml(json.announcement_url)}" target="_blank">imagem</a>`
         : '';
-      notice(`✓ Salvo: <code>pas:${escapeHtml(json.tour_id)}</code>${aurl}. Catálogo recarregado.`, 'ok');
+      notice(`✓ Passeio salvo${aurl}. Já está no mapa.`, 'ok');
       notifyParentTourChanged(json.tour_id);
       markSaved(sentSnap, json.tour_id);
       // Status da sincronização da rota (routes.json) — best-effort no backend.
       const r = json.route || {};
       const provLabel = r.provider === 'amora' ? 'da rota salva do Amora' : 'do RideWithGPS';
       if (r.status === 'ok') {
-        notice(`✓ Rota sincronizada: ${escapeHtml(r.points)} pontos ${provLabel} (${escapeHtml(r.rwgpsId)}).`, 'ok');
+        notice(`✓ Rota trazida ${provLabel}.`, 'ok');
       } else if (r.status === 'removed') {
-        notice('Rota removida do routes.json (passeio sem linkRoute).', 'ok');
+        notice('O passeio ficou sem rota no mapa (o link da rota está vazio).', 'ok');
       } else if (r.status === 'fetch_failed' && r.kept) {
-        notice(`Passeio salvo. A busca ${provLabel} falhou (${escapeHtml(r.error || 'erro')}), `
-          + 'mas a geometria anterior da rota foi preservada no mapa.', 'warn');
+        notice(`Passeio salvo. Não deu para buscar a rota ${provLabel} agora (${escapeHtml(r.error || 'erro')}); `
+          + 'o desenho que já estava no mapa foi mantido.', 'warn');
       } else if (r.status === 'fetch_failed') {
-        notice(`Passeio salvo, mas a geometria da rota falhou (${escapeHtml(r.error || 'erro')}). `
-          + 'Rode <code>python scripts/build-routes.py</code> pra tentar de novo.', 'err');
+        notice(`Passeio salvo, mas não deu para buscar a rota ${provLabel} (${escapeHtml(r.error || 'erro')}). `
+          + 'Confira o link da rota e salve de novo.', 'err');
       } else if (r.status === 'error') {
-        notice(`Aviso ao sincronizar rota: ${escapeHtml(r.error || 'erro')}.`, 'err');
+        notice(`Passeio salvo, mas a rota não entrou no mapa (${escapeHtml(r.error || 'erro')}).`, 'err');
       }
     } else if (json.error === 'shacl') {
-      notice(`SHACL rejeitou (${escapeHtml(json.details?.length || 0)} violação(ões)):`, 'err');
+      notice('Não deu para salvar: falta ou sobra alguma coisa nos dados. Veja abaixo:', 'err');
       for (const d of json.details || []) notice(`• ${escapeHtml(d)}`, 'err');
     } else {
-      notice(`Erro do servidor (${res.status}): ${escapeHtml(json.error || res.statusText)}`, 'err');
+      notice(`Não deu para salvar (${escapeHtml(json.error || res.statusText || String(res.status))}). Tente de novo.`, 'err');
     }
   } catch (e) {
-    notice(`Falha de rede: ${escapeHtml(e.message)}`, 'err');
+    console.warn('[passeio] salvar falhou:', e);
+    notice('Não deu para salvar: a conexão caiu. O que você digitou continua aqui; tente de novo.', 'err');
   } finally {
     $('#send').disabled = false;
-    $('#send').textContent = editMode ? 'Atualizar ⟳' : 'Enviar →';
+    $('#send').textContent = editMode ? 'Salvar alterações' : 'Salvar passeio';
     setFormBusy('');
   }
 });
 
-notice(
-  `Catálogo: ${personOptions.length} pessoas, ${seriesOptions.length} séries, ` +
-  `${orgOptions.length} possíveis organizadores, ${providerOptions.length} provedores.`,
-  'ok'
-);
+// Carregou: o formulário pronto já diz isso. A contagem fica pra quem diagnostica.
+console.debug(`[passeio] catálogo: ${personOptions.length} pessoas, ${seriesOptions.length} séries, ` +
+  `${orgOptions.length} organizadores, ${providerOptions.length} provedores`);
 
 // ────────────────────── Modo edição: prefill via ?id=<tour_id> ──────────
 // Quando aberto com ?id=foo, busca o bloco de pas:foo em tours.ttl,
@@ -1180,7 +1185,7 @@ async function prefillFromId(tourId) {
   try {
     Parser = (await loadN3()).Parser;
   } catch {
-    notice('Não consegui carregar parser N3 pra prefill.', 'err');
+    notice('Não deu para abrir os dados do passeio. Recarregue a página.', 'err');
     return;
   }
   let text = catalogText.get('./data/tours.ttl');   // já baixado no boot (no-cache)
@@ -1191,7 +1196,8 @@ async function prefillFromId(tourId) {
       text = await res.text();
     }
   } catch (e) {
-    notice(`Tours.ttl indisponível: ${escapeHtml(e.message)}`, 'err');
+    console.warn('[passeio] tours.ttl:', e);
+    notice('Não deu para carregar os passeios agora. Confira a conexão e recarregue.', 'err');
     return;
   }
   const tourIri = `${PAS_NS}${tourId}`;
@@ -1205,13 +1211,14 @@ async function prefillFromId(tourId) {
       subjBy.get(sval).push(q);
     }
   } catch (e) {
-    notice(`Parser falhou: ${escapeHtml(e.message)}`, 'err');
+    console.warn('[passeio] parse:', e);
+    notice('Não deu para ler os dados dos passeios. Recarregue a página.', 'err');
     return;
   }
   const own = (subjBy.get(tourIri) || []);
   if (!own.length) {
     // tourIri embute o ?id= cru da URL — escapar evita XSS refletido.
-    notice(`Tour <code>${escapeHtml(tourIri)}</code> não encontrado em tours.ttl.`, 'warn');
+    notice(`Não achei esse passeio (<code>${escapeHtml(tourIri)}</code>). Ele pode ter sido apagado.`, 'warn');
     return;
   }
 
@@ -1224,7 +1231,7 @@ async function prefillFromId(tourId) {
   // Preenche o ID e trava o campo.
   $('#t-id').value = tourId;
   $('#t-id').readOnly = true;
-  $('#t-id').title = 'Modo edição — ID não pode ser trocado';
+  $('#t-id').title = 'Depois de salvo, o identificador não muda';
 
   // Map de uma só passada sobre triples do tour.
   // Múltiplos valores acumulam (organizers, authors, providers, incidents, series).
@@ -1422,7 +1429,7 @@ async function prefillFromId(tourId) {
   // Reflete modo edição no título da página + botão.
   document.title = `Editando ${tourId} — Pedal Hidrográfico`;
   $('h1').textContent = `Editar passeio (${tourId})`;
-  $('#send').textContent = 'Atualizar ⟳';
+  $('#send').textContent = 'Salvar alterações';
 
   // Envio de mídias já apontando pra este passeio (upload_images.html
   // pré-seleciona o select via ?tour=<slug>).
@@ -1443,7 +1450,7 @@ async function prefillFromId(tourId) {
   delBtn.hidden = false;
   delBtn.addEventListener('click', async () => {
     if (formBusy) return;
-    if (!confirm(`Apagar passeio pas:${tourId} de tours.ttl + assets do bucket? Esta ação não pode ser desfeita pelo form.`)) return;
+    if (!confirm(`Apagar este passeio para todo mundo?\n\nSomem a página dele, a rota no mapa e a arte do anúncio. As fotos continuam no acervo. Não dá para desfazer.`)) return;
     delBtn.disabled = true;
     const orig = delBtn.textContent;
     delBtn.textContent = 'Apagando…';
@@ -1452,19 +1459,20 @@ async function prefillFromId(tourId) {
       const res = await fetch(`./delete-tour/${encodeURIComponent(tourId)}`, { method: 'POST' });
       const json = await res.json().catch(() => ({}));
       if (res.ok) {
-        notice(`✓ Apagado: ${escapeHtml(json.triples || 0)} triples, ${escapeHtml(json.assets || 0)} arquivo(s).`, 'ok');
+        notice('✓ Passeio apagado.', 'ok');
         notifyParentTourChanged(tourId);
         // O passeio não existe mais: nem rascunho nem "alterações não salvas".
         retireForm();
         // Trava o form pra evitar submit acidental de um tour fantasma.
         $$('input, select, textarea, button').forEach(el => { el.disabled = true; });
       } else {
-        notice(`Erro ao apagar: ${escapeHtml(json.error || res.statusText)}`, 'err');
+        notice(`Não deu para apagar (${escapeHtml(json.error || res.statusText)}).`, 'err');
         delBtn.disabled = false;
         delBtn.textContent = orig;
       }
     } catch (e) {
-      notice(`Falha de rede: ${escapeHtml(e.message)}`, 'err');
+      console.warn('[passeio] apagar falhou:', e);
+      notice('Não deu para apagar: a conexão caiu. Tente de novo.', 'err');
       delBtn.disabled = false;
       delBtn.textContent = orig;
     } finally {
@@ -1472,7 +1480,7 @@ async function prefillFromId(tourId) {
     }
   });
 
-  notice(`Carregado <code>pas:${escapeHtml(tourId)}</code> em modo edição. Submit faz upsert.`, 'ok');
+  notice('Você está editando um passeio que já existe. Salvar atualiza o que mudou.', 'ok');
 }
 
 // Slug aleatório Crockford base32 (8 chars, sem i/l/o/u) — igual às pessoas.
@@ -1636,6 +1644,7 @@ function showDraftNotice(d, serverChanged) {
     if (!confirm('Descartar o rascunho e voltar ao estado salvo do passeio?')) return;
     clearDraft();
     $('#t-announcement').value = '';
+    announcePicker?.sync();
     applyFormState(baselineSnap, baselineTotalTyped);
     box.hidden = true;
     refreshFormState();
@@ -1727,6 +1736,12 @@ if (editId) {
   const el = document.getElementById('t-id');
   if (el && !el.value) el.value = mintTourSlug();
 }
+// O identificador mora num <details> fechado: se for ELE o campo inválido, o
+// navegador não consegue focar o que está escondido e o envio morre calado.
+document.getElementById('t-id')?.addEventListener('invalid', () => {
+  const d = document.getElementById('adv-id');
+  if (d) d.open = true;
+});
 initFormState(editId);
 </script>
 </body>

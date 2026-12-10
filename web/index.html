@@ -251,7 +251,7 @@
     <div id="help-modal" class="modal" hidden>
       <div class="modal-content help-modal-content">
         <header>
-          <h2>Instruções</h2>
+          <h2>Ajuda</h2>
           <button class="close" id="help-close" type="button" aria-label="Fechar">&times;</button>
         </header>
         <div class="help-body">
@@ -261,38 +261,41 @@
                  app.js) — eram ~110 KB do shell. Entrada nova vai LÁ. -->
             <p class="help-changelog-slot"><a href="./changelog.html">Abrir o histórico de novidades</a></p>
           </details>
-          <h3>Mapa</h3>
-          <p>Arraste para mover, scroll/pinça para zoom. Para <strong>girar</strong>: dois dedos girando (celular) ou Shift + roda do mouse (computador); a bússola que aparece à esquerda volta o norte pra cima. O painel de camadas (canto sup. direito) controla visibilidade e opacidade de cada camada — base (OSM ou satélite), sobreposições (Topografia colorida, SARA Brasil 1930, rotas cadastradas) e duas camadas customizáveis (XYZ e WMS — clique no <svg class="icon" data-icon="edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4"/><path d="M13.5 6.5l4 4"/></svg> para colar uma URL).</p>
+          <h3>Por onde começar</h3>
+          <p>A barra de cima leva aos quatro lugares do amora: <strong>Passeios</strong> (todos os pedais do coletivo, do mais novo ao mais antigo), <strong>Traçar</strong> (desenhar uma rota), <strong>Galeria</strong> (as fotos e os vídeos) e <strong>Memória</strong> (a história contada passeio a passeio). <strong>Novo</strong> é para pôr coisas no amora: enviar fotos, cadastrar um passeio, fazer a arte do anúncio. Em <strong>Mais</strong> ficam o Censo, a localização ao vivo, os Ajustes e esta Ajuda.</p>
+          <p>Ao abrir, a <strong>tela de início</strong> pergunta o que você veio fazer e arruma o mapa para isso. Quando há um passeio perto de acontecer, ele aparece em destaque. Ela volta com um toque no logo do amora; em Mais › Ajustes dá para desligá-la.</p>
 
-          <p>Ao abrir, a <strong>tela de boas-vindas</strong> pergunta o que você veio fazer — traçar uma rota de baixo custo energético, ver o passeio vigente e as pessoas ao vivo, ver bicicletários e paraciclos, ou só abrir o mapa como estava — e deixa ligadas só as camadas daquilo (as outras você religa no painel de camadas). Ela reabre com um toque no logo do amora, na barra de cima; em Ações › Ajustes › Padrões do mapa dá pra desligá-la.</p>
-          <p>O pino da busca de endereços e os popups de bicicletários, paraciclos, fotos, vídeos, Onde comer e estações têm <strong>Rota da minha localização até aqui</strong> (traçado novo, de onde você está até o ponto) e <strong>Rota do fim do traçado até aqui</strong> (o ponto vira a próxima parada do traçado em andamento).</p>
+          <h3>O mapa</h3>
+          <p>Arraste para mover; role ou use dois dedos para aproximar. Para <strong>girar</strong>: dois dedos girando no celular, ou Shift + roda do mouse no computador. A bússola que aparece volta o norte para cima.</p>
+          <p>O botão de <strong>camadas</strong>, no canto do mapa, abre o que pode ser mostrado. No alto dele há quatro <strong>mapas prontos</strong> (Passeios, Traçar, Estacionar e Relevo), que ligam de uma vez as camadas de cada uso; o aviso que aparece sobre o mapa desfaz a escolha e devolve o que estava antes. Abaixo, cada camada tem a sua chave; ao tocar numa camada ligada aparece o controle de transparência, e os três pontinhos guardam o resto (ordenar, configurar, apagar).</p>
+          <p>O pino da busca de endereços e os pontos do mapa (bicicletários, paraciclos, fotos, vídeos, lugares para comer e estações) têm <strong>Rota da minha localização até aqui</strong> e <strong>Rota do fim do traçado até aqui</strong>.</p>
 
-          <h3>Rotas do Censo Hidrográfico</h3>
-          <p>A barra lateral lista as rotas em ordem decrescente de data. Use o filtro de data para mostrar só as rotas dentro de uma janela. Clique numa rota para abrir o post do Instagram + atalho para abrir no RideWithGPS, ou para entrar no editor (<em>Editar este traçado</em>) com aquela rota carregada.</p>
+          <h3>Passeios</h3>
+          <p>Cada linha da lista traz o nome, a data e a energia do passeio em <strong>quilojaules (kJ)</strong>, com a faixa de esforço em cor: De boa, Ok, Endorfinado, Frito ou Insano. Toque num passeio para ver a rota no mapa, a história, as fotos e os botões de baixar a rota (GPX), compartilhar e abrir no Traçar. O filtro de datas mostra só os passeios de um período.</p>
 
-          <h3>Editar um GPX existente</h3>
-          <p><strong><svg class="icon" data-icon="folder-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19l2.757 -7.351a1 1 0 0 1 .936 -.649h12.307a1 1 0 0 1 .986 1.164l-.996 5.211a2 2 0 0 1 -1.964 1.625h-14.026a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2h4l3 3h7a2 2 0 0 1 2 2v2"/></svg> Carregar</strong> abre uma rota cadastrada no servidor ou um <code>.gpx</code> local no editor. Se for um arquivo gerado por este app, parâmetros de simulação e waypoints originais voltam exatamente como estavam.</p>
-
-          <h3>Traçar um GPX novo</h3>
+          <h3>Traçar uma rota</h3>
           <ul>
-            <li><strong>Traçar GPX</strong> abre o modo de edição: clique no mapa para adicionar pontos, arraste-os para mover.</li>
-            <li>No celular: toque no mapa acrescenta um ponto; pra inserir um no meio, <strong>segure o dedo na linha</strong> (e arraste pra posicionar) — pan e pinça na linha só movem o mapa. O <strong>ⓘ</strong> da barra explica cada botão e mostra o detalhamento da simulação.</li>
-            <li>O seletor à direita escolhe como conectar pontos consecutivos: <em>Reta</em> (linha entre pontos, menor distância), <em>OSM ciclismo / a pé</em> (rota via OpenStreetMap) ou <em>Menor energia</em> (terreno ou viário). Ele vale pros trechos que você <strong>criar ou mexer dali em diante</strong>: trocar o modo não refaz o traçado, e arrastar um ponto refaz só os dois trechos dele, no modo escolhido. Pra refazer o traçado inteiro no modo escolhido, use o botão de setas em volta ao lado do seletor (<em>Refazer tudo neste modo</em>; o desfazer volta). Cada trecho lembra o seu modo — toque num ponto pra ver o do trecho que chega nele — no rascunho, na rota salva, no link e no GPX.</li>
-            <li><strong>Undo / Redo</strong> (também ⌘/Ctrl+Z e ⌘/Ctrl+Shift+Z), <strong>Cancelar</strong> (Esc) — fecha o editor <em>sem perder o traçado</em>: ele fica guardado no navegador e volta no próximo Traçar. Pra descartar de verdade, use o <strong><svg class="icon" data-icon="trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg></strong> da barra.</li>
-            <li><strong>Salvar</strong> pede um nome — que vira o endereço da rota no servidor. <strong>Exportar GPX</strong> baixa o <code>.gpx</code>, que inclui os parâmetros de simulação, a lista de waypoints e o modo de roteamento de cada trecho como extensões — invisíveis para Garmin/Strava/RWGPS, mas usados ao reabrir aqui. <strong><svg class="icon" data-icon="cloud-save" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4.6 4.4 0 0 1 0 -9a5 4.5 0 0 1 11 2h1a3.5 3.5 0 0 1 0 7h-1"/><path d="M9 15l3 -3l3 3"/><path d="M12 12l0 9"/></svg> Salvar no servidor</strong> grava/atualiza a rota; <strong>Copiar link</strong>/<strong>QR</strong> também salvam e compartilham o link por nome (<code>/route/&lt;nome&gt;</code>).</li>
+            <li>Toque no mapa para pôr os pontos; arraste um ponto para mover. No celular, para pôr um ponto no meio da linha, <strong>segure o dedo nela</strong> e arraste.</li>
+            <li>A barra mostra três números: a <strong>distância</strong>, a <strong>subida</strong> e a <strong>energia</strong> em kJ, com a faixa de esforço. Toque neles para ver o resto (tempo pedalando, velocidade média, comparação com um carro). Abaixo fica o <strong>perfil de elevação</strong>: passe o dedo nele para ver cada trecho no mapa.</li>
+            <li>O seletor escolhe como ligar os pontos: <em>Reta</em>, <em>OSM ciclismo</em> ou <em>a pé</em>, ou <em>Menor energia</em> (pelo terreno ou pelas ruas). Vale para os trechos que você <strong>criar ou mexer dali em diante</strong>; para refazer tudo no modo escolhido, use o botão ao lado do seletor.</li>
+            <li><strong>Desfazer</strong> e <strong>Refazer</strong> também atendem por ⌘/Ctrl+Z e ⌘/Ctrl+Shift+Z. <strong>Fechar</strong> (ou Esc) guarda o traçado neste aparelho, e ele volta no próximo Traçar. Para jogar fora de verdade, use a <strong><svg class="icon" data-icon="trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg> lixeira</strong>.</li>
+            <li><strong>Salvar</strong> pede um nome, grava a rota no amora e entrega o <strong>link</strong> e o <strong>QR</strong> para compartilhar; salvar de novo com o mesmo nome atualiza a rota. <strong>Baixar GPX</strong> gera o arquivo para o GPS ou o celular. <strong><svg class="icon" data-icon="folder-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19l2.757 -7.351a1 1 0 0 1 .936 -.649h12.307a1 1 0 0 1 .986 1.164l-.996 5.211a2 2 0 0 1 -1.964 1.625h-14.026a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2h4l3 3h7a2 2 0 0 1 2 2v2"/></svg> Carregar</strong> abre uma rota salva ou um arquivo <code>.gpx</code>.</li>
+            <li>Toque num ponto para dar um nome a ele e marcar como <strong>ponto de interesse</strong>: ele aparece como pino no GPS.</li>
+            <li>Em <strong><svg class="icon" data-icon="settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065"/><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/></svg> Você e sua bike</strong> você ajusta o peso e o ritmo, e os números da rota mudam na hora.</li>
+            <li>O <strong>ⓘ</strong> da barra explica cada botão.</li>
           </ul>
 
-          <h3>POIs / cues</h3>
-          <p>Clique em um ponto da edição → popup permite renomear, marcar como POI e escolher um símbolo Garmin. POIs viram <code>&lt;wpt&gt;</code> no GPX e aparecem como pinos no Edge.</p>
+          <h3>Fotos e vídeos</h3>
+          <p>Toque numa foto do mapa para ver quando foi, em qual passeio e de quem é. <strong>Ver grande</strong> abre na Galeria; <strong>Compartilhar</strong> manda o link. Em <strong>Gerenciar</strong> ficam organizar em listas, corrigir os dados e apagar. Para enviar as suas, use <strong>Novo › Enviar fotos e vídeos</strong>, ou o botão <strong>Enviar fotos</strong> da Galeria.</p>
 
-          <h3>Simulação de energia</h3>
-          <p>O cabeçalho do editor mostra distância, altimetria (↑/↓), tempo de movimento + tempo total, velocidade média e energia gasta pelo ciclista (kJ). Clique em <strong><svg class="icon" data-icon="settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065"/><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/></svg> Parâmetros</strong> para ajustar massa, Crr, CdA, ρ, potência por terreno (subida / plano / descida), ε (recuperação em descida), eficiência de movimento e limiar de plano. Os parâmetros podem ser salvos / carregados como JSON-LD com vocabulário QUDT (RDF).</p>
+          <h3>Localização ao vivo</h3>
+          <p>Durante um passeio, o mapa mostra quem escolheu aparecer. Você só aparece se quiser (Mais › Compartilhar localização), com um apelido, e o seu rastro some sozinho depois de algumas horas.</p>
 
           <h3>Limitações conhecidas</h3>
           <ul>
-            <li>O embed do Instagram não mostra comentários (limitação do próprio IG).</li>
-            <li>Roteamento usa o servidor público do OSRM, com limite de requisições. Pode falhar — nesse caso o segmento vira linha reta.</li>
-            <li>A elevação vem do Open-Meteo, com cache local. Pontos sem elevação são tratados como plano.</li>
+            <li>A publicação do Instagram mostrada no passeio não traz os comentários (é limitação do próprio Instagram).</li>
+            <li>Os modos <em>OSM ciclismo</em> e <em>a pé</em> usam um servidor público, que às vezes recusa pedidos. Quando isso acontece, o trecho vira uma linha reta: mexa no ponto para tentar de novo.</li>
+            <li>Fora da América do Sul não há ruas nem rios nas camadas do amora, e o Traçar segue só pelo relevo.</li>
           </ul>
 
           <h3>Fontes de dados &amp; atribuição</h3>
@@ -375,9 +378,9 @@
           <button class="close" id="saved-routes-close" type="button" aria-label="Fechar">&times;</button>
         </header>
         <div class="save-body">
-          <button type="button" id="saved-routes-local" class="secondary-btn" title="Carregar um arquivo .gpx deste aparelho"><svg class="icon" data-icon="folder-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19l2.757 -7.351a1 1 0 0 1 .936 -.649h12.307a1 1 0 0 1 .986 1.164l-.996 5.211a2 2 0 0 1 -1.964 1.625h-14.026a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2h4l3 3h7a2 2 0 0 1 2 2v2"/></svg> Carregar arquivo GPX…</button>
-          <p class="muted saved-routes-server-head">Rotas salvas no servidor</p>
-          <p class="muted" id="saved-routes-empty" hidden>Nenhuma rota salva no servidor ainda.</p>
+          <button type="button" id="saved-routes-local" class="secondary-btn" title="Carregar um arquivo .gpx deste aparelho"><svg class="icon" data-icon="folder-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19l2.757 -7.351a1 1 0 0 1 .936 -.649h12.307a1 1 0 0 1 .986 1.164l-.996 5.211a2 2 0 0 1 -1.964 1.625h-14.026a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2h4l3 3h7a2 2 0 0 1 2 2v2"/></svg> Abrir um arquivo GPX</button>
+          <p class="muted saved-routes-server-head">Rotas salvas no amora</p>
+          <p class="muted" id="saved-routes-empty" hidden>Ainda não há rotas salvas. Trace uma e toque em Salvar: ela aparece aqui.</p>
           <ul id="saved-routes-list" class="saved-routes-list"></ul>
         </div>
       </div>
@@ -1098,8 +1101,8 @@
          fecha pela bolinha, clique fora ou Esc (ver openUploadModal). -->
     <div id="upload-modal" class="modal" hidden>
       <div class="modal-content upload-modal-content">
-        <header><h2>Subir imagens</h2></header>
-        <iframe id="upload-iframe" src="" title="Upload de imagens"></iframe>
+        <header><h2>Enviar fotos e vídeos</h2></header>
+        <iframe id="upload-iframe" src="" title="Enviar fotos e vídeos"></iframe>
       </div>
     </div>
 
@@ -1108,7 +1111,7 @@
          some quando embutido); fecha pela bolinha, clique fora ou Esc. -->
     <div id="tour-modal" class="modal" hidden>
       <div class="modal-content upload-modal-content">
-        <header><h2 id="tour-modal-title">Subir passeio</h2></header>
+        <header><h2 id="tour-modal-title">Cadastrar passeio</h2></header>
         <iframe id="tour-iframe" src="" title="Cadastro de passeio"></iframe>
       </div>
     </div>

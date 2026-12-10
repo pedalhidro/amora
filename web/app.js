@@ -4807,7 +4807,11 @@ async function downloadKit() {
   if (!photoMarkers.length) { showToast('Carregue um catálogo primeiro.'); return; }
   if (!lastTtlText) { showToast('TTL não disponível para o kit.'); return; }
   const n = photoMarkers.filter((m) => m._photo?.phash).length;
-  if (!confirm(`O kit leva as 3 variantes de ${n} fotos (≈ ${fmtMB(n * 3.5 * 1048576)}) e demora. Continuar?`)) return;
+  if (!await confirmSheet({
+    title: 'Baixar tudo para usar sem internet?',
+    text: `São ${n.toLocaleString('pt-BR')} fotos em três tamanhos (cerca de ${fmtMB(n * 3.5 * 1048576)}). Demora e gasta bastante dados.`,
+    confirmLabel: 'Baixar',
+  })) return;
   const JSZip = await ensureJSZip();
   const zip = new JSZip();
   zip.file('update.ttl', lastTtlText);
@@ -5469,12 +5473,12 @@ async function bulkDownloadPhotos(photos, variant, label, btn) {
       : (variant === 'original' ? 3 * 1048576 : 0.45 * 1048576);
     const total = sizes.reduce((a, n) => a + (n > 0 ? n : avg), 0);
     const what = variant === 'original' ? 'originais' : 'imagens grandes';
-    let msg = `Baixar ${photos.length} ${what} (${known.length === sizes.length ? '' : '≈ '}${fmtMB(total)}) num .zip?`;
+    let msg = `Vem num arquivo .zip de ${known.length === sizes.length ? '' : 'cerca de '}${fmtMB(total)}.`;
     if (COARSE_POINTER && total > BULK_DL_TOUCH_WARN_BYTES) {
-      msg += '\n\nNo celular um .zip desse tamanho gasta muitos dados e pode travar a aba.'
+      msg += ' No celular, um arquivo desse tamanho gasta muitos dados e pode travar a aba.'
         + (variant === 'original' ? ' "Tamanho de tela" é bem mais leve.' : '');
     }
-    if (!confirm(msg)) return;
+    if (!await confirmSheet({ title: `Baixar ${photos.length} ${what}?`, text: msg, confirmLabel: 'Baixar' })) return;
 
     // 2) Download, um por vez (o CRC lê os bytes de UM arquivo e solta).
     const entries = [];
@@ -5848,7 +5852,7 @@ function openTourModal(tourId) {
     reload = cur !== want.pathname + want.search && confirmFormNavigate(tourIframe);
   }
   if (reload) {
-    if (tourTitle) tourTitle.textContent = tourId ? 'Editar passeio' : 'Subir passeio';
+    if (tourTitle) tourTitle.textContent = tourId ? 'Editar passeio' : 'Cadastrar passeio';
     tourIframe.src = src;
   }
   tourModal.hidden = false;
@@ -6887,8 +6891,12 @@ settingsImportInput?.addEventListener('change', async () => {
   catch (err) { console.warn('[ajustes] arquivo recusado:', err); showToast('Não deu para ler esse arquivo de ajustes.', 5000, 'problem'); }
   settingsImportInput.value = '';
 });
-document.getElementById('settings-reset-btn')?.addEventListener('click', () => {
-  if (!confirm('Restaurar todos os parâmetros para os padrões?')) return;
+document.getElementById('settings-reset-btn')?.addEventListener('click', async () => {
+  if (!await confirmSheet({
+    title: 'Voltar todos os ajustes ao padrão?',
+    text: 'Vale para tudo o que está nesta tela. As suas rotas e as camadas ligadas não mudam.',
+    confirmLabel: 'Voltar ao padrão',
+  })) return;
   Object.assign(settings, JSON.parse(JSON.stringify(SETTINGS_DEFAULTS)));
   saveSettings();
   for (const el of settingsModal?.querySelectorAll('[data-setting]') || []) {
@@ -8321,8 +8329,11 @@ function _syncShareCheckbox() {
 function onShareLocClick() {
   if (!settings.liveLocation) settings.liveLocation = {};
   if (settings.liveLocation.enabled) {
-    if (!confirm('Parar de compartilhar sua localização ao vivo?\n\nQuem está no mapa continua vendo o seu rastro até ele expirar.')) return;
-    disableLiveSharing();
+    confirmSheet({
+      title: 'Parar de aparecer no mapa?',
+      text: 'Quem está no mapa ainda vê o seu rastro por um tempo, até ele sumir sozinho.',
+      confirmLabel: 'Parar',
+    }).then((ok) => { if (ok) disableLiveSharing(); });
   } else {
     openShareNameModal();
   }
@@ -9119,9 +9130,14 @@ function pendingFormWork() {
   }
   return null;
 }
-function reloadForUpdate() {
+async function reloadForUpdate() {
   const pending = pendingFormWork();
-  if (pending && !confirm(`${pending} — atualizar agora interrompe. Atualizar mesmo assim?`)) return;
+  if (pending && !await confirmSheet({
+    title: 'Atualizar o amora agora?',
+    text: `${pending}. Atualizar agora interrompe isso.`,
+    confirmLabel: 'Atualizar',
+    cancelLabel: 'Depois',
+  })) return;
   location.reload();
 }
 
@@ -11169,10 +11185,11 @@ async function rerouteAllInSelectedMode() {
   if (!drawingMode || previewMode || trackpoints.length < 2) return;
   const tps = trackpoints.slice(1);
   const label = routingModeLabel(routingMode);
-  if (tps.length > REROUTE_CONFIRM_THRESHOLD &&
-      !confirm(`Isto vai refazer os ${tps.length} trechos do traçado em "${label}" e pode demorar bastante. Continuar?`)) {
-    return;
-  }
+  if (tps.length > REROUTE_CONFIRM_THRESHOLD && !await confirmSheet({
+    title: `Refazer os ${tps.length} trechos em "${label}"?`,
+    text: 'Pode demorar bastante. Dá para desfazer depois.',
+    confirmLabel: 'Refazer',
+  })) return;
   showToast(`Refazendo ${tps.length} trecho${tps.length === 1 ? '' : 's'} em "${label}"… (↶ desfaz)`, 3000);
   await routeSegmentsBatch(tps);   // sem modeOf: o modo selecionado
 }
@@ -16734,10 +16751,11 @@ async function rerouteCurrentDraft() {
     if (mode) modeOf.set(trackpoints[i], mode);
   }
   if (!modeOf.size) return;
-  if (modeOf.size > REROUTE_CONFIRM_THRESHOLD &&
-      !confirm(`Isto vai refazer ${modeOf.size} trechos com a nova configuração e pode demorar bastante. Continuar?`)) {
-    return;
-  }
+  if (modeOf.size > REROUTE_CONFIRM_THRESHOLD && !await confirmSheet({
+    title: `Refazer ${modeOf.size} trechos com a nova configuração?`,
+    text: 'Pode demorar bastante. Dá para desfazer depois.',
+    confirmLabel: 'Refazer',
+  })) return;
   showToast(`Re-roteando ${modeOf.size} trecho(s)…`, 2500);
   // routeSegmentsBatch marca os trechos pendentes, entra no histórico e
   // roteia por referência, sem invalidar o que está em voo nos outros.
@@ -17058,10 +17076,11 @@ paramsImport.addEventListener('change', () => {
       fillParamInputs();
       updateMetrics();
     } catch (err) {
-      alert(`Não foi possível carregar os parâmetros: ${err.message}`);
+      console.warn('[params] arquivo recusado:', err);
+      showToast('Não deu para ler esse arquivo de ajustes.', 5000, 'problem');
     }
   };
-  reader.onerror = () => alert('Não foi possível ler o arquivo de parâmetros.');
+  reader.onerror = () => showToast('Não deu para ler esse arquivo de ajustes.', 5000, 'problem');
   reader.readAsText(file);
 });
 
@@ -17548,7 +17567,7 @@ async function discardTrace() {
 // Opens the save-name modal; the modal's confirm button does the actual save.
 function saveAndExit() {
   if (trackpoints.length < 2) {
-    alert('Adicione pelo menos 2 pontos antes de salvar o GPX.');
+    showToast('Ponha pelo menos dois pontos no mapa antes de salvar.', 5000, 'problem');
     return;
   }
   openSaveModal();
@@ -18453,11 +18472,11 @@ async function withSaveBusy(btn, job) {
 // Checagens síncronas antes de começar (e antes de pedir o clipboard).
 function checkShareable() {
   if (trackpoints.length < 2) {
-    alert('Adicione pelo menos 2 pontos antes de gerar o link.');
+    showToast('Ponha pelo menos dois pontos no mapa antes de salvar.', 5000, 'problem');
     return false;
   }
   if (!saveNameInput.value.trim()) {
-    alert('Dê um nome à rota antes de salvar — é ele que vira o endereço.');
+    showToast('Dê um nome à rota: é ele que vira o link.', 5000, 'problem');
     return false;
   }
   return true;
@@ -18472,7 +18491,7 @@ const QR_MAX_HASH_CHARS = 1000;
 // (sem pontos, sem nome, nome já usado: o usuário já foi avisado).
 async function shareableRouteUrl({ forQr = false } = {}) {
   if (trackpoints.length < 2) {
-    alert('Adicione pelo menos 2 pontos antes de gerar o link.');
+    showToast('Ponha pelo menos dois pontos no mapa antes de salvar.', 5000, 'problem');
     return null;
   }
   try {
@@ -18483,7 +18502,7 @@ async function shareableRouteUrl({ forQr = false } = {}) {
     console.warn('[save-route] servidor indisponível, caindo pro link #st=:', err);
   }
   if (!('CompressionStream' in window)) {
-    alert('Servidor indisponível, e o navegador não suporta o link #st= (precisa de CompressionStream).');
+    showToast('Não deu para salvar no amora agora, e este navegador não consegue gerar o link de outro jeito. Tente de novo daqui a pouco.', 5000, 'problem');
     return null;
   }
   const name = saveNameInput.value.trim();
@@ -18515,7 +18534,8 @@ saveCopyLink?.addEventListener('click', () => {
     try {
       share = await job;
     } catch (err) {
-      alert(`Falha ao gerar link: ${err.message}`);
+      console.warn('[link] falhou:', err);
+      showToast('Não deu para gerar o link. Tente de novo.', 5000, 'problem');
       return;
     }
     if (!share) return;
@@ -18617,7 +18637,7 @@ let qrPngPromise = null;
 
 saveQrBtn?.addEventListener('click', async () => {
   if (typeof qrcode === 'undefined') {
-    alert('Biblioteca de QR não carregou — verifique conexão.');
+    showToast('Não deu para montar o QR. Confira a conexão e tente de novo.', 5000, 'problem');
     return;
   }
   if (_saveBusy || !checkShareable()) return;
@@ -18625,16 +18645,14 @@ saveQrBtn?.addEventListener('click', async () => {
   try {
     share = await withSaveBusy(saveQrBtn, () => shareableRouteUrl({ forQr: true }));
   } catch (err) {
-    alert(`Falha ao gerar link: ${err.message}`);
+    console.warn('[link] falhou:', err);
+      showToast('Não deu para gerar o link. Tente de novo.', 5000, 'problem');
     return;
   }
   if (!share) return;
   if (share.server) showToast('Rota salva.');
   if (!showQrModal(share.url)) {
-    alert(
-      `O link desta rota é grande demais pra caber num QR (${share.url.length} caracteres).\n` +
-      'Com conexão, "Salvar e copiar link" gera um link curto, que cabe.',
-    );
+    showToast('O link desta rota é grande demais para um QR. Com conexão, "Salvar e copiar link" gera um link curto, que cabe.', 7000, 'problem');
   }
 });
 
@@ -18808,13 +18826,13 @@ editGpxInput.addEventListener('change', () => {
   editGpxInput.value = '';
   if (!file) return;
   if (file.size > GPX_MAX_BYTES) {
-    alert(`"${file.name}" tem ${(file.size / 1048576).toFixed(0)} MB — grande demais pra um GPX. Escolha o arquivo .gpx da rota.`);
+    showToast(`"${file.name}" tem ${(file.size / 1048576).toFixed(0)} MB, grande demais para ser uma rota. Escolha o arquivo .gpx.`, 5000, 'problem');
     return;
   }
   closeSavedRoutesModal();
   const reader = new FileReader();
   reader.onload = () => loadGpxIntoEditor(String(reader.result), file.name);
-  reader.onerror = () => alert('Não foi possível ler o arquivo.');
+  reader.onerror = () => showToast('Não deu para ler esse arquivo.', 5000, 'problem');
   reader.readAsText(file);
 });
 
@@ -18987,7 +19005,7 @@ async function sendToGarmin(kind, id, code) {
 async function saveRouteToServer() {
   const name = saveNameInput.value.trim();
   if (!name) {
-    alert('Dê um nome à rota antes de salvar — é ele que vira o endereço.');
+    showToast('Dê um nome à rota: é ele que vira o link.', 5000, 'problem');
     return null;
   }
   const state = snapshotForShare(name);
@@ -19016,15 +19034,16 @@ async function saveRouteToServer() {
   };
   let { res, data } = await post(currentSavedRouteId);
   if (res.status === 409 && data.id) {
-    const ok = confirm(
-      `Já existe uma rota chamada "${data.name || name}" no servidor.\n` +
-      'Substituir o traçado dela pelo atual? (o link /route/… continua o mesmo)',
-    );
+    const ok = await confirmSheet({
+      title: `Já existe uma rota chamada "${data.name || name}". Atualizar ela?`,
+      text: 'O traçado dela passa a ser este. O link continua o mesmo.',
+      confirmLabel: 'Atualizar a rota',
+    });
     if (!ok) return null;
     ({ res, data } = await post(data.id));   // re-salva EM CIMA da existente
   }
   if (res.status === 409) {
-    alert(data.error || 'Já existe uma rota com esse nome — escolha outro.');
+    showToast(data.error || 'Já existe uma rota com esse nome. Escolha outro.', 5000, 'problem');
     return null;
   }
   if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
@@ -19365,7 +19384,8 @@ async function loadSavedRoute(id, name) {
     closeSavedRoutesModal();
     announceStashedDraft(`Rota carregada · ${trackpoints.length} pontos`, applied.stashed);
   } catch (err) {
-    alert(`Falha ao carregar a rota: ${err.message}`);
+    console.warn('[rota] carregar falhou:', err);
+    showToast('Não deu para abrir essa rota. Confira a conexão e tente de novo.', 5000, 'problem');
   }
 }
 
@@ -19422,7 +19442,7 @@ async function editEntryInDrawingTool(entry) {
     }
   }
   if (!entry || !Array.isArray(entry.latlngs) || entry.latlngs.length < 2) {
-    alert('Este traçado não tem pontos suficientes para editar.');
+    showToast('Esta rota não tem pontos suficientes para editar.', 5000, 'problem');
     return;
   }
 
@@ -19526,7 +19546,8 @@ async function loadGpxIntoEditor(gpxText, fileName = '') {
     doc = new DOMParser().parseFromString(gpxText, 'application/xml');
     if (doc.getElementsByTagName('parsererror').length) throw new Error('XML inválido');
   } catch (err) {
-    alert(`Não foi possível ler o GPX: ${err.message}`);
+    console.warn('[gpx] não leu:', err);
+    showToast('Não deu para ler esse arquivo. Ele é mesmo um .gpx?', 5000, 'problem');
     return;
   }
 
@@ -19581,7 +19602,7 @@ async function loadGpxIntoEditor(gpxText, fileName = '') {
       if (coords.length > 0) break;
     }
     if (coords.length === 0) {
-      alert('Não encontrei pontos no arquivo GPX.');
+      showToast('Esse arquivo não tem nenhum ponto de rota.', 5000, 'problem');
       return;
     }
 
@@ -19635,7 +19656,7 @@ async function loadGpxIntoEditor(gpxText, fileName = '') {
   }
 
   if (waypointsToCreate.length === 0) {
-    alert('Não encontrei pontos no arquivo GPX.');
+    showToast('Esse arquivo não tem nenhum ponto de rota.', 5000, 'problem');
     return;
   }
 
@@ -19651,12 +19672,15 @@ async function loadGpxIntoEditor(gpxText, fileName = '') {
       const shown = diff.filter((k) => PARAM_DIFF_LABELS[k]).slice(0, 4);
       const lines = shown.map((k) => `• ${fmtV(k, embeddedParams[k])} (o seu: ${String(+(+params[k]).toFixed(3)).replace('.', ',')})`);
       const more = diff.length - shown.length;
-      if (confirm(
-        'Este GPX traz parâmetros de simulação diferentes dos seus:\n' +
-        (lines.length ? lines.join('\n') + '\n' : '') +
-        (more > 0 ? `• e mais ${more} parâmetro(s)\n` : '') +
-        '\nAplicar os parâmetros do arquivo? (Cancelar mantém os seus.)',
-      )) {
+      if (await confirmSheet({
+        title: 'Usar os ajustes de corpo e bike que vieram no arquivo?',
+        text: 'Este GPX foi feito com ajustes diferentes dos seus:\n' +
+          (lines.length ? lines.join('\n') + '\n' : '') +
+          (more > 0 ? `• e mais ${more}\n` : '') +
+          'Se você mantiver os seus, os números da rota são recalculados com eles.',
+        confirmLabel: 'Usar os do arquivo',
+        cancelLabel: 'Manter os meus',
+      })) {
         params = embeddedParams;
         saveParams();
         fillParamInputs();

@@ -4340,7 +4340,7 @@ body .trace-controls .trace-metrics:hover { background: var(--ui-state-hover); b
   gap: 10px;
 }
 .confirm-title { margin: 0; font-family: var(--ui-font-display); font-size: var(--ui-text-lead); line-height: 1.25; }
-.confirm-text { margin: 0; color: var(--ui-content-muted); font-size: var(--ui-text-body); line-height: 1.45; }
+.confirm-text { margin: 0; color: var(--ui-content-muted); font-size: var(--ui-text-body); line-height: 1.45; white-space: pre-line; }
 .confirm-text[hidden] { display: none; }
 .confirm-actions { display: flex; gap: 8px; margin-top: 8px; }
 .confirm-actions button { flex: 1 1 0; min-height: var(--ui-target-min); margin: 0; font-size: var(--ui-text-body); }

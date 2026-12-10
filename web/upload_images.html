@@ -464,8 +464,8 @@ import {
 // Helpers comuns das páginas (?api=N: idem).
 import {
   escapeHtml, turtleEscape, TTL_PREFIXES, slugifyList, randPersonSlug, IS_IOS,
-  setupEmbeddedPage, loadN3, loadTomSelect, heic2anyReady, saveFile,
-} from './lib/utils.js?api=2';
+  setupEmbeddedPage, loadN3, loadTomSelect, heic2anyReady, saveFile, localizeFilePicker,
+} from './lib/utils.js?api=3';
 const $  = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
@@ -473,6 +473,9 @@ const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 // listener de verdade existir era silenciosamente descartado — o input ficava
 // habilitado e o "change" caía no vazio. Guarda as seleções; o listener real
 // (lá embaixo, handlePickedFiles) as processa assim que o boot terminar.
+// O botão de escolher fala português (o nativo fala a língua do navegador) e
+// aceita arquivo solto em cima, como o controle nativo aceitava.
+localizeFilePicker($('#files'), { label: 'Escolher fotos e vídeos', showName: false });
 window._phidroEarlyPicks = [];
 $('#files')?.addEventListener('change', (e) => {
   if (!window._phidroEarlyPicks) return;   // boot terminou — o listener real assumiu
