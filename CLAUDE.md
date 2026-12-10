@@ -346,6 +346,14 @@ one optional hosted deploy target, not a dependency.
   quebra), e `departed_at` vem ora ISO, ora número),
   `check-nojs.py` (confere que o conteúdo de cada tipo de página chega no
   HTML sem JavaScript — ver "Conteúdo sem JavaScript"),
+  `build-mosaic.py` (experimento de arte: mosaico das mídias da galeria sobre
+  São Paulo — cada foto, pequena e na proporção dela, vai pra vaga livre mais
+  perto do ATRATOR: a coordenada própria, senão um ponto sorteado na rota do
+  passeio, senão perto de foto do mesmo passeio, senão numa rota qualquer; por
+  baixo, a "Morros e Águas" do FGB, com o crédito do OSM escrito. Só leitura
+  no servidor; miniaturas em `ignore/mosaic-cache/`, saída em `ignore/`.
+  Padrão = ensaio de 5000 px com 1.500 sorteadas de até 100 px; `--count 0`
+  = o acervo inteiro),
   `mock_location.sh` (empurra posições de
   teste da localização ao vivo pro backend — random walk, 1 ponto/3 s; bate no
   remoto amora por padrão, `--local` p/ 127.0.0.1:8080; curl não precisa de
