@@ -4007,6 +4007,19 @@ code, kbd, .data, .trace-metrics, .range-value, .route-number.sidebar-badge,
     max-width: calc(100vw - 24px);
     max-height: none;
   }
+  /* Na folha de 420 px os quatro botões não cabem com ícone e rótulo lado a
+     lado (o rótulo virava "Compartilh…"): ícone em cima, como no celular. */
+  body.ride-docked #route-modal .modal-content:not(.maximized) .ride-action:not(.ride-more-btn) {
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px 4px;
+    font-size: var(--ui-text-small);
+    min-height: 52px;
+  }
+  /* A lista fica embaixo da folha: some enquanto ela está ancorada (as bordas
+     dela, com a bolinha de fechar, apareciam em volta da folha, e o foco do
+     teclado caía num painel coberto). */
+  body.ride-docked .sidebar { visibility: hidden; }
 }
 
 /* ─── Menu de ações (⋯) ───────────────────────────────────────────────────── */

@@ -1,11 +1,12 @@
 # Design visual do amora
 
-Como as cores e a ordem de empilhamento do app são organizadas e como mudar alguma
-coisa sem quebrar o resto. O sistema vem do [Bici Busão Sampa](https://github.com/pedalhidro/bicibusaosampa)
+Como as cores, as letras, o movimento e a ordem de empilhamento do app são organizados
+e como mudar alguma coisa sem quebrar o resto. O sistema vem do [Bici Busão Sampa](https://github.com/pedalhidro/bicibusaosampa)
 (PRs 1 a 3, do Andrei), adaptado para o amora. (`docs/DESIGN.md` é outro assunto: o
 modelo RDF.)
 
-**Toda cor e todo `z-index` do app são tokens.** Os tokens ficam em JSON no padrão
+**Toda cor e todo `z-index` do app são tokens** — e, desde a v451, também a letra
+(família e tamanho), o raio, o alvo de toque, o movimento e as faixas de kJ. Os tokens ficam em JSON no padrão
 [DTCG 2025.10](https://www.designtokens.org/tr/2025.10/), em `design/tokens/`. Um script
 sem dependências gera deles o CSS e o JS que o site carrega. O site continua sem build
 no deploy: os arquivos gerados são commitados.
@@ -13,7 +14,7 @@ no deploy: os arquivos gerados são commitados.
 ```
 design/tokens/                a fonte (você edita aqui)
   ref.tokens.json             a paleta
-  ui.tokens.json              interface: ordem de empilhamento, sombra composta
+  ui.tokens.json              interface: empilhamento, sombra, letra, raio, toque, movimento
   themes/light.tokens.json    cores da interface
   map.tokens.json             a simbologia do mapa
   brand.tokens.json           o app fora da página (PWA)
@@ -96,18 +97,88 @@ de `.icon-swap`, e o preenchido aparece com `aria-pressed="true"`. No JS:
 3. **Script do Bici Busão, adaptado**, sem dependências. A fonte é o padrão DTCG.
 4. **Água não é azul** (`map.water.fill`): decisão do coletivo.
 
+## A interface (v451)
+
+O que a revisão de usabilidade de 12/2026 fixou. São regras de uso dos tokens, não
+tokens novos: mudou uma, mude aqui.
+
+### Letra: três papéis
+
+| Papel | Token | Onde |
+|---|---|---|
+| Título | `--ui-font-display` (Fredoka) | nome de passeio, título de folha, números grandes do Traçar |
+| Texto | `--ui-font-text` (Open Sans) | histórias, formulários, menus, botões |
+| Dado | `--ui-font-data` (IBM Plex Mono) | números, coordenadas, rótulos pequenos, a linha da marca |
+
+Tamanhos só pela escala `--ui-text-*` (13 · 14 · 16 · 18 · 22 · 28 px). **13 px é o piso
+de tudo que é para ler**; campo de formulário no toque tem 16 px (menos que isso o Safari
+dá zoom ao focar). As três famílias estão em `web/fonts/` e no `SHELL_ASSETS` do `sw.js`.
+
+### Alvos de toque
+
+No toque (`pointer: coarse`), todo botão, link de ação, chave e linha de lista tem pelo
+menos `--ui-target-min` (44 px) de lado. Quando o desenho é menor (um ícone de 20 px), o
+alvo cresce por `min-height`/`min-width` ou padding, não o desenho.
+
+### Movimento
+
+Três durações e uma curva: `--ui-motion-fast` (resposta ao toque), `--ui-motion-base`
+(avisos, chips, menus), `--ui-motion-slow` (folhas, rota que se desenha), todas com
+`--ui-motion-ease`. Com `prefers-reduced-motion: reduce` nada se move; no JS,
+`prefersReducedMotion()`. Movimento marca quatro momentos e só eles: a rota calculada
+(um brilho percorre o trecho), a rota salva, o passeio aberto e as fotos enviadas.
+
+### Faixas de kJ
+
+Onde um valor de kJ aparece, ele vem no chip da faixa do Censo: `bandChipHtml(kj)` →
+`.band-chip[data-band]`, cores `--ui-band-*`. Os limites moram em `intensityForKj`
+(< 150 De boa · < 300 Ok · < 500 Endorfinado · < 1000 Frito · senão Insano). A cor nunca
+vai sozinha: o chip sempre traz o número e, onde cabe, o nome da faixa.
+
+### Datas
+
+Uma família só: `fmtDateShort` ("sáb, 24 out 2026 · 20:00"), com opções para tirar dia da
+semana, hora ou ano. Nada de ISO (`2026-10-24`) na tela.
+
+### Componentes
+
+- **Folha** (`.modal > .modal-content`, `#sidebar`, `.layer-panel`): no celular sobe de
+  baixo, tem alça, fecha pela bolinha, por Esc ou puxando a alça para baixo
+  (`setupSheetDrag`).
+- **Confirmação** (`confirmSheet({title, text, confirmLabel, danger})`): no lugar do
+  `confirm()` do navegador. O título diz o que vai acontecer; o botão leva o verbo.
+- **Menu de ações** (`openActionMenu(âncora, itens)`): o "⋯" das linhas de camada e o
+  "Gerenciar" das fotos. Ação destrutiva vai por último, separada, em vermelho.
+- **Aviso** (`showToast(msg, ms, kind)`): `done`, `working` ou `problem`. Falha diz o que
+  não carregou e o que fazer (`failToast` para carga, `problemToast` para ação); o detalhe técnico vai para o console. No
+  Traçar, os avisos `working` saem na linha de estado da barra (`#trace-status`).
+- **Avançado**: o que pouca gente mexe fica num `<details>` com esse nome (Ajustes,
+  "Detalhes técnicos" da foto e da pessoa, identificador do passeio).
+
+### Palavras
+
+Cinco palavras, sempre as mesmas: **passeio** (o pedal do coletivo), **rota** (o caminho,
+salvo ou traçado), **foto** (e vídeo), **camada**, **pessoa**. "Ajustes", nunca
+"Configurações"; "enviar", nunca "subir"; "apagar" para o que some para todo mundo. Nada
+de sigla de dado (TTL, RDF, slug, pHash, bbox, feição) fora de um "Avançado" ou "Detalhes
+técnicos".
+
 ## O que falta
 
 - **Páginas embutidas** (`imagens`, `censo`, `upload_*`, `subir`, `pessoas`, `memoria`,
   `custos`, `backfill_tours`) ainda têm literais próprios e leem os nomes curtos (`--bg`,
   `--text`…), que o `tokens.css` gera como aliases.
 - **`web/lib/poster.js`**: as cores de rótulo são padrões da arte, ainda literais.
-- **Emojis fora dos botões do `index.html` e do painel de camadas**: popups, toasts, o seletor
-  de símbolos de POI (que são dados: viram `<sym>` no GPX) e as páginas embutidas.
-- **Grade de 4 px e texto base de 16 px** (o PR 2 do Bici Busão): muda o visual de
-  propósito e esbarra em tamanhos que o `CLAUDE.md` registra como necessários (alvos de
-  toque, campos de 16 px no iPhone). Fica para uma mudança própria, revisada com
-  capturas de antes e depois. Espaço, raio, tipo e movimento ainda não são tokens.
+- **Emojis que sobraram**: alguns avisos, o seletor de símbolos de POI (que são dados:
+  viram `<sym>` no GPX) e as páginas embutidas. Os popups de foto, as ações do passeio, a
+  legenda do Traçar e os cards de rota salva já usam o vocabulário de ícones.
+- **Espaço ainda não é token** (a grade de 4 px do PR 2 do Bici Busão). Letra, raio, toque
+  e movimento já são.
+- **Páginas embutidas com a letra antiga**: seguem em IBM Plex Mono; só as palavras foram
+  revistas (formulário de passeio, pessoas, censo, galeria).
+- **Dois `confirm()` do navegador**: fechar ou trocar um formulário com trabalho não salvo
+  (`confirmFormClose` / `confirmFormNavigate`) é síncrono por contrato com quem fecha a
+  folha. O resto passou para `confirmSheet`.
 
 ## Tokens
 

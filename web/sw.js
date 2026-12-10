@@ -25,7 +25,7 @@
 // origin) e v371/v372 saíram na `deploy` (busca de endereços, ⇄ inverter).
 // v373 fica acima de tudo que já circulou, que é o que importa: se a VERSION
 // não crescer, o service worker serve cache velho.
-const VERSION = 'phidro-v450';
+const VERSION = 'phidro-v451';
 const STATIC_CACHE = `${VERSION}-static`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
 const DATA_CACHE = 'phidro-data-v1';
@@ -96,6 +96,9 @@ const SHELL_ASSETS = [
   './fonts/ibm-plex-mono-400i.woff2',
   './fonts/ibm-plex-mono-600.woff2',
   './fonts/ibm-plex-mono-700.woff2',
+  './fonts/fredoka-600.woff2',      // títulos e números grandes do app (v451) — e da arte de anúncio
+  './fonts/open-sans-400.woff2',    // texto corrido do app (v451)
+  './fonts/open-sans-700.woff2',
   './img/amora-icon.png',
 ];
 // Páginas dos modais (iframes) + o que elas carregam. Best-effort: a que falhar
@@ -117,10 +120,7 @@ const PAGE_ASSETS = [
   './lib/graph-engine.js',          // importScripts()'d pelo energy-worker e pelo viario-graph-worker
   './lib/viario-graph-worker.js',   // decode + Dijkstra do grafo do viário (Traçar "pelo viário")
   './lib/gallery-worker.js',        // galeria: catálogo → records fora da thread da página (importScripts n3 + media-query)
-  './fonts/chunkfive-400.woff2',    // fontes da arte de anúncio (lib/poster.js)
-  './fonts/fredoka-600.woff2',
-  './fonts/open-sans-400.woff2',
-  './fonts/open-sans-700.woff2',
+  './fonts/chunkfive-400.woff2',    // fonte da arte de anúncio (lib/poster.js); Fredoka e Open Sans já vêm no shell
 ];
 // Dados pro PRIMEIRO boot offline: na 1ª visita a página carrega antes de o SW
 // existir, então nada disso passou por ele. Só entram se faltarem no DATA_CACHE

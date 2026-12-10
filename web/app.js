@@ -2740,7 +2740,7 @@ async function deleteMediaFlow(kind, hash) {
       reloadPhotos();
     }
   } catch (err) {
-    showToast(`Não deu para apagar: ${err.message}`, 7000, 'problem');
+    problemToast(isVideo ? 'apagar o vídeo' : 'apagar a foto', err);
   }
 }
 
@@ -4738,6 +4738,15 @@ function failToast(what, err, hint) {
     + (offline ? 'Você está sem conexão.' : (hint || 'Tente de novo daqui a pouco.')), 5000, 'problem');
 }
 
+// Falha de AÇÃO (apagar, abrir, gerar um arquivo): a mesma regra do failToast —
+// na tela, o que não deu e o que fazer; o erro técnico fica no console.
+function problemToast(doing, err, hint) {
+  console.warn(`[amora] não deu para ${doing}:`, err);
+  const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+  showToast(`Não deu para ${doing}. `
+    + (offline ? 'Você está sem conexão.' : (hint || 'Tente de novo daqui a pouco.')), 6000, 'problem');
+}
+
 async function importPhotosLocal(file) {
   if (!file) return;
   const name = (file.name || '').toLowerCase();
@@ -6239,7 +6248,7 @@ async function openPosterEditor(opts = {}) {
   } catch (err) {
     _poster = null;
     console.error('[poster]', err);
-    showToast(`Não deu pra abrir o editor de arte: ${err.message}`);
+    problemToast('abrir o editor de arte', err);
   }
 }
 document.getElementById('subir-poster')?.addEventListener('click', () => openPosterEditor());
@@ -6748,7 +6757,7 @@ photosImportInput?.addEventListener('change', async () => {
   const f = photosImportInput.files && photosImportInput.files[0];
   if (!f) return;
   try { await importPhotosLocal(f); }
-  catch (err) { console.warn('[fotos] arquivo recusado:', err); showToast(`Não deu para abrir esse arquivo: ${err.message}.`, 5000, 'problem'); }
+  catch (err) { problemToast('abrir esse arquivo', err, 'Confira se é um arquivo de fotos do amora (.zip ou .ttl).'); }
   photosImportInput.value = '';
 });
 photosExportTtlBtn?.addEventListener('click', downloadTtl);
@@ -9192,7 +9201,7 @@ boot()
   .catch((err) => {
     console.error(err);
     routesStatus.classList.add('error');
-    routesStatus.textContent = `Falha: ${err.message}`;
+    routesStatus.textContent = 'Não deu para carregar os passeios. Recarregue a página.';
   })
   .finally(() => {
     _resolveRoutesReady();
@@ -13923,7 +13932,7 @@ async function energyRouteInner(fromLatLng, toLatLng, mode, signal) {
     } catch (e) {
       checkAbort();
       console.warn('[energy_road] viário do FGB falhou:', e.message);
-      showToast(`Viário indisponível (${e.message}) — caindo para menor energia livre.`);
+      showToast('As ruas não carregaram agora. Traçando pelo relevo.', 5000, 'problem');
     }
   }
 
@@ -14823,8 +14832,7 @@ document.addEventListener('click', (ev) => {
   const name = row.dataset.name || '';
   const run = btn.dataset.from === 'end' ? routeFromDraftEndTo : routeFromMyLocationTo;
   run(latlng, name).catch((err) => {
-    console.warn('[route-to]', err);
-    showToast(`Não deu pra traçar até aqui: ${err.message}`);
+    problemToast('traçar até aqui', err);
   });
 });
 
@@ -17977,7 +17985,7 @@ async function tryLoadFromShareHash() {
     return true;
   } catch (err) {
     console.warn('Share hash decode failed:', err);
-    showToast(`Link inválido: ${err.message}`);
+    showToast('Este link de rota não abre: veio incompleto ou foi alterado.', 6000, 'problem');
     return false;
   }
 }
@@ -18009,7 +18017,7 @@ async function tryLoadSavedRouteFromHash() {
     return true;
   } catch (err) {
     console.warn(`[route] deep link /route/${slug} falhou:`, err);
-    showToast(`Não deu pra carregar a rota do link: ${err.message}`);
+    showToast('Não deu para abrir a rota do link. Confira o link ou tente de novo daqui a pouco.', 6000, 'problem');
     return false;
   }
 }
@@ -18113,7 +18121,7 @@ async function downloadAllRoutesGpx() {
   showToast(`Preparando ${entries.length} rotas…`, 4000);
   let JSZip;
   try { JSZip = await ensureJSZip(); }
-  catch (e) { showToast(`JSZip indisponível: ${e.message}`); return; }
+  catch (e) { problemToast('preparar o arquivo', e); return; }
 
   // Enriquecimento: metadados dos passeios (energia, narrativa, duração…),
   // join por tourIri. Best-effort — sem tours.ttl, exporta só o que routes.json
@@ -18683,7 +18691,7 @@ qrDownloadPngBtn?.addEventListener('click', () => {
   // Instagram/Fotos). Se ainda não ficou pronto (raro), espera.
   if (qrPngBlob) saveQrFile(qrPngBlob, 'png');
   else (qrPngPromise || svgToPngBlob(qrCurrentSvg, 1024)).then((b) => saveQrFile(b, 'png'))
-    .catch((err) => showToast(`Não deu pra gerar o PNG: ${err.message}`));
+    .catch((err) => problemToast('gerar a imagem do QR', err));
 });
 
 // Monta o QR e abre o modal. Devolve false (sem abrir) se o link não cabe
@@ -18928,7 +18936,7 @@ async function exportGarminFit(kind, id) {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     blob = await res.blob();
   } catch (err) {
-    showToast(`Não deu pra gerar o .fit (${err.message})`);
+    problemToast('gerar o arquivo para o Garmin', err);
     return;
   }
   const done = () => showToastWithAction('Percurso .fit pronto: abra com o Garmin Connect.',
@@ -18991,7 +18999,7 @@ async function sendToGarmin(kind, id, code) {
       showToastWithAction(`Guardado, mas nenhum aparelho abriu o app Amora com o código ${label} ainda.`, 'Trocar código', retype, 12000);
     }
   } catch (err) {
-    showToast(`Não deu pra enviar pro Garmin (${err.message})`);
+    problemToast('enviar para o Garmin', err);
   }
 }
 
@@ -19106,8 +19114,9 @@ async function openSavedRoutesModal() {
     renderSavedRoutes(data.routes || []);
   } catch (err) {
     if (gen !== _savedRoutesGen) return;
+    console.warn('[amora] não carregou as rotas salvas:', err);
     savedRoutesList.innerHTML =
-      `<li class="muted">Indisponível: ${escapeHtml(err.message)} (requer o backend same-origin).</li>`;
+      '<li class="muted">Não deu para carregar as rotas salvas. Tente de novo daqui a pouco.</li>';
   }
 }
 function closeSavedRoutesModal() {
@@ -19404,7 +19413,7 @@ async function deleteSavedRoute(id, name) {
     openSavedRoutesModal(); // refresh a lista
     refreshSavedRoutesLayer();
   } catch (err) {
-    showToast(`Não deu para apagar a rota: ${err.message}`, 7000, 'problem');
+    problemToast('apagar a rota', err);
   }
 }
 
@@ -20489,8 +20498,7 @@ function setWelcomeSetting(key, value) {
 function startWelcomeIntent(intent, { share = false } = {}) {
   closeWelcome();
   runWelcomeIntent(intent).catch((err) => {
-    console.warn('[welcome]', err);
-    showToast(`Não consegui arrumar o mapa: ${err.message}`);
+    problemToast('arrumar o mapa', err);
   });
   if (share) openShareNameModal();
 }
