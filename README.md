@@ -148,3 +148,12 @@ The design-token and icon build scripts are adapted from
 [bicibusaosampa](https://github.com/pedalhidro/bicibusaosampa) (GPL-3.0-or-later).
 The vendored web fonts (IBM Plex Mono, and ChunkFive, Fredoka and Open Sans
 for the announcement-art editor) are under the SIL Open Font License 1.1.
+
+**Map data is not covered by the AGPL.** The base map, the roads, waterways,
+ridges and cycleways, place search and routing all use
+[OpenStreetMap](https://www.openstreetmap.org/copyright) data, © OpenStreetMap
+contributors, under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/).
+The FlatGeobuf extracts and the road graph that `scripts/build-viario.py`
+publishes are derivative databases under that same licence; the script writes a
+`LICENSE.txt` that is published next to them. Every other source is listed in
+the app, under Mais › Créditos e licenças.

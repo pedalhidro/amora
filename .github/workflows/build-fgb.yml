@@ -153,6 +153,16 @@ jobs:
             if [ "$(stat -c %s "$f")" -gt 500000000 ]; then cc="private, max-age=86400"; else cc="public, max-age=86400"; fi
             gcloud storage cp --cache-control="$cc" "$f" gs://telhas/viario/
           done
+          # O aviso de licença (crédito ao OpenStreetMap + ODbL), que o
+          # build-viario.py escreve, vai na mesma pasta dos arquivos: é o que
+          # a ODbL pede de quem publica um banco de dados derivado. Uma falha
+          # aqui avisa, mas não derruba a publicação dos dados.
+          if [ -e ignore/LICENSE.txt ]; then
+            gcloud storage cp --cache-control="public, max-age=86400" \
+              --content-type="text/plain; charset=utf-8" \
+              ignore/LICENSE.txt gs://telhas/viario/LICENSE.txt \
+              || echo "::warning::LICENSE.txt não subiu pro GCS"
+          fi
 
       # Espelho no R2 (bucket `fabdem`, servido em fabdem.pedalhidrografi.co): é
       # DE LÁ que o navegador lê os .fgb — o R2 não cobra download; pelo GCS
@@ -184,6 +194,13 @@ jobs:
               --content-type application/octet-stream --cache-control "$cc"
             echo "→ R2: $(basename "$f") ($(stat -c %s "$f") B)"
           done
+          # O aviso de licença, ao lado dos arquivos (ver "Publicar no bucket").
+          if [ -e ignore/LICENSE.txt ]; then
+            aws s3 cp ignore/LICENSE.txt s3://fabdem/viario/LICENSE.txt \
+              --endpoint-url "$R2_ENDPOINT" --only-show-errors \
+              --content-type "text/plain; charset=utf-8" --cache-control "public, max-age=86400" \
+              || echo "::warning::LICENSE.txt não subiu pro R2 (fabdem)"
+          fi
 
       # Segundo espelho: bucket R2 `telhas`, que é quem responde por
       # telhas.pedalhidrografi.co desde 11/2026 (antes era um proxy pro GCS).
@@ -212,6 +229,13 @@ jobs:
               --content-type application/octet-stream --cache-control "$cc"
             echo "→ R2 telhas: $(basename "$f") ($(stat -c %s "$f") B)"
           done
+          # O aviso de licença, ao lado dos arquivos (ver "Publicar no bucket").
+          if [ -e ignore/LICENSE.txt ]; then
+            aws s3 cp ignore/LICENSE.txt s3://telhas/viario/LICENSE.txt \
+              --endpoint-url "$R2_ENDPOINT" --only-show-errors \
+              --content-type "text/plain; charset=utf-8" --cache-control "public, max-age=86400" \
+              || echo "::warning::LICENSE.txt não subiu pro R2 (telhas)"
+          fi
 
       # Guarda contra a regressão mais fácil de cometer aqui: se algum objeto
       # sair com Content-Encoding, os range requests param de funcionar e as

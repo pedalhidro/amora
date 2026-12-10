@@ -109,9 +109,11 @@ inteiro). Credenciais R2_TELHAS_* e R2_FABDEM_ENDPOINT no `.env`:
 """
 from __future__ import annotations
 import argparse
+import functools
 import gzip
 import math
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -140,6 +142,98 @@ OSMDATA_SEA_SHP = "water-polygons-split-4326/water_polygons.shp"   # caminho DEN
 OUT_SEA = IGNORE / "world-sea.fgb"
 OUT_HIDRO = IGNORE / "south-america-hidro.fgb"
 OUT_CICLOINFRA = IGNORE / "south-america-cicloinfra.fgb"
+
+# ─── Licença dos dados ────────────────────────────────────────────────────────
+# Todo arquivo que sai daqui é banco de dados DERIVADO do OpenStreetMap. A ODbL
+# (e a diretriz de atribuição da OSMF: "in a readme or metadata") pede que o
+# crédito e a licença acompanhem o arquivo. Vai dos dois jeitos:
+#   - `LICENSE.txt`, publicado na mesma pasta dos arquivos (write_licence_notice;
+#     o build-fgb.yml sobe ele junto);
+#   - no cabeçalho de cada FGB, título + descrição (_licence_lco) — só quando o
+#     GDAL sabe gravar: `-lco TITLE=` / `DESCRIPTION=` existem a partir do 3.9, e
+#     o runner do CI (Ubuntu 24.04) traz o 3.8. Lá vale só o LICENSE.txt.
+OSM_COPYRIGHT_URL = "https://www.openstreetmap.org/copyright"
+ODBL_URL = "https://opendatacommons.org/licenses/odbl/1-0/"
+OUT_LICENCE = IGNORE / "LICENSE.txt"
+FGB_LICENCE_LINE = ("© OpenStreetMap contributors. Open Database License (ODbL) 1.0: "
+                    f"{ODBL_URL} - {OSM_COPYRIGHT_URL}")
+LICENCE_NOTICE = """\
+Pedal Hidrográfico (amora): dados derivados do OpenStreetMap
+============================================================
+
+© OpenStreetMap contributors (colaboradores do OpenStreetMap)
+Licença: Open Database License (ODbL) 1.0
+  {odbl}
+Direitos autorais e licença do OpenStreetMap:
+  {osm}
+
+Os arquivos desta pasta são extraídos do OpenStreetMap:
+
+  south-america-viario.fgb        vias (highway=*) da América do Sul
+  south-america-hidro.fgb         cursos d'água e cristas da América do Sul
+  south-america-cicloinfra.fgb    infraestrutura cicloviária da América do Sul
+  south-america-water-areas.fgb   corpos d'água (polígonos) da América do Sul
+  south-america-water-rivers.fgb  rios (linhas) da América do Sul
+  world-sea.fgb                   oceano, polígonos do mundo
+  sampa-viario-graph.bin          grafo viário da Grande São Paulo (a malha é
+                                  do OpenStreetMap; as altitudes vêm de modelos
+                                  de elevação, que têm licença própria)
+
+Você pode copiar, distribuir e adaptar estes dados, desde que dê o crédito ao
+OpenStreetMap e a quem contribui com ele. Se alterar os dados ou construir
+sobre eles, o resultado só pode ser distribuído sob a mesma licença.
+
+Origem: extrato da América do Sul da Geofabrik (download.geofabrik.de); o
+oceano vem dos "water polygons" do osmdata.openstreetmap.de (FOSSGIS).
+Gerado por scripts/build-viario.py, em https://github.com/pedalhidro/amora
+Este aviso foi escrito em {date} (UTC).
+
+------------------------------------------------------------------------
+
+English
+
+The files in this folder are extracts of OpenStreetMap data, © OpenStreetMap
+contributors, made available under the Open Database License (ODbL) 1.0:
+  {odbl}
+See {osm} for the copyright and licence of OpenStreetMap.
+
+You are free to copy, distribute and adapt the data, as long as you credit
+OpenStreetMap and its contributors. If you alter or build upon the data, you
+may distribute the result only under the same licence. In the road graph
+(sampa-viario-graph.bin) the network is OpenStreetMap; the elevations come
+from elevation models that carry their own licences.
+"""
+
+
+def write_licence_notice() -> Path:
+    """Escreve o LICENSE.txt que acompanha os arquivos publicados."""
+    OUT_LICENCE.write_text(
+        LICENCE_NOTICE.format(odbl=ODBL_URL, osm=OSM_COPYRIGHT_URL,
+                              date=time.strftime("%Y-%m-%d", time.gmtime())),
+        encoding="utf-8")
+    return OUT_LICENCE
+
+
+@functools.lru_cache(maxsize=1)
+def _gdal_version() -> tuple[int, int]:
+    """(major, minor) do ogr2ogr no PATH; (0, 0) se não der pra ler."""
+    try:
+        out = subprocess.run(["ogr2ogr", "--version"], capture_output=True,
+                             text=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return (0, 0)
+    m = re.search(r"GDAL (\d+)\.(\d+)", out)
+    return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
+
+
+def _licence_lco(title: str) -> list[str]:
+    """Opções do ogr2ogr que gravam crédito + licença no cabeçalho do FGB.
+
+    Vazio com GDAL < 3.9 (a opção não existe; ver o bloco acima).
+    """
+    if _gdal_version() < (3, 9):
+        return []
+    return ["-lco", f"TITLE={title}", "-lco", f"DESCRIPTION={FGB_LICENCE_LINE}"]
 
 # Valores de `cycleway[:left|:right|:both]` que contam como ciclofaixa — os
 # MESMOS do regex que a consulta Overpass usava, agora como lista SQL (o
@@ -221,6 +315,7 @@ def build_viario_fgb(pbf: Path, out: Path) -> None:
           "-where", "highway IS NOT NULL",
           "-nlt", "LINESTRING",
           "-lco", f"TEMPORARY_DIR={IGNORE}",
+          *_licence_lco("Vias da América do Sul (OpenStreetMap)"),
           "--config", "OSM_MAX_TMPFILE_SIZE", "4000"])
     print(f"→ {out.name}: {out.stat().st_size / 1e6:.0f} MB")
 
@@ -242,6 +337,7 @@ def build_water_fgbs(pbf: Path) -> None:
           "-select", "natural",
           "-nlt", "MULTIPOLYGON",
           "-lco", f"TEMPORARY_DIR={IGNORE}",
+          *_licence_lco("Corpos d'água da América do Sul (OpenStreetMap)"),
           "--config", "OSM_MAX_TMPFILE_SIZE", "4000"])
     OUT_WATER_RIVERS.unlink(missing_ok=True)
     _run(["ogr2ogr", "-f", "FlatGeobuf", OUT_WATER_RIVERS, rv_pbf, "lines",
@@ -249,6 +345,7 @@ def build_water_fgbs(pbf: Path) -> None:
           "-select", "waterway",
           "-nlt", "LINESTRING",
           "-lco", f"TEMPORARY_DIR={IGNORE}",
+          *_licence_lco("Rios da América do Sul (OpenStreetMap)"),
           "--config", "OSM_MAX_TMPFILE_SIZE", "4000"])
     for tmp in (ar_pbf, rv_pbf):
         tmp.unlink(missing_ok=True)
@@ -281,7 +378,8 @@ def build_sea_fgb() -> None:
           "-nln", "sea",
           "-select", "",
           "-nlt", "POLYGON",
-          "-lco", f"TEMPORARY_DIR={IGNORE}"])
+          "-lco", f"TEMPORARY_DIR={IGNORE}",
+          *_licence_lco("Oceano, polígonos do mundo (OpenStreetMap)")])
     print(f"→ {OUT_SEA.name}: {OUT_SEA.stat().st_size / 1e6:.0f} MB")
 
 
@@ -338,6 +436,7 @@ def build_hidro_fgb(pbf: Path) -> None:
           "-where", "waterway IS NOT NULL OR \"natural\" = 'ridge'",
           "-nlt", "LINESTRING",
           "-lco", f"TEMPORARY_DIR={IGNORE}",
+          *_licence_lco("Cursos d'água e cristas da América do Sul (OpenStreetMap)"),
           "--config", "OSM_MAX_TMPFILE_SIZE", "4000"])
     hi_pbf.unlink(missing_ok=True)
     print(f"→ {OUT_HIDRO.name}: {OUT_HIDRO.stat().st_size / 1e6:.0f} MB")
@@ -371,6 +470,7 @@ def build_cicloinfra_fgb(pbf: Path) -> None:
           "-where", where,
           "-nlt", "LINESTRING",
           "-lco", f"TEMPORARY_DIR={IGNORE}",
+          *_licence_lco("Infraestrutura cicloviária da América do Sul (OpenStreetMap)"),
           "--config", "OSM_MAX_TMPFILE_SIZE", "4000"])
     ci_pbf.unlink(missing_ok=True)
     print(f"→ {OUT_CICLOINFRA.name}: {OUT_CICLOINFRA.stat().st_size / 1e6:.0f} MB")
@@ -838,7 +938,7 @@ def bake_graph(fgb: Path | str, out: Path, graph_bbox: tuple[float, float, float
           f"VIARIO_GRAPH_URL em web/app.js)")
 
 
-def _print_upload_help(built: list[Path]) -> None:
+def _print_upload_help(built: list[Path], notice: Path) -> None:
     fgbs = [p for p in built if p.suffix == ".fgb"]
     if fgbs:
         print("\nsuba pro bucket (SEM -Z nos .fgb — gzip quebraria os range requests):")
@@ -851,6 +951,10 @@ def _print_upload_help(built: list[Path]) -> None:
                 print(f"    gcloud storage cp --cache-control=\"{cc}\" \\\n"
                       + "".join(f"        {p} \\\n" for p in group)
                       + "        gs://telhas/viario/")
+        print("e, na mesma pasta, o aviso de licença (crédito ao OpenStreetMap + ODbL):\n"
+              "    gcloud storage cp --cache-control=\"public,max-age=86400\" \\\n"
+              "        --content-type=\"text/plain; charset=utf-8\" \\\n"
+              f"        {notice} gs://telhas/viario/LICENSE.txt")
         print("(e o espelho no R2, de onde o navegador lê — ver build-fgb.yml)")
     print("\ne confira VIARIO_FGB_URL / WATER_*_FGB_URL / OSM_FGB_* em web/app.js.")
 
@@ -938,6 +1042,7 @@ def main() -> int:
         return 1
 
     IGNORE.mkdir(exist_ok=True)
+    notice = write_licence_notice()
     pbf = IGNORE / Path(args.extract).name
     built: list[Path] = []
     try:
@@ -965,7 +1070,7 @@ def main() -> int:
 
     if args.drop_pbf:
         pbf.unlink(missing_ok=True)
-    _print_upload_help(built)
+    _print_upload_help(built, notice)
     return 0
 
 
