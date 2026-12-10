@@ -214,19 +214,22 @@ body.header-hidden .leaflet-top {
 .map-ctl-btn:hover { background: var(--ui-surface-map-button-hover); }
 .map-ctl-btn[aria-pressed="true"] { color: var(--ui-accent-default); }
 
-/* Crédito do mapa (© OpenStreetMap e as outras fontes à vista). Aparece aberto
+/* Crédito do mapa ("OpenStreetMap" e as outras fontes à vista). Aparece aberto
    quando o mapa carrega e recolhe no primeiro gesto ou em cinco segundos; com
-   as telhas do OSM à vista sobra só o link. A regra — e por que ele NÃO pode
-   ficar escondido — está em "Créditos do mapa" no app.js. */
+   as telhas do OSM à vista sobra só o nome. A regra — e por que ele NÃO pode
+   ficar escondido — está em "Créditos do mapa" no app.js.
+   10 px é exceção consciente ao piso de 13 px da interface (decisão do
+   coletivo: o menor que ainda se lê; é o tamanho do crédito do Google Maps).
+   Menos que isso deixa de ser "legível", que é o que a diretriz pede. */
 .leaflet-container .leaflet-control-attribution.map-credit {
-  margin: 0 0 8px 10px;
-  padding: 2px 9px;
+  margin: 0 0 6px 8px;
+  padding: 0 5px;
   max-width: min(calc(100vw - 84px), 640px);
   border-radius: var(--ui-radius-control);
   background: color-mix(in srgb, var(--ui-surface-panel) 88%, transparent);
   color: var(--ui-content-primary);
   font-family: var(--ui-font-text);
-  font-size: var(--ui-text-small);
+  font-size: 10px;
   line-height: 1.5;
   box-shadow: none;
   animation: credit-in var(--ui-motion-base) var(--ui-motion-ease);
@@ -239,7 +242,7 @@ body.header-hidden .leaflet-top {
 @keyframes credit-in { from { opacity: 0; } }
 /* No celular o pé do mapa é das folhas: o crédito vai sob o botão de camadas. */
 @media (max-width: 760px) {
-  .leaflet-container .leaflet-control-attribution.map-credit { margin: 6px 10px 0 0; text-align: right; }
+  .leaflet-container .leaflet-control-attribution.map-credit { margin: 4px 10px 0 0; text-align: right; }
 }
 /* O mesmo crédito no pé do painel de camadas e na tela de início. */
 .layer-credit {

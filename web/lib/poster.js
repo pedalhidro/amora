@@ -1136,7 +1136,7 @@ export function createPoster(ctx) {
   function attributionText() {
     const parts = ctx.creditParts ? ctx.creditParts() : [];
     const osmUrl = String(ctx.osmCopyrightUrl || '');
-    const isOsm = (p) => !!osmUrl && p.html.includes(osmUrl);
+    const isOsm = (p) => !!ctx.osmCredit && p.html === ctx.osmCredit;
     const out = [];
     for (const p of parts) {
       if (isOsm(p)) out.push(`${p.text} (${osmUrl.replace(/^https?:\/\/(www\.)?/, '')})`);

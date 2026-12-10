@@ -249,12 +249,21 @@ if (window.ResizeObserver) {
 //   • RECOLHIDO: nada no mapa. A exceção são as telhas de tile.openstreetmap.org:
 //     a política de uso delas (operations.osmfoundation.org/policies/tiles) é
 //     mais dura que a diretriz — crédito no mapa, nunca atrás de um botão.
-//     Enquanto essa camada está à vista fica só o link "© OpenStreetMap".
+//     Enquanto essa camada está à vista fica só o nome "OpenStreetMap".
 // Cada camada declara o crédito em partes separadas por CREDIT_SEP; a mesma
 // parte vinda de várias camadas aparece uma vez. Camada com dado do OSM usa
 // OSM_CREDIT TAL QUAL (é por igualdade que ele vai pra frente e fica).
+//
+// NO MAPA o crédito do OSM é só o nome, em texto, na menor letra que ainda se
+// lê (decisão do coletivo, 12/2026: o mapa é pra ser mapa). A diretriz pede a
+// atribuição a "OpenStreetMap" e UM CAMINHO até a licença quando ela não está
+// no próprio texto: aqui o caminho é Mais › Créditos e licenças, o pé do
+// painel de camadas e a tela de início, que levam o link (OSM_CREDIT_LINK).
+// Tirar esses três deixaria o nome no mapa sem licença nenhuma por perto.
+// Camada do próprio coletivo (o relevo colorido) não declara crédito no mapa.
 const OSM_COPYRIGHT_URL = 'https://www.openstreetmap.org/copyright';
-const OSM_CREDIT = `<a href="${OSM_COPYRIGHT_URL}" target="_blank" rel="noopener">© OpenStreetMap</a>`;
+const OSM_CREDIT = 'OpenStreetMap';
+const OSM_CREDIT_LINK = `<a href="${OSM_COPYRIGHT_URL}" target="_blank" rel="noopener">© OpenStreetMap</a>`;
 const CREDIT_SEP = ' · ';
 // false = recolhe também com as telhas do OSM à vista (a leitura frouxa: a
 // política de telhas manda "seguir a diretriz", e a diretriz deixa recolher).
@@ -757,7 +766,8 @@ const rmsampa = L.tileLayer('https://telhas.pedalhidrografi.co/rmsampa-v2/{z}/{x
   opacity: 0.85,
   crossOrigin: TILE_CORS,
   pane: LAYER_PANE('rmsampa'),
-  attribution: 'Topografia: Pedal Hidrográfico',
+  // Sem `attribution`: é camada do próprio coletivo (as fontes do relevo estão
+  // em Mais › Créditos e licenças).
 }).addTo(map);
 
 // Historical aerial photo mosaic of São Paulo (SARA Brasil, 1930), served
@@ -6356,6 +6366,7 @@ async function openPosterEditor(opts = {}) {
       map,
       decodePolyline: decodePolylineSafe,
       creditParts: () => mapCredit.parts(),
+      osmCredit: OSM_CREDIT,
       osmCopyrightUrl: OSM_COPYRIGHT_URL,
       readTraceDraft: () => readStoredDraft(TRACE_DRAFT_KEY),
       draftShareState,
@@ -8890,7 +8901,7 @@ layerPanel.onAdd = function () {
   // Pé do painel: o crédito do mapa, sempre à mão de quem escolhe camadas — é
   // um dos dois lugares onde a licença segue achável com o crédito recolhido.
   const credit = L.DomUtil.create('p', 'layer-credit', div);
-  credit.innerHTML = `${OSM_CREDIT}${CREDIT_SEP}<button type="button" class="credit-more" data-open-credits>Créditos e licenças</button>`;
+  credit.innerHTML = `${OSM_CREDIT_LINK}${CREDIT_SEP}<button type="button" class="credit-more" data-open-credits>Créditos e licenças</button>`;
 
   L.DomEvent.disableClickPropagation(div);
   L.DomEvent.disableScrollPropagation(div);

@@ -158,11 +158,15 @@ semana, hora ou ano. Nada de ISO (`2026-10-24`) na tela.
   `mapCredit` no `app.js`): aparece aberto quando o amora abre ou quando entra uma fonte
   nova, e recolhe depois de 5 s à vista ou no primeiro gesto no mapa. É o que a diretriz
   de atribuição do OpenStreetMap permite, e é o que deixa o mapa inteiro para o mapa.
-  Recolhido, some; com as telhas do OpenStreetMap ligadas fica só o link "© OpenStreetMap"
+  Recolhido, some; com as telhas do OpenStreetMap ligadas fica só o nome
   (a política de uso das telhas pede o crédito à vista). No desktop mora embaixo à
   esquerda; no celular, em cima à direita, sob o botão de camadas (embaixo é das folhas).
-  Letra de 13 px sobre o painel a 88 %. A lista completa fica em **Mais › Créditos e
-  licenças**, também alcançada pelo pé do painel de camadas e pela tela de início. Em
+  O crédito do OpenStreetMap no mapa é só a palavra "OpenStreetMap": texto, sem "©" e sem
+  link, em **10 px** sobre o painel a 88 %. É a única exceção ao piso de 13 px, por
+  decisão do coletivo (o menor que ainda se lê; abaixo disso deixa de ser o "legível"
+  que a diretriz pede). Camada do próprio coletivo não leva crédito no mapa. O link da
+  licença mora em **Mais › Créditos e licenças**, no pé do painel de camadas e na tela de
+  início: é esse caminho que permite o nome sem link no mapa, então os três ficam. Em
   imagem (arte de anúncio, cartão de link) o crédito vai escrito, com o endereço da
   licença, porque ali não dá para clicar.
 
