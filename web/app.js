@@ -10827,18 +10827,18 @@ L.DomEvent.disableClickPropagation(traceControls);
 L.DomEvent.disableScrollPropagation(traceControls);
 const traceRoutingMode = document.getElementById('trace-routing-mode');
 const traceMetrics = document.getElementById('trace-metrics');
+const traceProfile = document.getElementById('trace-profile');
 
-// ⓘ da barra de edição: legenda dos botões/gestos + o detalhamento da
-// simulação. Os dois viviam só em `title` (tooltip de mouse), que o iOS nunca
-// mostra — no celular os ícones da barra eram adivinhação e o detalhamento
-// (energia por termo, tempo por terreno, SUV) era inalcançável.
+// ⓘ da barra de edição: como usar o editor, com os mesmos ícones da barra.
+// Os números da rota (tempos, energia por termo, comparação com o carro)
+// abrem num toque NOS NÚMEROS — os dois dividem o mesmo painel (#trace-info).
 const traceInfoBtn = document.createElement('button');
 traceInfoBtn.type = 'button';
 traceInfoBtn.id = 'trace-info-btn';
 traceInfoBtn.className = 'trace-info-btn';
-traceInfoBtn.textContent = 'ⓘ';
-traceInfoBtn.title = 'Como usar o editor + detalhes da simulação';
-traceInfoBtn.setAttribute('aria-label', 'Como usar o editor e detalhes da simulação');
+traceInfoBtn.innerHTML = uiIcon('info');
+traceInfoBtn.title = 'Como usar o editor';
+traceInfoBtn.setAttribute('aria-label', 'Como usar o editor');
 traceInfoBtn.setAttribute('aria-expanded', 'false');
 traceInfoBtn.setAttribute('aria-controls', 'trace-info');
 const traceInfo = document.createElement('div');
@@ -10846,56 +10846,75 @@ traceInfo.id = 'trace-info';
 traceInfo.className = 'trace-info';
 traceInfo.hidden = true;
 traceInfo.setAttribute('role', 'region');
-traceInfo.setAttribute('aria-label', 'Como usar o editor');
-traceControls.append(traceInfoBtn, traceInfo);
+traceControls.insertBefore(traceInfoBtn, traceControls.querySelector('.trace-break'));
+traceControls.append(traceInfo);
+
+// O que a última simulação deixou pra quem abre os números: linhas em
+// palavras (`rows`) e a conta inteira (`full`, texto de largura fixa).
+let _traceDetail = { rows: [], full: '' };
+let _traceInfoMode = '';   // '' fechado | 'legend' | 'detail'
 
 function traceLegendHtml() {
   const t = isCoarsePointer();
   const tap = t ? 'Toque' : 'Clique';
   const rows = [
-    [`${tap} no mapa`, 'novo ponto no fim da rota'],
-    [t ? 'Segure na linha' : 'Clique na linha', 'insere um ponto no meio (arraste pra posicionar)'],
-    ['Arraste um ponto', 'move; ' + (t ? 'toque' : 'clique') + ' nele: nome, POI, remover'],
-    ['↶ ↷', 'desfazer / refazer'],
-    ['Seletor', 'como ligar os trechos novos e os que você mexer (reta, OSM, menor energia) — trocar não refaz o traçado; cada trecho lembra o seu modo'],
-    ['🔁', 'refaz o traçado inteiro no modo selecionado'],
-    ['⚙', 'parâmetros da simulação'],
-    ['🗑', 'descarta o traçado (e o rascunho guardado)'],
-    ['⇄', 'inverte o sentido'],
-    ['📂', 'carregar rota (servidor ou .gpx)'],
-    ['⤓🗺︎', 'salvar no servidor, link, QR, exportar GPX'],
-    ['👁', 'ver o traçado limpo, sem os pontos'],
-    ['🗺︎ cancelar', 'fecha o editor — o rascunho fica guardado'],
+    ['', `${tap} no mapa`, 'Põe um ponto no fim da rota.'],
+    ['', t ? 'Segure na linha' : 'Clique na linha', 'Põe um ponto no meio. Arraste para acertar.'],
+    ['', 'Arraste um ponto', `Muda o caminho. ${tap} nele para dar nome ou remover.`],
+    [uiIcon('undo') + uiIcon('redo'), 'Desfazer e refazer', ''],
+    ['', 'Caminho', 'Como ligar os pontos: em linha reta, pelas ruas ou gastando menos energia. Vale para os próximos trechos; os que já existem ficam como estão.'],
+    [uiIcon('reroute'), 'Refazer tudo', 'Refaz a rota inteira do jeito escolhido em Caminho.'],
+    [uiIcon('settings'), 'Você e sua bike', 'Seu peso, sua força, sua bike: muda a conta de energia.'],
+    [uiIcon('trash'), 'Descartar', 'Apaga o traçado e o rascunho guardado.'],
+    [uiIcon('swap'), 'Inverter', 'A chegada vira a partida.'],
+    [uiIcon('folder-open'), 'Carregar', 'Abre uma rota salva ou um arquivo GPX.'],
+    [uiIcon('save'), 'Salvar', 'Salva e copia o link, mostra o QR ou baixa o GPX.'],
+    [uiIcon('view'), 'Ver', 'Mostra a rota limpa, sem os pontos.'],
+    [uiIcon('trace'), 'Fechar', 'Fecha o editor. O rascunho fica guardado.'],
   ];
-  return '<div class="trace-info-head"><strong>Editor de traçado</strong>' +
-    '<button type="button" class="trace-info-close" aria-label="Fechar">✕</button></div>' +
+  return '<div class="trace-info-head"><strong>Como usar o editor</strong>' +
+    `<button type="button" class="trace-info-close" aria-label="Fechar">${uiIcon('close')}</button></div>` +
     '<dl class="trace-legend">' +
-    rows.map(([k, v]) => `<dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd>`).join('') +
-    '</dl><p class="trace-info-sub">Simulação</p><pre class="trace-metrics-detail"></pre>';
+    rows.map(([icon, k, v]) =>
+      `<dt><span class="trace-legend-icon" aria-hidden="true">${icon}</span>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd>`).join('') +
+    '</dl>';
+}
+function traceDetailHtml() {
+  const rows = _traceDetail.rows;
+  return '<div class="trace-info-head"><strong>Os números desta rota</strong>' +
+    `<button type="button" class="trace-info-close" aria-label="Fechar">${uiIcon('close')}</button></div>` +
+    (rows.length
+      ? '<dl class="trace-facts">' +
+        rows.map(([k, v]) => `<dt>${escapeHtml(k)}</dt><dd>${v}</dd>`).join('') + '</dl>' +
+        '<details class="trace-advanced"><summary>Avançado: a conta inteira</summary>' +
+        `<pre class="trace-metrics-detail">${escapeHtml(_traceDetail.full)}</pre></details>`
+      : '<p class="muted">Ponha dois pontos no mapa para ver distância, subida e energia.</p>');
 }
 function refreshTraceInfoDetail() {
-  if (traceInfo.hidden) return;
-  const pre = traceInfo.querySelector('.trace-metrics-detail');
-  if (pre) pre.textContent = traceMetrics.title || 'Adicione pontos pra simular.';
+  if (_traceInfoMode !== 'detail') return;
+  // Guarda o "Avançado" aberto entre uma simulação e a outra.
+  const wasOpen = !!traceInfo.querySelector('.trace-advanced')?.open;
+  traceInfo.innerHTML = traceDetailHtml();
+  const adv = traceInfo.querySelector('.trace-advanced');
+  if (adv && wasOpen) adv.open = true;
 }
-function openTraceInfo() {
-  traceInfo.innerHTML = traceLegendHtml();
+function openTraceInfo(mode = 'legend') {
+  _traceInfoMode = mode;
+  traceInfo.innerHTML = mode === 'detail' ? traceDetailHtml() : traceLegendHtml();
+  traceInfo.setAttribute('aria-label', mode === 'detail' ? 'Os números desta rota' : 'Como usar o editor');
   traceInfo.hidden = false;
-  traceInfoBtn.setAttribute('aria-expanded', 'true');
-  refreshTraceInfoDetail();
+  traceInfoBtn.setAttribute('aria-expanded', String(mode === 'legend'));
+  traceMetrics.setAttribute('aria-expanded', String(mode === 'detail'));
 }
 function closeTraceInfo() {
+  _traceInfoMode = '';
   traceInfo.hidden = true;
   traceInfoBtn.setAttribute('aria-expanded', 'false');
+  traceMetrics.setAttribute('aria-expanded', 'false');
 }
-traceInfoBtn.addEventListener('click', () => (traceInfo.hidden ? openTraceInfo() : closeTraceInfo()));
+traceInfoBtn.addEventListener('click', () => (_traceInfoMode === 'legend' ? closeTraceInfo() : openTraceInfo('legend')));
+traceMetrics.addEventListener('click', () => (_traceInfoMode === 'detail' ? closeTraceInfo() : openTraceInfo('detail')));
 traceInfo.addEventListener('click', (e) => { if (e.target.closest('.trace-info-close')) closeTraceInfo(); });
-// No toque, a legenda abre sozinha na 1ª vez que o editor abre neste aparelho.
-function maybeShowTraceLegendOnce() {
-  if (!isCoarsePointer() || storage.get('phidro:traceLegendSeen')) return;
-  storage.set('phidro:traceLegendSeen', '1');
-  openTraceInfo();
-}
 
 // ─── Physics + simulation parameters ─────────────────────────────────────────
 // Per-segment forces:
@@ -11070,7 +11089,6 @@ traceBtn.addEventListener('click', () => {
     // Rascunho persistido (fechou o navegador / Cancelar sem descartar)
     // volta pra tela — o descarte explícito é o 🗑 da barra.
     restoreTraceDraft();
-    maybeShowTraceLegendOnce();
   } else {
     exitDrawingMode();
   }
@@ -11184,7 +11202,7 @@ function enterDrawingMode() {
     document.body.classList.add('layers-hidden');
     if (layersBtn) layersBtn.setAttribute('aria-pressed', 'false');
   }
-  setTopbarLabel(traceBtn, 'trace', 'cancelar');
+  setTopbarLabel(traceBtn, 'trace', 'fechar');
   traceBtn.setAttribute('aria-label', 'Cancelar');
   traceBtn.setAttribute('title', 'Cancelar (Esc) — o traçado fica guardado');
   traceBtn.setAttribute('aria-pressed', 'true');
@@ -11237,7 +11255,7 @@ function exitPreviewMode() {
   document.body.classList.remove('trace-preview');
   updateDraftPolyline();   // restaura a geometria exata (des-suaviza)
   traceControls.hidden = false;
-  setTopbarLabel(traceBtn, 'trace', 'cancelar');
+  setTopbarLabel(traceBtn, 'trace', 'fechar');
   traceBtn.setAttribute('aria-label', 'Cancelar');
   traceBtn.setAttribute('title', 'Cancelar (Esc) — o traçado fica guardado');
 }
@@ -11256,7 +11274,7 @@ function exitDrawingMode() {
   // sessão, lembra que o servidor é o lugar seguro.
   if (trackpoints.length >= 2 && !currentSavedRouteId && !_draftNudgeShown) {
     _draftNudgeShown = true;
-    showToast('Rascunho guardado só neste aparelho — pra não perder, use ⤓ Salvar → ☁ Salvar no servidor.', 6000);
+    showToast('O rascunho fica guardado só neste aparelho. Para não perder, toque em Salvar.', 6000);
   }
   closeTraceInfo();
   drawingMode = false;
@@ -11890,7 +11908,7 @@ async function refetchPath(target, mode) {
   let committed = false;
   if (fresh) {
     tp._routePending = null;
-    if (ok) { tp.pathFromPrev = path; committed = true; }
+    if (ok) { tp.pathFromPrev = path; committed = true; celebrateSegment(path); }
     else noteRouteFailure();   // fica a reta provisória
   } else if (ok && epoch !== pendingRouteSeq) {
     // Desfazer/refazer recriou os pontos durante o voo: um segmento ainda
@@ -15884,6 +15902,7 @@ function simulateRide(p) {
     ascentM: hPlus,        // smoothed (matches the energy terms)
     descentM: hMinus,
     elevMissing,
+    profile: { s: prof.s, h: elevS },   // perfil a 30 m, já com o deadband
   };
 }
 
@@ -15994,8 +16013,9 @@ function updateMetrics() {
   const fmt = (n, d = 1) => n.toFixed(d).replace('.', ',');
 
   if (!sim) {
-    traceMetrics.textContent = `0m · 0 kJ`;
-    traceMetrics.title = '';
+    renderTraceHero(null);
+    renderTraceProfile(null);
+    _traceDetail = { rows: [], full: '' };
     refreshTraceInfoDetail();
     return;
   }
@@ -16039,26 +16059,31 @@ function updateMetrics() {
   }
   const routedKJ = routedJ / 1000;
   const routedPartial = routedSegs > 0 && routedSegs < totalSegs;
-  const routedCompact = routedSegs > 0
-    ? ` · rota ${routedPartial ? '≥' : ''}${Math.round(routedKJ)} kJ`
-    : '';
 
   const movingTimeSec = sim.timeSec;
   const totalTimeSec = movingTimeSec / Math.max(0.01, params.efficiency);
   const haveAllElev = sim.elevMissing === 0;
-  const elevHint = haveAllElev ? '' : ' · ↑ carregando';
-  const ascDesc = haveAllElev
-    ? `↑${sim.ascentM.toFixed(0)} m ↓${sim.descentM.toFixed(0)} m`
-    : `↑${sim.ascentM.toFixed(0)}… ↓${sim.descentM.toFixed(0)}…`;
   const thrPct = (params.slopeFlatThreshold * 100).toFixed(1).replace('.', ',');
   const effPct = (params.efficiency * 100).toFixed(0);
-  const carCompact = (params.suvCompareEnabled && totalKJ > 0.01)
-    ? ` · 🚙 ${fmt(carKJ / 1000, 1)} MJ / ⛽ ${fmt(carLiters, 2)} L (${fmt(bikeVsCarRatio, 0)}× mais energia)`
-    : '';
-
-  traceMetrics.textContent =
-    `${fmtDistCompact(sim.distMeters)} · ${ascDesc} · ${fmtDurCompact(movingTimeSec)} mov · ${fmtDurCompact(totalTimeSec)} tot · ${Math.round(totalKJ)} kJ${routedCompact}${carCompact}${elevHint}`;
-  traceMetrics.title =
+  const carRatio = (params.suvCompareEnabled && totalKJ > 0.01) ? bikeVsCarRatio : 0;
+  renderTraceHero({ distM: sim.distMeters, ascentM: sim.ascentM, kj: totalKJ, haveElev: haveAllElev, carRatio });
+  renderTraceProfile(haveAllElev ? sim.profile : null);
+  const rows = [
+    ['Distância', `${fmt(km, 2)} km`],
+    ['Subida', haveAllElev ? `${sim.ascentM.toFixed(0)} m` : 'lendo o relevo…'],
+    ['Descida', haveAllElev ? `${sim.descentM.toFixed(0)} m` : 'lendo o relevo…'],
+    ['Pedalando', fmtDurCompact(movingTimeSec)],
+    ['Com as paradas', fmtDurCompact(totalTimeSec)],
+    ['Velocidade média', `${fmt(avgKmh)} km/h`],
+    ['Energia nas pernas', bandChipHtml(totalKJ)],
+  ];
+  if (routedSegs > 0) {
+    rows.push(['Energia pelo roteador', `${routedPartial ? 'pelo menos ' : ''}${Math.round(routedKJ).toLocaleString('pt-BR')} kJ`]);
+  }
+  if (carRatio > 0) {
+    rows.push(['De carro', `${fmt(carKJ / 1000, 1)} MJ · ${fmt(carLiters, 2)} L de gasolina · ${fmt(bikeVsCarRatio, 0)}× a energia da bike`]);
+  }
+  const full =
     `Simulação por segmento.\n` +
     `  Distância:        ${fmt(km, 2)} km\n` +
     `  Subida acumulada: ${sim.ascentM.toFixed(0)} m\n` +
@@ -16107,7 +16132,261 @@ function updateMetrics() {
         `  SUV usa ${fmt(bikeVsCarRatio, 0)}× mais energia que a bike (combustível vs. energia metabólica)`
       : '') +
     (sim.elevMissing > 0 ? `\n\n${sim.elevMissing} ponto(s) ainda sem elevação.` : '');
+  _traceDetail = { rows, full };
   refreshTraceInfoDetail();
+}
+
+// ── Os três números da barra: distância, subida e energia (com a faixa) ─────
+// Quando a energia muda, o número CONTA até o valor novo e a faixa dá um pulo
+// se trocou — é o retorno de "a rota ficou pronta". Sem animação pra quem
+// pediu menos movimento.
+const prefersReducedMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+let _heroKj = null;      // kJ mostrado agora (pode estar no meio da contagem)
+let _heroBand = '';
+let _heroRaf = 0;
+function renderTraceHero(v) {
+  cancelAnimationFrame(_heroRaf);
+  _heroRaf = 0;
+  if (!v) {
+    _heroKj = null; _heroBand = '';
+    traceMetrics.innerHTML = `<span class="tm-hint">${isCoarsePointer() ? 'Toque' : 'Clique'} no mapa para começar</span>`;
+    traceMetrics.setAttribute('aria-label', 'Nenhum ponto ainda. Toque no mapa para começar.');
+    return;
+  }
+  const kmDigits = v.distM < 10000 ? 2 : 1;
+  const kmTxt = (v.distM / 1000).toLocaleString('pt-BR', { minimumFractionDigits: kmDigits, maximumFractionDigits: kmDigits });
+  const ascentTxt = v.haveElev ? v.ascentM.toFixed(0) : '…';
+  const band = intensityForKj(v.kj) || '';
+  const from = (_heroKj != null && Number.isFinite(_heroKj)) ? _heroKj : 0;
+  const animate = v.haveElev && !prefersReducedMotion() && Math.abs(v.kj - from) >= 2;
+  const popped = v.haveElev && band !== _heroBand && !prefersReducedMotion();
+  const car = v.haveElev && v.carRatio >= 1.5
+    ? `<span class="tm-car">De carro seriam ${Math.round(v.carRatio).toLocaleString('pt-BR')}× mais energia</span>` : '';
+  traceMetrics.innerHTML =
+    `<span class="tm-num"><b>${kmTxt}</b> km</span>` +
+    `<span class="tm-num" title="Subida acumulada"><b>↑ ${ascentTxt}</b> m</span>` +
+    (v.haveElev
+      ? bandChipHtml(animate ? from : v.kj, { cls: popped ? 'pop' : '' })
+      : '<span class="tm-wait">lendo o relevo…</span>') + car;
+  traceMetrics.setAttribute('aria-label',
+    `${kmTxt} quilômetros, ` + (v.haveElev
+      ? `${ascentTxt} metros de subida, ${Math.round(v.kj)} quilojoules, ${band}.`
+      : 'lendo o relevo.') + ' Ver os números desta rota.');
+  if (!v.haveElev) return;
+  _heroBand = band;
+  const chip = traceMetrics.querySelector('.band-chip');
+  const num = chip?.querySelector('b');
+  if (!animate || !num) { _heroKj = v.kj; return; }
+  const t0 = performance.now();
+  const DUR = 520;
+  const step = (now) => {
+    const k = Math.min(1, (now - t0) / DUR);
+    const eased = 1 - Math.pow(1 - k, 3);
+    _heroKj = from + (v.kj - from) * eased;
+    num.textContent = fmtKj(_heroKj);
+    if (chip.dataset.band !== (intensityForKj(_heroKj) || '')) {
+      const bnow = intensityForKj(_heroKj) || '';
+      chip.dataset.band = bnow;
+      if (chip.lastChild?.nodeType === 3) chip.lastChild.textContent = ` ${bnow}`;
+    }
+    if (k < 1) _heroRaf = requestAnimationFrame(step);
+    else { _heroRaf = 0; _heroKj = v.kj; }
+  };
+  _heroRaf = requestAnimationFrame(step);
+}
+
+// ── Perfil de elevação, colorido pela inclinação ────────────────────────────
+// Um canvas baixo na barra: a altura do traçado, pintada por faixa de
+// inclinação (descida, plano, subida, subida forte, parede). O dedo (ou o
+// mouse) sobre ele anda um marcador pelo mapa e diz km, altitude e inclinação
+// daquele ponto.
+const PROFILE_SLOPE_WINDOW = 2;   // nós de 30 m pra cada lado → inclinação em ~120 m
+let _profile = null;              // { s, h, total, min, max }
+let _profileGeo = null;           // { latlngs, cum } — montado no 1º toque de cada perfil
+let _profileCursor = null;
+let _profileCursorTimer = 0;
+const profileCanvas = document.createElement('canvas');
+profileCanvas.setAttribute('role', 'img');
+const profileTip = document.createElement('span');
+profileTip.className = 'trace-profile-tip';
+traceProfile.append(profileCanvas, profileTip);
+
+function profileSlopeAt(i) {
+  const { s, h } = _profile;
+  const a = Math.max(0, i - PROFILE_SLOPE_WINDOW), b = Math.min(s.length - 1, i + PROFILE_SLOPE_WINDOW);
+  const run = s[b] - s[a];
+  return run > 0 ? (h[b] - h[a]) / run : 0;
+}
+function profileSlopeColor(g) {
+  if (g < -0.02) return tokens.map.profile.descent;
+  if (g <= 0.02) return tokens.map.profile.flat;
+  if (g <= 0.06) return tokens.map.profile.climb;
+  if (g <= 0.10) return tokens.map.profile.steep;
+  return tokens.map.profile.wall;
+}
+function renderTraceProfile(prof) {
+  const ok = !!prof && prof.s.length >= 4 && prof.s[prof.s.length - 1] >= 90;
+  if (ok) {
+    let min = Infinity, max = -Infinity, finite = true;
+    for (const v of prof.h) { if (!Number.isFinite(v)) { finite = false; break; } if (v < min) min = v; if (v > max) max = v; }
+    _profile = finite ? { s: prof.s, h: prof.h, total: prof.s[prof.s.length - 1], min, max } : null;
+  } else {
+    _profile = null;
+  }
+  _profileGeo = null;
+  if (!_profile) {
+    traceProfile.hidden = true;
+    hideProfileCursor();
+    return;
+  }
+  traceProfile.hidden = false;
+  drawTraceProfile();
+  setProfileTip(null);
+}
+function drawTraceProfile() {
+  if (!_profile || traceProfile.hidden) return;
+  const cssW = Math.round(traceProfile.clientWidth);
+  const cssH = Math.round(traceProfile.clientHeight);
+  if (cssW < 20 || cssH < 10) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const W = Math.round(cssW * dpr), H = Math.round(cssH * dpr);
+  if (profileCanvas.width !== W || profileCanvas.height !== H) { profileCanvas.width = W; profileCanvas.height = H; }
+  const ctx = profileCanvas.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+  const { s, h, total, min, max } = _profile;
+  // Relevo quase plano não vira serra: a escala vertical nunca é menor que 30 m.
+  const span = Math.max(30, max - min);
+  const base = min - span * 0.08;
+  const yOf = (v) => H - ((v - base) / (span * 1.16)) * H;
+  let j = 0;
+  for (let x = 0; x < W; x++) {
+    const d = (x / (W - 1)) * total;
+    while (j < s.length - 2 && s[j + 1] < d) j++;
+    const seg = s[j + 1] - s[j];
+    const f = seg > 0 ? (d - s[j]) / seg : 0;
+    const v = h[j] + (h[j + 1] - h[j]) * f;
+    ctx.fillStyle = profileSlopeColor(profileSlopeAt(f < 0.5 ? j : j + 1));
+    const y = Math.max(0, Math.min(H - 1, yOf(v)));
+    ctx.fillRect(x, y, 1, H - y);
+  }
+  profileCanvas.setAttribute('aria-label',
+    `Perfil de elevação: de ${Math.round(min)} a ${Math.round(max)} metros de altitude em ${fmtDistCompact(total)}.`);
+}
+function setProfileTip(at) {
+  if (!_profile) { profileTip.textContent = ''; return; }
+  if (!at) {
+    profileTip.textContent = `${Math.round(_profile.min)}–${Math.round(_profile.max)} m`;
+    profileTip.style.left = ''; profileTip.classList.remove('is-live');
+    return;
+  }
+  const pct = at.slope * 100;
+  const sign = pct > 0.5 ? '+' : (pct < -0.5 ? '−' : '');
+  profileTip.textContent =
+    `${fmtDistCompact(at.dist)} · ${Math.round(at.elev)} m · ${sign}${Math.abs(pct).toFixed(0)} %`;
+  profileTip.classList.add('is-live');
+  profileTip.style.left = `${Math.max(0, Math.min(100, at.frac * 100))}%`;
+}
+function profileGeo() {
+  if (_profileGeo) return _profileGeo;
+  const latlngs = assembleLatLngs();
+  const cum = new Float64Array(latlngs.length);
+  for (let i = 1; i < latlngs.length; i++) cum[i] = cum[i - 1] + latlngs[i - 1].distanceTo(latlngs[i]);
+  return (_profileGeo = { latlngs, cum });
+}
+function latLngAtDistance(d) {
+  const { latlngs, cum } = profileGeo();
+  if (latlngs.length < 2) return latlngs[0] || null;
+  let lo = 0, hi = cum.length - 1;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (cum[mid] <= d) lo = mid; else hi = mid; }
+  const seg = cum[hi] - cum[lo];
+  const f = seg > 0 ? Math.max(0, Math.min(1, (d - cum[lo]) / seg)) : 0;
+  const a = latlngs[lo], b = latlngs[hi];
+  return L.latLng(a.lat + (b.lat - a.lat) * f, a.lng + (b.lng - a.lng) * f);
+}
+function hideProfileCursor() {
+  clearTimeout(_profileCursorTimer);
+  if (_profileCursor) { map.removeLayer(_profileCursor); _profileCursor = null; }
+  traceProfile.style.removeProperty('--profile-x');
+  traceProfile.classList.remove('is-scrubbing');
+}
+function scrubProfile(clientX) {
+  if (!_profile) return;
+  const rect = profileCanvas.getBoundingClientRect();
+  if (rect.width < 2) return;
+  const frac = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+  const dist = frac * _profile.total;
+  const { s, h } = _profile;
+  let lo = 0, hi = s.length - 1;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (s[mid] <= dist) lo = mid; else hi = mid; }
+  const seg = s[hi] - s[lo];
+  const f = seg > 0 ? (dist - s[lo]) / seg : 0;
+  const elev = h[lo] + (h[hi] - h[lo]) * f;
+  setProfileTip({ frac, dist, elev, slope: profileSlopeAt(f < 0.5 ? lo : hi) });
+  traceProfile.style.setProperty('--profile-x', `${frac * 100}%`);
+  traceProfile.classList.add('is-scrubbing');
+  const ll = latLngAtDistance(dist);
+  if (!ll) return;
+  clearTimeout(_profileCursorTimer);
+  if (!_profileCursor) {
+    _profileCursor = L.circleMarker(ll, {
+      radius: 7, weight: 3, color: tokens.map.route.casing, opacity: 0.9,
+      fillColor: tokens.map.profile.cursor, fillOpacity: 1, interactive: false,
+    }).addTo(map);
+  } else {
+    _profileCursor.setLatLng(ll);
+  }
+  // Ponto fora da vista: o mapa acompanha (sem animação — o dedo segue andando).
+  if (!map.getBounds().pad(-0.08).contains(ll)) map.panTo(ll, { animate: false });
+}
+let _profilePointer = null;
+profileCanvas.addEventListener('pointerdown', (e) => {
+  if (e.button != null && e.button > 0) return;
+  _profilePointer = e.pointerId;
+  try { profileCanvas.setPointerCapture(e.pointerId); } catch (_) { /* ok */ }
+  scrubProfile(e.clientX);
+  e.preventDefault();
+});
+profileCanvas.addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'mouse' || _profilePointer === e.pointerId) scrubProfile(e.clientX);
+});
+const endProfileScrub = (e) => {
+  if (_profilePointer === e.pointerId) _profilePointer = null;
+  // No toque o marcador fica um instante depois de soltar (dá pra olhar o mapa).
+  clearTimeout(_profileCursorTimer);
+  _profileCursorTimer = setTimeout(() => { hideProfileCursor(); setProfileTip(null); },
+    e.pointerType === 'mouse' ? 0 : 1800);
+};
+profileCanvas.addEventListener('pointerup', endProfileScrub);
+profileCanvas.addEventListener('pointercancel', endProfileScrub);
+profileCanvas.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') endProfileScrub(e); });
+if (typeof ResizeObserver === 'function') {
+  new ResizeObserver(() => drawTraceProfile()).observe(traceProfile);
+}
+
+// ── "A rota ficou pronta": o trecho recém-roteado se desenha ────────────────
+let _sweepsRunning = 0;
+function celebrateSegment(path) {
+  if (!drawingMode || previewMode || _sweepsRunning >= 2 || prefersReducedMotion()) return;
+  if (!Array.isArray(path) || path.length < 3 || path.length > 6000) return;
+  const line = L.polyline(path, {
+    color: tokens.map.route.accent, weight: 6, opacity: 0.95,
+    lineCap: 'round', lineJoin: 'round', interactive: false, className: 'draft-sweep',
+  }).addTo(map);
+  const el = line.getElement?.();
+  let len = 0;
+  try { len = el?.getTotalLength?.() || 0; } catch (_) { len = 0; }
+  if (!el || !(len > 0)) { map.removeLayer(line); return; }
+  _sweepsRunning++;
+  el.style.strokeDasharray = `${len} ${len}`;
+  el.style.strokeDashoffset = String(len);
+  void el.getBoundingClientRect();
+  el.style.transition = 'stroke-dashoffset 620ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 320ms ease 560ms';
+  el.style.strokeDashoffset = '0';
+  el.style.opacity = '0';
+  const done = () => { if (map.hasLayer(line)) map.removeLayer(line); _sweepsRunning = Math.max(0, _sweepsRunning - 1); };
+  const timer = setTimeout(done, 950);
+  // Um zoom no meio invalida o comprimento medido: some na hora.
+  map.once('zoomstart', () => { clearTimeout(timer); done(); });
 }
 
 // formatHMS() now imported from lib/utils.js
@@ -17984,10 +18263,67 @@ const saveNameInput = document.getElementById('save-name');
 const saveFilenamePreview = document.getElementById('save-filename-preview');
 
 let _saveNameSelectOnFocus = false;
+// Nome sugerido: dos pontos que já têm nome (a busca e "da minha localização"
+// nomeiam os seus) — "Largo da Batata até Parque Villa-Lobos". Sem nomes, o
+// dia em palavras. A data ISO não entra no nome: o arquivo .gpx já leva a
+// dele, uma vez só (filenameFromName).
+function suggestedRouteName() {
+  const named = (tp) => (tp?.name || '').trim();
+  const a = named(trackpoints[0]);
+  const b = trackpoints.length > 1 ? named(trackpoints[trackpoints.length - 1]) : '';
+  if (a && b && a !== b) return `${a} até ${b}`.slice(0, 120);
+  if (b) return `Até ${b}`.slice(0, 120);
+  if (a) return `Saindo de ${a}`.slice(0, 120);
+  return `Traçado de ${fmtDateShort(Date.now(), { weekday: false, time: false, year: false })}`;
+}
+// "Sugerir um nome pelos lugares": pergunta ao Photon (o mesmo serviço da
+// busca) o que há na partida e na chegada. Só no toque do botão — as pontas
+// de uma rota podem ser a casa de alguém, e nada sai do aparelho sem pedir.
+async function reverseGeocodeLabel(ll) {
+  const url = 'https://photon.komoot.io/reverse?' + new URLSearchParams({
+    lat: ll.lat.toFixed(5), lon: ll.lng.toFixed(5), limit: '1',
+  });
+  const resp = await fetch(url, {
+    signal: typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(6000) : undefined,
+  });
+  if (!resp.ok) throw new Error(`Photon HTTP ${resp.status}`);
+  const p = (await resp.json()).features?.[0]?.properties || {};
+  // Rua sem número: o nome da rota não precisa do endereço de ninguém.
+  return p.name || p.street || p.district || p.city || '';
+}
+const saveSuggestBtn = document.getElementById('save-suggest');
+saveSuggestBtn?.addEventListener('click', async () => {
+  if (trackpoints.length < 2) { showToast('Ponha pelo menos dois pontos no mapa.'); return; }
+  const label = saveSuggestBtn.textContent;
+  saveSuggestBtn.disabled = true;
+  saveSuggestBtn.textContent = 'Procurando os lugares…';
+  try {
+    const [a, b] = await Promise.all([
+      reverseGeocodeLabel(trackpoints[0].marker.getLatLng()),
+      reverseGeocodeLabel(trackpoints[trackpoints.length - 1].marker.getLatLng()),
+    ]);
+    const name = a && b && a !== b ? `${a} até ${b}` : (a || b ? `Volta por ${a || b}` : '');
+    if (name) {
+      saveNameInput.value = name.slice(0, 120);
+      updateFilenamePreview();
+    } else {
+      showToast('Não achei nomes para esses lugares.');
+    }
+  } catch (_) {
+    showToast('Não deu para buscar os nomes agora. Escreva o seu.');
+  } finally {
+    saveSuggestBtn.disabled = false;
+    saveSuggestBtn.textContent = label;
+  }
+});
+
+const saveForm = document.getElementById('save-form');
+const saveDone = document.getElementById('save-done');
 function openSaveModal() {
-  const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
-  saveNameInput.value = defaultSaveName || `Traçado ${stamp}`;
+  saveNameInput.value = defaultSaveName || suggestedRouteName();
   updateFilenamePreview();
+  if (saveDone) { saveDone.hidden = true; saveDone.innerHTML = ''; }
+  if (saveForm) saveForm.hidden = false;
   // Desktop: o nome já vem focado e selecionado — `autofocus` porque o
   // controlador de a11y dos modais foca o [autofocus] (senão focava o título
   // por cima deste foco e o nome padrão ficava sem seleção). No toque NÃO: o
@@ -18007,7 +18343,7 @@ function openSaveModal() {
 function closeSaveModal() { saveModal.hidden = true; }
 
 saveClose.addEventListener('click', closeSaveModal);
-saveCancel.addEventListener('click', closeSaveModal);
+saveCancel?.addEventListener('click', closeSaveModal);
 saveModal.addEventListener('click', (e) => {
   if (e.target === saveModal) closeSaveModal();
 });
@@ -18043,12 +18379,13 @@ const saveQrBtn = document.getElementById('save-qr');
 let _saveBusy = false;
 function setSaveBusy(btn) {
   _saveBusy = !!btn;
-  for (const id of ['save-copy-link', 'save-qr', 'save-server']) {
+  for (const id of ['save-copy-link', 'save-qr']) {
     const b = document.getElementById(id);
     if (!b) continue;
     b.disabled = !!btn;
-    if (btn === b) { b.dataset.label = b.textContent; b.textContent = 'Salvando…'; }
-    else if (!btn && b.dataset.label) { b.textContent = b.dataset.label; delete b.dataset.label; }
+    // innerHTML, não textContent: o botão tem ícone.
+    if (btn === b) { b._label = b.innerHTML; b.textContent = 'Salvando…'; }
+    else if (!btn && b._label != null) { b.innerHTML = b._label; b._label = null; }
   }
 }
 async function withSaveBusy(btn, job) {
@@ -18084,7 +18421,7 @@ async function shareableRouteUrl({ forQr = false } = {}) {
   try {
     const saved = await saveRouteToServer();
     if (!saved) return null;   // 409 (nome em uso) ou sem nome — já alertado
-    return { url: savedRouteShareUrl(saved.slug), server: true };
+    return { url: savedRouteShareUrl(saved.slug), server: true, slug: saved.slug };
   } catch (err) {
     console.warn('[save-route] servidor indisponível, caindo pro link #st=:', err);
   }
@@ -18125,17 +18462,86 @@ saveCopyLink?.addEventListener('click', () => {
       return;
     }
     if (!share) return;
-    const note = share.server ? 'rota salva no servidor' : 'servidor fora — estado embutido no link';
     let copied = false;
     if (clipWrite) { try { await clipWrite; copied = true; } catch (_) { /* cai no writeText */ } }
     if (!copied && navigator.clipboard?.writeText) {
       try { await navigator.clipboard.writeText(share.url); copied = true; } catch (_) { /* prompt */ }
     }
-    if (copied) showToast(`Link copiado · ${note}`);
-    // Fallback: prompt window with the URL pre-selected for manual copy.
-    else window.prompt(`Copie o link (${note}):`, share.url);
+    // A rota salva vira um cartão na própria folha: prévia do link (a imagem
+    // que o WhatsApp mostra), o link, o QR e o que fazer em seguida.
+    showSaveDone(share, copied);
   })();
 });
+
+// SVG do QR de um link — '' quando a biblioteca não carregou ou não coube.
+function qrSvgFor(url) {
+  if (typeof qrcode === 'undefined' || !url || url.length > 1100) return '';
+  try {
+    const qr = qrcode(0, url.length > 700 ? 'M' : (url.length > 350 ? 'Q' : 'H'));
+    qr.addData(url);
+    qr.make();
+    return qr.createSvgTag({ cellSize: 4, margin: 4, scalable: true });
+  } catch (_) { return ''; }
+}
+function showSaveDone(share, copied) {
+  if (!saveDone || !saveForm) {
+    showToast(copied ? 'Rota salva. O link está copiado.' : 'Rota salva.');
+    return;
+  }
+  const name = saveNameInput.value.trim();
+  let facts = '';
+  try {
+    const sim = simulateRide(params);
+    if (sim) {
+      facts = `<span class="fact">${fmtDistCompact(sim.distMeters)}</span>` +
+        (sim.elevMissing === 0
+          ? `<span class="fact">↑ ${sim.ascentM.toFixed(0)} m</span>${bandChipHtml(sim.eLegJ / 1000, { cls: 'pop' })}` : '');
+    }
+  } catch (_) { /* segue sem os números */ }
+  const og = share.server && share.slug ? `./route/${encodeURIComponent(share.slug)}/og.png` : '';
+  const qr = qrSvgFor(share.url);
+  const title = share.server
+    ? (copied ? 'Rota salva. O link já está copiado.' : 'Rota salva.')
+    : 'Sem conexão com o servidor. Este link carrega a rota inteira dentro dele.';
+  saveDone.innerHTML =
+    `<p class="save-done-title" data-kind="${share.server ? 'done' : 'note'}">${uiIcon('check')}<span>${escapeHtml(title)}</span></p>` +
+    (og ? `<img class="save-done-preview" src="${escapeHtml(og)}" width="1200" height="630" alt="Como o link aparece numa conversa">` : '') +
+    `<p class="save-done-name"><strong>${escapeHtml(name)}</strong></p>` +
+    (facts ? `<p class="ride-facts save-done-facts">${facts}</p>` : '') +
+    '<div class="save-done-link">' +
+      `<input type="text" readonly aria-label="Link da rota" value="${escapeHtml(share.url)}">` +
+      `<button type="button" class="secondary-btn" data-act="copy">Copiar</button>` +
+    '</div>' +
+    (qr ? `<div class="save-done-qr" role="img" aria-label="QR do link da rota">${qr}</div>` : '') +
+    '<div class="save-actions">' +
+      (navigator.share ? `<button type="button" class="primary-btn" data-act="share">${uiIcon('share')} Compartilhar</button>` : '') +
+      `<button type="button" class="secondary-btn" data-act="gpx">${uiIcon('export')} Baixar GPX</button>` +
+      '<button type="button" class="secondary-btn" data-act="close">Continuar editando</button>' +
+    '</div>';
+  saveDone.dataset.url = share.url;
+  // A prévia é gerada pelo servidor depois do salvamento: se ainda não saiu
+  // (ou não há servidor), o cartão fica sem ela.
+  saveDone.querySelector('.save-done-preview')?.addEventListener('error', (e) => e.currentTarget.remove());
+  saveForm.hidden = true;
+  saveDone.hidden = false;
+  saveDone.querySelector('[data-act]')?.focus({ preventScroll: true });
+}
+saveDone?.addEventListener('click', async (e) => {
+  const act = e.target.closest('[data-act]')?.dataset.act;
+  if (!act) return;
+  const url = saveDone.dataset.url || '';
+  if (act === 'close') { closeSaveModal(); return; }
+  if (act === 'gpx') { doSave(); return; }
+  if (act === 'share') {
+    try { await navigator.share({ title: saveNameInput.value.trim() || 'Rota', url }); } catch (_) { /* fechou a folha */ }
+    return;
+  }
+  if (act === 'copy') {
+    try { await navigator.clipboard.writeText(url); showToast('Link copiado.'); }
+    catch (_) { saveDone.querySelector('input')?.select(); showToast('Selecione o link e copie.', 3500, 'problem'); }
+  }
+});
+saveDone?.addEventListener('focusin', (e) => { if (e.target.matches('input[readonly]')) e.target.select(); });
 
 // ─── QR-code modal ───────────────────────────────────────────────────────────
 const qrModal = document.getElementById('qr-modal');
@@ -18166,11 +18572,11 @@ saveQrBtn?.addEventListener('click', async () => {
     return;
   }
   if (!share) return;
-  if (share.server) showToast('Rota salva no servidor');
+  if (share.server) showToast('Rota salva.');
   if (!showQrModal(share.url)) {
     alert(
       `O link desta rota é grande demais pra caber num QR (${share.url.length} caracteres).\n` +
-      'Com conexão, "☁ Salvar no servidor" gera um link curto — ou use "Copiar link".',
+      'Com conexão, "Salvar e copiar link" gera um link curto, que cabe.',
     );
   }
 });
@@ -18289,7 +18695,7 @@ function updateFilenamePreview() {
   saveFilenamePreview.textContent = filenameFromName(saveNameInput.value, new Date());
 }
 function doSave() {
-  const name = (saveNameInput.value || '').trim() || `Traçado ${new Date().toISOString().slice(0,16).replace('T',' ')}`;
+  const name = (saveNameInput.value || '').trim() || suggestedRouteName();
   closeSaveModal();
   performSave(name);
 }
@@ -18572,23 +18978,6 @@ async function saveRouteToServer() {
   refreshSavedRoutesLayer();
   return data;
 }
-
-// "☁ Salvar no servidor" — salva/atualiza sem copiar link nem abrir QR.
-const saveServerBtn = document.getElementById('save-server');
-saveServerBtn?.addEventListener('click', async () => {
-  if (_saveBusy) return;
-  if (trackpoints.length < 2) {
-    alert('Adicione pelo menos 2 pontos antes de salvar.');
-    return;
-  }
-  try {
-    const saved = await withSaveBusy(saveServerBtn, () => saveRouteToServer());
-    if (!saved) return;
-    showToast(`Rota salva no servidor · /route/${saved.slug}`);
-  } catch (err) {
-    alert(`Não foi possível salvar no servidor: ${err.message}\n(requer o backend same-origin)`);
-  }
-});
 
 const savedRoutesModal = document.getElementById('saved-routes-modal');
 const savedRoutesClose = document.getElementById('saved-routes-close');
@@ -19886,7 +20275,6 @@ async function runWelcomeIntent(intent) {
         onAction: restorePrevDraft,
       });
     } else {
-      maybeShowTraceLegendOnce();   // quem nunca usou o editor vê a legenda dos gestos
     }
   } else if (intent === 'tour') {
     if (tour) {

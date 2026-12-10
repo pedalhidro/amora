@@ -926,7 +926,7 @@ body.modal-open { overflow: hidden; }
     padding: 6px;
     gap: 3px;
   }
-  body .trace-controls > *:not(.trace-metrics):not(.trace-toggle) { flex-shrink: 0; }
+  body .trace-controls > *:not(.trace-readout):not(.trace-profile):not(.trace-toggle):not(.trace-info) { flex-shrink: 0; }
   /* Seletor de roteamento: único item que cresce, preenchendo o espaço que
      sobra na 1ª linha (até o botão Ver) sem quebrar a linha — os outros itens
      têm flex-shrink:0 (tamanho fixo), então o crescimento só consome espaço
@@ -1480,13 +1480,6 @@ body.layers-hidden .layer-panel { display: none; }
   margin-top: 4px;
 }
 .save-actions button:disabled { opacity: 0.55; cursor: progress; }
-/* Celular: duas linhas de alvos ≥ 40 px — Cancelar/Copiar link/QR em cima,
-   ☁ Salvar no servidor + ⤓ Exportar GPX (as ações principais) embaixo. */
-@media (max-width: 600px) {
-  .save-actions button { flex: 1 1 26%; min-height: 40px; white-space: normal; line-height: 1.2; }
-  .save-actions #save-server,
-  .save-actions #save-confirm { flex: 1 1 40%; }
-}
 .save-actions button:not(.primary-btn) {
   background: transparent;
   color: var(--ui-content-muted);
@@ -4088,3 +4081,233 @@ body.poster-mode .scene-chip { display: none; }
 @media (min-width: 761px) {
   body.ride-docked .leaflet-right { right: var(--ride-dock-cover, 0px); }
 }
+
+/* ═══ v451 — editor de traçado: leitura, perfil, legenda, salvar ═════════════ */
+/* A barra tem sempre três andares: botões; os três números (+ a linha de
+   estado, que é onde "Lendo o relevo…" aparece em vez de um aviso flutuante);
+   o perfil de elevação. */
+.trace-controls { flex-wrap: wrap; }
+.trace-controls .trace-break { display: block; flex-basis: 100%; width: 100%; height: 0; margin: 0; padding: 0; }
+.trace-readout { flex: 1 1 100%; min-width: 0; display: flex; align-items: center; gap: 10px; }
+body .trace-controls .trace-metrics {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 14px;
+  background: none;
+  border: 0;
+  border-radius: var(--ui-radius-control);
+  padding: 4px 6px;
+  min-height: 32px;
+  font-family: var(--ui-font-text);
+  font-size: var(--ui-text-label);
+  font-weight: 400;
+  color: var(--ui-content-primary);
+  text-align: left;
+  cursor: pointer;
+}
+body .trace-controls .trace-metrics:hover { background: var(--ui-state-hover); border: 0; }
+.trace-metrics .tm-num { white-space: nowrap; }
+.trace-metrics .tm-num b {
+  font-family: var(--ui-font-data);
+  font-size: var(--ui-text-lead);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.trace-metrics .tm-car { flex-basis: 100%; font-size: var(--ui-text-small); color: var(--ui-content-muted); }
+.trace-metrics .tm-hint,
+.trace-metrics .tm-wait { color: var(--ui-content-muted); }
+.trace-status {
+  flex: 1 1 0;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  font-size: var(--ui-text-small);
+  color: var(--ui-content-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.trace-status[hidden] { display: none; }
+.trace-status::before {
+  content: '';
+  flex: 0 0 auto;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--ui-border-default);
+  border-top-color: var(--ui-accent-default);
+  animation: spin 0.9s linear infinite;
+}
+.trace-profile {
+  flex: 1 1 100%;
+  position: relative;
+  height: 44px;
+  border-radius: var(--ui-radius-small);
+  overflow: hidden;
+  background: var(--ui-surface-tint-faint);
+  touch-action: none;
+  cursor: crosshair;
+}
+.trace-profile[hidden] { display: none; }
+.trace-profile canvas { display: block; width: 100%; height: 100%; }
+.trace-profile::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--profile-x, 0%);
+  width: 2px;
+  margin-left: -1px;
+  background: var(--map-profile-cursor);
+  opacity: 0;
+  pointer-events: none;
+}
+.trace-profile.is-scrubbing::after { opacity: 1; }
+.trace-profile-tip {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  padding: 1px 7px;
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-surface-panel);
+  color: var(--ui-content-primary);
+  font-family: var(--ui-font-data);
+  font-size: var(--ui-text-small);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.trace-profile-tip.is-live {
+  right: auto;
+  left: clamp(70px, var(--profile-x, 50%), calc(100% - 70px));
+  transform: translateX(-50%);
+}
+.draft-sweep { pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .trace-status::before { animation: none; } }
+/* Paisagem baixa (celular deitado): não há altura pro perfil nem pra frase. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .trace-profile, .trace-metrics .tm-car { display: none; }
+}
+@media (pointer: coarse) {
+  body .trace-controls .trace-metrics { min-height: var(--ui-target-min); }
+  .trace-profile { height: 52px; }
+}
+@media (max-width: 760px) {
+  body .trace-controls .trace-metrics { justify-content: flex-start; text-align: left; }
+}
+
+/* ⓘ e os números: o mesmo painel, duas leituras. */
+.trace-info { font-size: var(--ui-text-label); padding: 10px 12px; }
+.trace-info .trace-info-close { display: inline-grid; place-items: center; }
+.trace-legend { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.trace-legend dt { display: flex; align-items: center; gap: 8px; white-space: normal; margin-top: 8px; }
+.trace-legend dt:first-child { margin-top: 0; }
+.trace-legend-icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  justify-content: center;
+  gap: 2px;
+  min-width: 38px;
+  color: var(--ui-content-muted);
+}
+.trace-legend dd { margin: 1px 0 0 46px; }
+.trace-legend dd:empty { display: none; }
+.trace-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 0;
+  align-items: center;
+}
+.trace-facts dt { color: var(--ui-content-muted); }
+.trace-facts dd { margin: 0; font-family: var(--ui-font-data); font-variant-numeric: tabular-nums; }
+.trace-advanced { margin-top: 12px; }
+.trace-advanced summary { cursor: pointer; color: var(--ui-content-muted); padding: 6px 0; }
+
+/* Folha de salvar: uma ação principal, duas secundárias; depois, o cartão. */
+.link-btn {
+  justify-self: start;
+  background: none;
+  border: 0;
+  padding: 6px 0;
+  min-height: 32px;
+  color: var(--ui-accent-default);
+  font: inherit;
+  font-size: var(--ui-text-label);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.link-btn:disabled { color: var(--ui-content-muted); text-decoration: none; cursor: progress; }
+#save-form, .save-done { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+#save-form[hidden], .save-done[hidden] { display: none; }
+.save-actions { justify-content: stretch; }
+.save-actions .primary-btn {
+  flex: 1 1 100%;
+  min-height: var(--ui-target-min);
+  font-size: var(--ui-text-body);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.save-actions button.secondary-btn {
+  flex: 1 1 0;
+  min-height: var(--ui-target-min);
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--ui-content-primary);
+  font-size: var(--ui-text-label);
+}
+.save-row input[type="text"] { font-size: var(--ui-text-body); }
+.save-done-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-family: var(--ui-font-display);
+  font-size: var(--ui-text-lead);
+  animation: pop-in var(--ui-motion-base) var(--ui-motion-ease) both;
+}
+.save-done-title[data-kind="done"] .icon { color: var(--ui-status-ok); }
+.save-done-title[data-kind="note"] { font-family: var(--ui-font-text); font-size: var(--ui-text-label); }
+.save-done-preview {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1200 / 630;
+  object-fit: cover;
+  border-radius: var(--ui-radius-control);
+  border: 1px solid var(--ui-border-default);
+  background: var(--ui-surface-tint-faint);
+}
+.save-done-name { margin: 0; font-size: var(--ui-text-body); }
+.save-done-facts { margin: 0; }
+.save-done-link { display: flex; gap: 8px; }
+.save-done-link input {
+  flex: 1 1 0;
+  min-width: 0;
+  background: var(--ui-surface-control);
+  color: var(--ui-content-primary);
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-small);
+  padding: 8px 10px;
+  font-family: var(--ui-font-data);
+  font-size: var(--ui-text-label);
+}
+.save-done-link .secondary-btn { margin: 0; min-height: var(--ui-target-min); }
+.save-done-qr { width: 148px; justify-self: center; line-height: 0; border-radius: var(--ui-radius-small); overflow: hidden; }
+.save-done-qr svg { width: 100%; height: auto; display: block; }
+@media (prefers-reduced-motion: reduce) { .save-done-title { animation: none; } }
+@media (pointer: coarse) { .save-done-link input { font-size: var(--ui-text-body); } }
+
+/* "Você e sua bike": os campos primeiro, a explicação a um toque. */
+.params-explain { margin: 0 0 8px; }
+.params-explain summary { cursor: pointer; color: var(--ui-accent-default); font-size: var(--ui-text-label); padding: 6px 0; }
+.params-explain p { margin-top: 6px; }

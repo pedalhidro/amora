@@ -211,7 +211,11 @@
         <button type="button" id="trace-save" class="trace-save" title="Salvar GPX" aria-label="Salvar GPX"><svg class="icon" data-icon="save" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h10l4 4v10a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2"/><path d="M10 14a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M14 4l0 4l-6 0l0 -4"/></svg> <span class="tb-label">Salvar</span></button>
         <button type="button" id="trace-view" class="trace-view" title="Ver — oculta os pontos e suaviza o traçado" aria-label="Ver"><svg class="icon" data-icon="view" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6"/></svg> <span class="tb-label">Ver</span></button>
         <span class="trace-break" aria-hidden="true"></span>
-        <span class="trace-metrics" id="trace-metrics" role="status" aria-live="polite">0,00 km · 0,0 kJ</span>
+        <div class="trace-readout">
+          <button type="button" class="trace-metrics" id="trace-metrics" aria-expanded="false" aria-controls="trace-info" title="Ver os números desta rota">Toque no mapa para começar</button>
+          <span class="trace-status" id="trace-status" role="status" aria-live="polite" hidden></span>
+        </div>
+        <div class="trace-profile" id="trace-profile" hidden></div>
       </div>
       <!-- Busca de endereços (geocoding). O botão é estacionado via JS na
            coluna de controles top-left do Leaflet, abaixo do zoom. -->
@@ -345,18 +349,20 @@
           <button class="close" id="save-close" type="button" aria-label="Fechar">&times;</button>
         </header>
         <div class="save-body">
-          <label class="save-row">
-            <span>Nome da rota</span>
-            <input type="text" id="save-name" maxlength="120" enterkeyhint="done" autocomplete="off" />
-          </label>
-          <p class="muted">O nome vira o endereço da rota no servidor (<code>/route/…</code>) — <strong>Salvar no servidor</strong>, <strong>Copiar link</strong> e <strong>QR</strong> salvam com esse nome (se já existir uma rota homônima, perguntamos se é pra atualizá-la). <strong>Exportar GPX</strong> baixa <code id="save-filename-preview">tracado.gpx</code>.</p>
-          <div class="save-actions">
-            <button type="button" id="save-cancel">Cancelar</button>
-            <button type="button" id="save-copy-link" title="Salvar no servidor e copiar o link por nome">Copiar link</button>
-            <button type="button" id="save-qr" title="Salvar no servidor e mostrar o QR do link">QR</button>
-            <button type="button" id="save-server" title="Salvar/atualizar a rota no servidor com esse nome"><svg class="icon" data-icon="cloud-save" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4.6 4.4 0 0 1 0 -9a5 4.5 0 0 1 11 2h1a3.5 3.5 0 0 1 0 7h-1"/><path d="M9 15l3 -3l3 3"/><path d="M12 12l0 9"/></svg> Salvar no servidor</button>
-            <button type="button" id="save-confirm" class="primary-btn" title="Baixar o arquivo .gpx" aria-label="Exportar GPX"><svg class="icon" data-icon="export" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M11.5 21h-4.5a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v5m-5 6h7m-3 -3l3 3l-3 3"/></svg> Exportar GPX</button>
+          <div id="save-form">
+            <label class="save-row">
+              <span>Nome da rota</span>
+              <input type="text" id="save-name" maxlength="120" enterkeyhint="done" autocomplete="off" />
+            </label>
+            <button type="button" id="save-suggest" class="link-btn">Sugerir um nome pelos lugares</button>
+            <div class="save-actions">
+              <button type="button" id="save-copy-link" class="primary-btn"><svg class="icon" data-icon="cloud-save" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4.6 4.4 0 0 1 0 -9a5 4.5 0 0 1 11 2h1a3.5 3.5 0 0 1 0 7h-1"/><path d="M9 15l3 -3l3 3"/><path d="M12 12l0 9"/></svg> Salvar e copiar link</button>
+              <button type="button" id="save-qr" class="secondary-btn">Mostrar QR</button>
+              <button type="button" id="save-confirm" class="secondary-btn"><svg class="icon" data-icon="export" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M11.5 21h-4.5a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v5m-5 6h7m-3 -3l3 3l-3 3"/></svg> Baixar GPX</button>
+            </div>
+            <p class="muted save-note">O link leva o nome da rota. Salvar de novo com o mesmo nome atualiza a rota. O arquivo sai como <code id="save-filename-preview">tracado.gpx</code>.</p>
           </div>
+          <div id="save-done" class="save-done" hidden></div>
         </div>
       </div>
     </div>
@@ -472,13 +478,17 @@
     <div id="params-modal" class="modal" hidden>
       <div class="modal-content params-modal-content">
         <header>
-          <h2>Parâmetros da simulação</h2>
+          <h2>Você e sua bike</h2>
           <button class="close" id="params-close" type="button" aria-label="Fechar">&times;</button>
         </header>
         <div class="params-body">
-          <p class="muted">A velocidade é simulada por segmento a partir destes valores. A potência do ciclista varia por terreno (subida / plano / descida — o limiar é configurável abaixo). Em descidas o ciclista recupera apenas <em>ε</em>% da energia gravitacional como velocidade. O tempo total é o tempo de movimento dividido pela <em>eficiência de movimento</em> (paradas, semáforos, imagens). A <strong>energia (kJ)</strong> usa o modelo <strong>v2</strong> (<em>bicycling-energy-model</em>): arrasto cobrado só fora das subidas (à velocidade de plano <em>v_f</em>, derivada da potência de plano), recuperação na descida estimada do próprio perfil e um <em>deadband</em> de elevação — o <em>ε</em> acima afeta só a velocidade/tempo, não a energia.</p>
+          <p class="muted">Ajuste ao seu corpo e à sua bike. Os números da rota mudam na hora.</p>
+          <details class="params-explain">
+            <summary>Como a conta é feita</summary>
+            <p class="muted">A velocidade é simulada por segmento a partir destes valores. A potência do ciclista varia por terreno (subida / plano / descida — o limiar é configurável abaixo). Em descidas o ciclista recupera apenas <em>ε</em>% da energia gravitacional como velocidade. O tempo total é o tempo de movimento dividido pela <em>eficiência de movimento</em> (paradas, semáforos, imagens). A <strong>energia (kJ)</strong> usa o modelo <strong>v2</strong> (<em>bicycling-energy-model</em>): arrasto cobrado só fora das subidas (à velocidade de plano <em>v_f</em>, derivada da potência de plano), recuperação na descida estimada do próprio perfil e um <em>deadband</em> de elevação — o <em>ε</em> acima afeta só a velocidade/tempo, não a energia.</p>
+          </details>
           <label class="param-row">
-            <span class="param-label">Massa total (rider + bike)</span>
+            <span class="param-label">Peso total (você + bike)</span>
             <span class="param-input"><input type="number" id="param-mass" step="0.5" min="20" max="200"> kg</span>
           </label>
           <label class="param-row">

@@ -17,7 +17,7 @@ const roles = [...all.values()].filter((t) => t.path[0] !== 'ref');
 const meta = (t) => t.$extensions?.[NS] ?? {};
 
 // Variáveis definidas em tempo de execução, fora dos tokens.
-const RUNTIME_VARS = ['--band', '--clip-intensity', '--clip-marker-border', '--clip-marker-size', '--clip-max-scale', '--clip-min-scale', '--fill', '--kind', '--live-color', '--photo-cone-opacity', '--photo-density-scale', '--photo-dx', '--photo-dy', '--photo-hover-scale', '--photo-scale', '--poster-kb', '--ride-dock-cover', '--txt', '--visible-size'];
+const RUNTIME_VARS = ['--band', '--clip-intensity', '--clip-marker-border', '--clip-marker-size', '--clip-max-scale', '--clip-min-scale', '--fill', '--kind', '--live-color', '--photo-cone-opacity', '--photo-density-scale', '--photo-dx', '--photo-dy', '--photo-hover-scale', '--photo-scale', '--poster-kb', '--ride-dock-cover', '--profile-x', '--txt', '--visible-size'];
 
 // Os arquivos já migrados. As páginas embutidas e o poster.js ainda não: DESIGN-VISUAL.md, "O que falta".
 const SOURCES = ['web/style.css', 'web/index.html', 'web/app.js'];
