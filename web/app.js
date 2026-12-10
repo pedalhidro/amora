@@ -57,22 +57,26 @@ const SETTINGS_DEFAULTS = {
     baseLayer: 'osm',                   // 'osm' | 'satellite'
   },
   welcome: {
-    // Tela de boas-vindas (ver "Tela de boas-vindas" lá embaixo). As duas
-    // chaves da tela: "Mostrar esta tela novamente" e "Ir para minha
-    // localização" — esta nasce desligada, porque liga o pedido de permissão
-    // de GPS do navegador.
+    // Tela de início (ver "Tela de boas-vindas" lá embaixo). As duas chaves
+    // da tela: "Mostrar esta tela novamente" e "Levar o mapa até onde eu
+    // estou" — esta nasce LIGADA desde a v455 (decisão do coletivo). O pedido
+    // de permissão de GPS do navegador só sai quando a pessoa escolhe uma
+    // intenção, com a chave à vista logo acima; negou → a chave se desliga
+    // (welcomeGeoDenied). `gotoLocationChosen` = a pessoa mexeu na chave
+    // (ver migrateWelcomeSettings).
     everyVisit: true,
-    gotoLocation: false,
+    gotoLocation: true,
+    gotoLocationChosen: false,
   },
   cameraTopo: {
     // Câmera Topográfica: relevo servido como tiles XYZ por
     // cameratopo.pedalhidrografi.co com a fonte Google Earth Engine (dem=ee —
     // mesma composição elevação em cmocean.phase × declividade blend-multiply,
-    // renderizada pelo EE em qualquer zoom). null = deixa o servidor resolver
-    // como `auto` (percentis de uma região de referência fixa).
-    minElev: null,     // m (auto = p5)
-    maxElev: null,     // m (auto = p80)
-    maxSlope: null,    // m/m (auto = p80 da declividade)
+    // renderizada pelo EE em qualquer zoom). null = automático: a faixa sai da
+    // área visível do mapa (ver "Auto que segue a tela").
+    minElev: null,     // m
+    maxElev: null,     // m
+    maxSlope: null,    // m/m
     slopeGamma: 1.2,   // γ do realce de declividade
     cycles: 1,         // quantas vezes a paleta se repete na faixa de elevação
     opacityPct: 85,
@@ -146,11 +150,22 @@ function _deepMerge(base, over) {
   }
   return out;
 }
+// "Levar o mapa até onde eu estou" nascia desligada até a v454, e o
+// saveSettings grava o objeto INTEIRO: quem salvou qualquer ajuste ficou com
+// `gotoLocation: false` gravado sem nunca ter tocado na chave. Sem a marca de
+// escolha (`gotoLocationChosen`, posta por setWelcomeSetting) o valor gravado
+// é só o padrão antigo — vale o de agora.
+function migrateWelcomeSettings(s) {
+  if (s.welcome && !s.welcome.gotoLocationChosen) {
+    s.welcome.gotoLocation = SETTINGS_DEFAULTS.welcome.gotoLocation;
+  }
+  return s;
+}
 function loadSettings() {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (!raw) return JSON.parse(JSON.stringify(SETTINGS_DEFAULTS));
-    return _deepMerge(SETTINGS_DEFAULTS, JSON.parse(raw));
+    return migrateWelcomeSettings(_deepMerge(SETTINGS_DEFAULTS, JSON.parse(raw)));
   } catch {
     return JSON.parse(JSON.stringify(SETTINGS_DEFAULTS));
   }
@@ -1881,6 +1896,276 @@ for (const kind of Object.keys(parkingLayers)) {
   });
 }
 
+// ─── Câmera Topográfica: relevo servido como tiles XYZ ───────────────────────
+// Igual ao sampasimu: elevação na paleta cmocean.phase (cíclica, perceptual)
+// multiplicada por um realce de declividade (branco→preto, γ-corrigido). O
+// render roda no servidor (cameratopo.pedalhidrografi.co/{z}/{x}/{y}.png) com
+// a fonte `dem=ee`: a composição construída como expressão Google Earth Engine
+// sobre o FABDEM — declividade nativa em qualquer zoom. A camada é um
+// L.tileLayer comum no pane reordenável 'camera-topo'; os parâmetros (min/max
+// de elevação, declividade máx., γ, ciclos da paleta) viram querystring do tile.
+//
+// MORA AQUI EM CIMA, antes do registro de camadas, de propósito: o
+// restoreLayerState() do boot chama show()/setOpacity() no meio da avaliação
+// do módulo. Enquanto este bloco ficava lá embaixo, os `let` dele ainda estavam
+// na zona morta: a camada lembrada LIGADA voltava marcada no painel e sem
+// nenhum tile no mapa (o ReferenceError morria no dispatchEvent) — e a tela de
+// início, que só liga o que está desmarcado, não a religava. Pelo mesmo
+// motivo nada aqui lê `const`/`let` declarado mais abaixo.
+//
+// ── Auto que segue a tela ──
+// Campo em branco (null) = automático, e automático é pela ÁREA VISÍVEL, como
+// no próprio cameratopo: GET /stats?bbox=… devolve os percentis de elevação e
+// de declividade da vista; arredondados (elevação → 5 m, declividade → 1 % —
+// estabiliza o cache dos tiles), vão como NÚMEROS na URL: adaptados à tela e
+// sem costura (os mesmos em toda a grade). O `auto` do SERVIDOR são percentis
+// fixos da Grande São Paulo — fora dela o relevo inteiro cai numa cor só (era
+// o que o amora mandava até a v454, justo onde a tela de início liga esta
+// camada). Ele fica só de reserva: /stats sem resposta ou sem cobertura.
+// Pra não piscar nem re-renderizar a grade a cada arrasto:
+//   • a faixa vigente só é trocada quando a da vista nova se afasta dela
+//     (CTOPO_AUTO_TOL × a faixa de elevação, CTOPO_AUTO_SLOPE_TOL na
+//     declividade);
+//   • na troca, os tiles novos carregam ESCONDIDOS e entram de uma vez — os
+//     antigos ficam na tela até lá (cada tile do Earth Engine leva 1–3 s);
+//   • ao ligar a camada, os tiles esperam a faixa da vista (até
+//     CTOPO_AUTO_WAIT_MS) em vez de carregar a faixa fixa e jogá-la fora.
+const CAMERATOPO_TILE_BASE = 'https://cameratopo.pedalhidrografi.co';
+// Cache-buster espelhando o TILE_VERSION da UI do cameratopo — bumpar junto
+// quando o render de lá mudar, senão CDN/navegador seguram tiles velhos até 7d.
+const CAMERATOPO_TILE_VERSION = '13';
+const CTOPO_AUTO_DEBOUNCE_MS = 600;   // depois do moveend, como no cameratopo
+const CTOPO_AUTO_WAIT_MS = 6000;      // ao ligar: espera pela faixa da vista
+const CTOPO_STATS_TIMEOUT_MS = 8000;
+const CTOPO_AUTO_TOL = 0.15;          // fração da faixa de elevação vigente
+const CTOPO_AUTO_SLOPE_TOL = 0.25;    // fração da declividade máx. vigente
+const CTOPO_SWAP_MAX_MS = 12000;      // teto da troca escondida
+const CTOPO_SLOPE_MAX_PCT = 120;      // teto do servidor (≈ 50°)
+let cameraTopoOn = false;             // ligada (os tiles podem estar esperando a faixa)
+let cameraTopoLayer = null;           // a camada da URL vigente
+let cameraTopoUrl = '';
+let cameraTopoOutgoing = null;        // a anterior, à vista enquanto a nova carrega
+let cameraTopoOpacity = settings.cameraTopo.opacityPct / 100;
+let ctopoAuto = null;                 // { elevMin, elevMax, slopeMax } da vista; null = sem estimativa
+let ctopoAutoKey = '';                // a vista (bbox) da última consulta
+let ctopoAutoSeq = 0;
+let ctopoAutoInflight = false;
+let ctopoAutoTimer = null;
+let ctopoShowSeq = 0;
+
+function cameraTopoIsAuto() {
+  const c = settings.cameraTopo;
+  return c.minElev == null || c.maxElev == null || c.maxSlope == null;
+}
+
+// Os três números que vão na URL: o que a pessoa fixou vale; o que está em
+// branco vem da faixa da vista (null = o `auto` do servidor).
+function cameraTopoRange() {
+  const c = settings.cameraTopo, a = ctopoAuto;
+  let elevMin = c.minElev ?? a?.elevMin ?? null;
+  let elevMax = c.maxElev ?? a?.elevMax ?? null;
+  // Um extremo fixo e o outro medido podem se cruzar (mínimo fixo em 700 m
+  // numa vista de litoral): cede o medido.
+  if (elevMin != null && elevMax != null && elevMax <= elevMin) {
+    if (c.maxElev == null) elevMax = elevMin + 5;
+    else if (c.minElev == null) elevMin = elevMax - 5;
+  }
+  return { elevMin, elevMax, slopeMax: c.maxSlope ?? a?.slopeMax ?? null };
+}
+
+// slopeMax é em m/m (igual ao armazenado). `ss` (superamostragem do render
+// local) não se aplica à fonte ee — omitido.
+function cameraTopoTileUrl() {
+  const c = settings.cameraTopo;
+  const r = cameraTopoRange();
+  const val = (x) => (x != null ? String(x) : 'auto');
+  const qs = new URLSearchParams();
+  qs.set('elevMin', val(r.elevMin));
+  qs.set('elevMax', val(r.elevMax));
+  qs.set('slopeMax', val(r.slopeMax));
+  qs.set('slopeGamma', String(c.slopeGamma ?? 1.2));
+  qs.set('cycles', String(c.cycles ?? 1));
+  qs.set('dem', 'ee');
+  qs.set('v', CAMERATOPO_TILE_VERSION);
+  return `${CAMERATOPO_TILE_BASE}/{z}/{x}/{y}.png?${qs.toString()}`;
+}
+
+// Põe no mapa a camada da URL vigente. Com relevo já na tela, a nova carrega
+// escondida e as duas trocam de uma vez.
+function syncCameraTopoLayer() {
+  if (!cameraTopoOn) return;
+  const url = cameraTopoTileUrl();
+  if (cameraTopoLayer && cameraTopoUrl === url) {
+    if (!map.hasLayer(cameraTopoLayer)) cameraTopoLayer.addTo(map);
+    return;
+  }
+  const prev = cameraTopoLayer;
+  const next = L.tileLayer(url, {
+    opacity: cameraTopoOpacity,
+    pane: LAYER_PANE('camera-topo'),
+    // 19 como os mapas de fundo: com o padrão do Leaflet (18) o relevo sumia
+    // no último nível de zoom.
+    maxZoom: 19,
+    attribution: 'Câmera Topográfica · FABDEM · Google Earth Engine',
+  });
+  cameraTopoLayer = next;
+  cameraTopoUrl = url;
+  if (!prev || !map.hasLayer(prev)) { next.addTo(map); return; }
+  // `prev` era ela mesma uma troca ainda escondida → descarta; quem segue à
+  // vista é a que já estava (cameraTopoOutgoing).
+  if (cameraTopoOutgoing) map.removeLayer(prev);
+  else cameraTopoOutgoing = prev;
+  next.addTo(map);
+  const box = next.getContainer();
+  if (box) box.style.visibility = 'hidden';
+  let timer = null;
+  const reveal = () => {
+    clearTimeout(timer);
+    map.off('zoomstart', reveal);
+    if (cameraTopoLayer !== next) return;   // veio outra troca (ou a camada saiu)
+    if (box) box.style.visibility = '';
+    if (cameraTopoOutgoing) { map.removeLayer(cameraTopoOutgoing); cameraTopoOutgoing = null; }
+  };
+  next.once('load', reveal);
+  // Zoom no meio da troca: os tiles antigos deixam de servir (é outro nível) e
+  // a camada que sai pediria a grade nova inteira à toa — troca já.
+  map.once('zoomstart', reveal);
+  timer = setTimeout(reveal, CTOPO_SWAP_MAX_MS);
+}
+
+// A vista como bbox [oeste, sul, leste, norte] pro /stats — o getBounds do
+// leaflet-rotate cobre os quatro cantos. Numa cópia do mundo (lng fora de
+// ±180) volta pra principal; cruzando o antimeridiano, o mundo inteiro.
+function cameraTopoViewBbox() {
+  const b = map.getBounds();
+  let w = b.getWest(), e = b.getEast();
+  const s = Math.max(-85, b.getSouth()), n = Math.min(85, b.getNorth());
+  if (![w, s, e, n].every(Number.isFinite) || !(n > s) || !(e > w)) return null;
+  if (e - w >= 360) { w = -180; e = 180; }
+  else {
+    const shift = Math.floor((w + 180) / 360) * 360;
+    w -= shift; e -= shift;
+    if (e > 180) { w = -180; e = 180; }
+  }
+  return [w, s, e, n];
+}
+
+// Percentis da área → os números da URL, com o MESMO arredondamento do
+// cameratopo. null = sem cobertura de DEM ali; erro de rede LANÇA.
+async function fetchCameraTopoStats(bbox) {
+  const res = await fetch(
+    `${CAMERATOPO_TILE_BASE}/stats?bbox=${bbox.map((v) => v.toFixed(5)).join(',')}&dem=ee`,
+    { signal: typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(CTOPO_STATS_TIMEOUT_MS) : undefined },
+  );
+  const j = await res.json();
+  if (!j || !j.ok || ![j.elevMin, j.elevMax, j.slopeMax].every(Number.isFinite)) return null;
+  const elevMin = Math.round(j.elevMin / 5) * 5;
+  const elevMax = Math.max(elevMin + 5, Math.round(j.elevMax / 5) * 5);
+  const slopePct = Math.max(1, Math.min(CTOPO_SLOPE_MAX_PCT, Math.round(j.slopeMax * 100)));
+  return { elevMin, elevMax, slopeMax: slopePct / 100 };
+}
+
+// A faixa medida saiu da tolerância da vigente? (Senão a vigente fica: cor
+// estável ao arrastar por perto, e nenhum tile é pedido de novo.)
+function ctopoRangeMoved(cur, next) {
+  const tol = Math.max(5, CTOPO_AUTO_TOL * (cur.elevMax - cur.elevMin));
+  return Math.abs(next.elevMin - cur.elevMin) > tol
+      || Math.abs(next.elevMax - cur.elevMax) > tol
+      || Math.abs(next.slopeMax - cur.slopeMax) > CTOPO_AUTO_SLOPE_TOL * cur.slopeMax;
+}
+
+// Mede a vista e, ao chegar, põe/troca os tiles. Uma consulta por vista; a
+// resposta de uma vista que já ficou pra trás é descartada.
+async function estimateCameraTopoAuto() {
+  if (!cameraTopoOn || !cameraTopoIsAuto()) return;
+  const bbox = cameraTopoViewBbox();
+  const key = bbox ? bbox.map((v) => v.toFixed(3)).join(',') : '';
+  if (key === ctopoAutoKey) {
+    // Mesma vista: ou a consulta dela já voltou (monta com o que há), ou está
+    // em voo (ela monta ao chegar).
+    if (!ctopoAutoInflight) syncCameraTopoLayer();
+    return;
+  }
+  ctopoAutoKey = key;
+  const seq = ++ctopoAutoSeq;
+  ctopoAutoInflight = true;
+  let got = null;
+  let failed = false;
+  try {
+    if (bbox) got = await fetchCameraTopoStats(bbox);
+  } catch (err) {
+    failed = true;
+    console.warn('[camera] a faixa da área visível não veio:', err);
+  }
+  if (seq !== ctopoAutoSeq) return;      // a vista já é outra: vale a consulta dela
+  ctopoAutoInflight = false;
+  if (failed) ctopoAutoKey = '';         // rede: o próximo movimento tenta de novo
+  if (got && (!ctopoAuto || ctopoRangeMoved(ctopoAuto, got))) ctopoAuto = got;
+  if (!cameraTopoOn) return;
+  syncCameraTopoLayer();
+  syncCameraTopoPlaceholders();
+}
+function scheduleCameraTopoAuto() {
+  if (!cameraTopoOn || !cameraTopoIsAuto()) return;
+  clearTimeout(ctopoAutoTimer);
+  ctopoAutoTimer = setTimeout(estimateCameraTopoAuto, CTOPO_AUTO_DEBOUNCE_MS);
+}
+
+function showCameraTopo() {
+  if (cameraTopoOn) return;
+  cameraTopoOn = true;
+  // `rotateend`: girar muda os cantos da vista.
+  map.on('moveend rotateend', scheduleCameraTopoAuto);
+  if (!cameraTopoIsAuto()) { syncCameraTopoLayer(); return; }
+  const seq = ++ctopoShowSeq;
+  estimateCameraTopoAuto();   // monta ao chegar
+  // Sem resposta a tempo: entra com o que houver (a faixa anterior, ou o
+  // `auto` do servidor) e a consulta troca os tiles quando voltar.
+  setTimeout(() => {
+    if (cameraTopoOn && seq === ctopoShowSeq && !cameraTopoLayer) syncCameraTopoLayer();
+  }, CTOPO_AUTO_WAIT_MS);
+}
+function hideCameraTopo() {
+  cameraTopoOn = false;
+  ctopoShowSeq++;
+  clearTimeout(ctopoAutoTimer);
+  ctopoAutoTimer = null;
+  map.off('moveend rotateend', scheduleCameraTopoAuto);
+  for (const l of [cameraTopoLayer, cameraTopoOutgoing]) {
+    if (l && map.hasLayer(l)) map.removeLayer(l);
+  }
+  // Recriada no próximo show (uma troca interrompida deixaria o contêiner escondido).
+  cameraTopoLayer = null;
+  cameraTopoOutgoing = null;
+  cameraTopoUrl = '';
+  syncCameraTopoPlaceholders();
+}
+function setCameraTopoOpacity(frac) {
+  cameraTopoOpacity = frac;
+  settings.cameraTopo.opacityPct = Math.round(frac * 100);
+  saveSettings();
+  for (const l of [cameraTopoLayer, cameraTopoOutgoing]) if (l) l.setOpacity(frac);
+}
+// Um parâmetro mudou. Com campo em automático, quem monta é a medição (na
+// hora, se a vista é a mesma de antes) — assim os tiles não carregam duas vezes.
+function refreshCameraTopo() {
+  if (!cameraTopoOn) return;
+  if (cameraTopoIsAuto()) estimateCameraTopoAuto();
+  else syncCameraTopoLayer();
+  syncCameraTopoPlaceholders();
+}
+// Nos campos em branco do modal, o número que o automático está usando agora.
+function syncCameraTopoPlaceholders() {
+  const r = cameraTopoOn ? cameraTopoRange() : {};
+  const set = (id, v) => {
+    const el = document.getElementById(id);
+    if (el) el.placeholder = v != null ? `auto · ${v}` : 'auto';
+  };
+  set('ctopo-min-elev', r.elevMin);
+  set('ctopo-max-elev', r.elevMax);
+  set('ctopo-max-slope', r.slopeMax != null ? Math.round(r.slopeMax * 100) : null);
+}
+
 // ─── Combined layer panel ────────────────────────────────────────────────────
 // A single flat list of layers — each an independent visibility checkbox plus
 // an opacity slider. There is deliberately NO "base vs overlay" distinction:
@@ -1908,9 +2193,9 @@ const OVERLAY_LAYERS = [
     trashAction: () => clearRouteHighlight(),
   },
   { id: 'rmsampa',  label: 'Topografia Colorida Grande Sampa', layer: rmsampa,  defaultVisible: true,  defaultPct: 85 },
-  // Câmera Topográfica: relevo do FABDEM renderizado no cliente (cmocean.phase
-  // × declividade), re-renderizado a cada pan/zoom. Botão de engrenagem abre o
-  // modal de parâmetros (min/max elevação, declividade máx., γ, estimar).
+  // Câmera Topográfica: relevo do FABDEM em tiles do cameratopo (cmocean.phase
+  // × declividade). O "Configurar" da linha abre o modal de parâmetros (min/max
+  // de elevação, declividade máx., γ, ciclos; em branco = pela área visível).
   {
     id: 'camera-topo',
     label: 'Relevo Colorido Câmera Topográfica',
@@ -7019,7 +7304,7 @@ async function importSettingsJsonLd(file) {
   // resto antes do deep-merge — elas têm fluxos de aplicação próprios.
   const { '@context': _c, '@type': _t, generatedAt: _g,
           layers: layersState, customLayers, ...rest } = doc;
-  const merged = _deepMerge(SETTINGS_DEFAULTS, _deepMerge(settings, rest));
+  const merged = migrateWelcomeSettings(_deepMerge(SETTINGS_DEFAULTS, _deepMerge(settings, rest)));
   // Cuidado: a fonte de imagens muda via setPhotoSource pra disparar reload.
   // Migra valores legados ('pi'/'cdn'/'auto') — um JSON-LD exportado de uma
   // sessão antiga pode trazê-los, e setPhotoSource só aceita 'server'/'local'.
@@ -15598,161 +15883,6 @@ async function sampleDemPoints(h, points /* [[lat,lng], …] */, signal) {
   return out;
 }
 
-// ─── Câmera Topográfica: relevo servido como tiles XYZ ───────────────────────
-// Igual ao sampasimu: elevação na paleta cmocean.phase (cíclica, perceptual)
-// multiplicada por um realce de declividade (branco→preto, γ-corrigido). O
-// render roda no servidor (cameratopo.pedalhidrografi.co/{z}/{x}/{y}.png) com
-// a fonte `dem=ee`: a MESMA composição construída como expressão Google Earth
-// Engine sobre o FABDEM (mapid proxiado pelo cameratopo) — declividade nativa
-// em qualquer zoom, sem os limites do render local de COGs (que clampava a
-// camada a z12–16). A camada é um L.tileLayer comum no pane reordenável
-// 'camera-topo' — sem re-render por pan/zoom no cliente. Parâmetros (min/max
-// elevação, declividade máx., γ, ciclos da paleta) viram querystring do tile;
-// campo em branco = `auto` (o servidor resolve por percentis de uma região de
-// referência — mesmo com dem=ee, os percentis vêm do caminho local). O botão
-// "Estimar pela extensão atual" ainda calcula percentis no cliente
-// (buildCameraTopoFrame, abaixo) pra preencher valores explícitos adaptados à
-// viewport.
-
-// Declividade (m/m) por diferença central. Bordas replicam; vizinho nodata cai
-// na própria altura (zero gradiente em vez de salto fictício na borda do DEM).
-function computeSlope(height, mask, H, W, dxM, dyM) {
-  const slope = new Float32Array(H * W);
-  for (let r = 0; r < H; r++) {
-    for (let c = 0; c < W; c++) {
-      const i = r * W + c;
-      if (!mask[i]) continue;
-      const cw = c > 0 ? c - 1 : c, ce = c < W - 1 ? c + 1 : c;
-      const rn = r > 0 ? r - 1 : r, rs = r < H - 1 ? r + 1 : r;
-      const h0 = height[i];
-      const hw = mask[r * W + cw] ? height[r * W + cw] : h0;
-      const he = mask[r * W + ce] ? height[r * W + ce] : h0;
-      const hn = mask[rn * W + c] ? height[rn * W + c] : h0;
-      const hs = mask[rs * W + c] ? height[rs * W + c] : h0;
-      const spanX = (ce - cw) * dxM, spanY = (rs - rn) * dyM;
-      const dhdx = spanX > 0 ? (he - hw) / spanX : 0;
-      const dhdy = spanY > 0 ? (hs - hn) / spanY : 0;
-      slope[i] = Math.sqrt(dhdx * dhdx + dhdy * dhdy);
-    }
-  }
-  return slope;
-}
-
-function percentileFromSorted(sorted, p) {
-  const n = sorted.length;
-  if (!n) return NaN;
-  const f = (Math.max(0, Math.min(100, p)) / 100) * (n - 1);
-  const i0 = Math.floor(f), i1 = Math.min(n - 1, i0 + 1);
-  return sorted[i0] + (sorted[i1] - sorted[i0]) * (f - i0);
-}
-
-const RELIEF_PERCENTILE_SAMPLES = 100_000;
-
-// Percentis (elev p5/p80, declividade p80) por amostragem reservatório — barato
-// e estável mesmo em mosaicos grandes. Usado pelo render (quando o parâmetro é
-// auto) e pelo botão "Estimar pela extensão atual".
-function reliefPercentiles(height, mask, slope, H, W) {
-  const N = H * W;
-  const eS = new Float32Array(RELIEF_PERCENTILE_SAMPLES);
-  const sS = new Float32Array(RELIEF_PERCENTILE_SAMPLES);
-  let collected = 0, seen = 0;
-  for (let i = 0; i < N; i++) {
-    if (!mask[i]) continue;
-    if (collected < RELIEF_PERCENTILE_SAMPLES) {
-      eS[collected] = height[i]; sS[collected] = slope[i]; collected++;
-    } else {
-      const j = Math.floor(Math.random() * (seen + 1));
-      if (j < RELIEF_PERCENTILE_SAMPLES) { eS[j] = height[i]; sS[j] = slope[i]; }
-    }
-    seen++;
-  }
-  if (!collected) return null;
-  const eSorted = eS.subarray(0, collected).slice().sort();
-  const sSorted = sS.subarray(0, collected).slice().sort();
-  return {
-    elevP5:   percentileFromSorted(eSorted, 5),
-    elevP80:  percentileFromSorted(eSorted, 80),
-    slopeP80: Math.max(1e-9, percentileFromSorted(sSorted, 80)),
-  };
-}
-
-// Só pro botão "Estimar pela extensão atual": abaixo disso o mosaico DEM da
-// viewport (~30 m) fica grande/inútil demais pra estimar percentis no cliente.
-// A CAMADA em si não clampa mais — a fonte EE renderiza nativa em todo zoom.
-const CAMERA_TOPO_MIN_ZOOM = 12;
-const CAMERATOPO_TILE_BASE = 'https://cameratopo.pedalhidrografi.co';
-// Cache-buster espelhando o TILE_VERSION da UI do cameratopo — bumpar junto
-// quando o render de lá mudar, senão CDN/navegador seguram tiles velhos até 7d.
-const CAMERATOPO_TILE_VERSION = '4';
-let cameraTopoLayer = null;
-let cameraTopoOpacity = settings.cameraTopo.opacityPct / 100;
-
-// Monta a URL de tiles a partir dos parâmetros. Campo null → `auto` (o servidor
-// resolve por percentis de uma região de referência — uniforme em toda a grade,
-// sem costuras). slopeMax é em m/m (igual ao armazenado). `ss` (superamostragem
-// do render local) não se aplica à fonte ee — omitido.
-function cameraTopoTileUrl() {
-  const c = settings.cameraTopo;
-  const qs = new URLSearchParams();
-  qs.set('elevMin',  c.minElev  != null ? String(c.minElev)  : 'auto');
-  qs.set('elevMax',  c.maxElev  != null ? String(c.maxElev)  : 'auto');
-  qs.set('slopeMax', c.maxSlope != null ? String(c.maxSlope) : 'auto');
-  qs.set('slopeGamma', String(c.slopeGamma ?? 1.2));
-  qs.set('cycles', String(c.cycles ?? 1));
-  qs.set('dem', 'ee');
-  qs.set('v', CAMERATOPO_TILE_VERSION);
-  return `${CAMERATOPO_TILE_BASE}/{z}/{x}/{y}.png?${qs.toString()}`;
-}
-
-function showCameraTopo() {
-  if (!cameraTopoLayer) {
-    cameraTopoLayer = L.tileLayer(cameraTopoTileUrl(), {
-      opacity: cameraTopoOpacity,
-      pane: LAYER_PANE('camera-topo'),
-      attribution: 'Câmera Topográfica · FABDEM · Google Earth Engine',
-    });
-  }
-  cameraTopoLayer.addTo(map);
-}
-function hideCameraTopo() {
-  if (cameraTopoLayer) map.removeLayer(cameraTopoLayer);
-}
-function setCameraTopoOpacity(frac) {
-  cameraTopoOpacity = frac;
-  settings.cameraTopo.opacityPct = Math.round(frac * 100);
-  saveSettings();
-  if (cameraTopoLayer) cameraTopoLayer.setOpacity(frac);
-}
-// Reconstrói a URL quando um parâmetro muda (o Leaflet recarrega os tiles).
-function refreshCameraTopo() {
-  if (cameraTopoLayer) cameraTopoLayer.setUrl(cameraTopoTileUrl());
-}
-
-// Monta o mosaico DEM da viewport, computa declividade e os parâmetros (auto =
-// percentis), e devolve { dem, slope, elevMin, elevMax, slopeMax, gamma, bb }.
-async function buildCameraTopoFrame() {
-  const b = map.getBounds();
-  const bb = { north: b.getNorth(), south: b.getSouth(), east: b.getEast(), west: b.getWest() };
-  const dem = await loadDemMosaic(bb);
-  if (!dem || !dem.W || !dem.H) return null;
-  const A = FABDEM_ARCSEC;
-  const latC = (bb.north + bb.south) / 2;
-  const dyM = A * 111320;
-  const dxM = A * 111320 * Math.cos((latC * Math.PI) / 180);
-  const slope = computeSlope(dem.height, dem.mask, dem.H, dem.W, dxM, dyM);
-  const pct = reliefPercentiles(dem.height, dem.mask, slope, dem.H, dem.W);
-  if (!pct) return null;
-  const cfg = settings.cameraTopo;
-  return {
-    dem, slope, bb,
-    elevMin:  cfg.minElev  != null ? cfg.minElev  : pct.elevP5,
-    elevMax:  cfg.maxElev  != null ? cfg.maxElev  : pct.elevP80,
-    slopeMax: cfg.maxSlope != null ? cfg.maxSlope : pct.slopeP80,
-    gamma:    cfg.slopeGamma || 1.2,
-    pct,
-  };
-}
-
 // ─── Elevation (FABDEM por padrão; Open-Meteo como fallback) ─────────────────
 // Cached by ~1m-rounded lat,lon so dragging/undo doesn't refetch the same
 // point. Up to 100 coords per HTTP call; debounced 400ms after user activity.
@@ -17035,6 +17165,7 @@ function fillCameraTopoInputs() {
   ctopoMaxSlope.value = c.maxSlope != null ? +(c.maxSlope * 100).toFixed(1) : '';
   ctopoGamma.value    = c.slopeGamma ?? 1.2;
   ctopoCycles.value   = c.cycles ?? 1;
+  syncCameraTopoPlaceholders();
 }
 function openCameraTopoModal() {
   fillCameraTopoInputs();
@@ -17085,29 +17216,25 @@ if (ctopoModal) {
     refreshCameraTopo();
   });
   document.getElementById('ctopo-estimate')?.addEventListener('click', async () => {
+    // "Fixar os valores desta área": a MESMA medição do automático (/stats da
+    // área visível), só que gravada nos campos — a faixa para de seguir o mapa.
     const btn = document.getElementById('ctopo-estimate');
-    if (map.getZoom() < CAMERA_TOPO_MIN_ZOOM) {
-      showToast(`Aproxime o mapa (zoom ≥ ${CAMERA_TOPO_MIN_ZOOM}) para estimar`);
-      return;
-    }
     const prev = btn.textContent;
-    btn.disabled = true; btn.textContent = 'Estimando…';
+    btn.disabled = true; btn.textContent = 'Medindo…';
     try {
-      const frame = await buildCameraTopoFrame();
-      if (frame && frame.pct) {
-        const c = settings.cameraTopo;
-        c.minElev  = Math.round(frame.pct.elevP5);
-        c.maxElev  = Math.round(frame.pct.elevP80);
-        c.maxSlope = frame.pct.slopeP80;
+      const bbox = cameraTopoViewBbox();
+      const got = bbox ? await fetchCameraTopoStats(bbox) : null;
+      if (got) {
+        Object.assign(settings.cameraTopo, { minElev: got.elevMin, maxElev: got.elevMax, maxSlope: got.slopeMax });
         saveSettings();
         fillCameraTopoInputs();
         refreshCameraTopo();
       } else {
-        showToast('Sem dados de elevação na extensão atual.');
+        showToast('Sem dados de elevação nesta área.');
       }
     } catch (e) {
-      console.warn('[camera] estimar falhou:', e);
-      showToast('Não deu para estimar pelo relevo. Tente de novo.', 5000, 'problem');
+      console.warn('[camera] medir a área falhou:', e);
+      showToast('Não deu para medir o relevo desta área. Tente de novo.', 5000, 'problem');
     } finally {
       btn.disabled = false; btn.textContent = prev;
     }
@@ -20316,8 +20443,8 @@ function setLayerPct(id, pct) {
 }
 
 // UM relevo a 50 %: rmsampa (Grande Sampa) ou a Câmera Topográfica em modo
-// auto — min/max de elevação e declividade máxima voltam a `null`, que o
-// servidor de tiles resolve por percentis (ver cameraTopoTileUrl).
+// auto — min/max de elevação e declividade máxima voltam a `null`, e a faixa
+// passa a sair da área visível (ver "Auto que segue a tela").
 function applyWelcomeTopo(useRmsampa, pct = WELCOME_TOPO_PCT) {
   const on = useRmsampa ? 'rmsampa' : 'camera-topo';
   const off = useRmsampa ? 'camera-topo' : 'rmsampa';
@@ -20537,14 +20664,28 @@ function welcomeLocate() {
 }
 const welcomeSleep = (ms, value) => new Promise((resolve) => setTimeout(() => resolve(value), ms));
 
+// Permissão de localização negada com "Levar o mapa até onde eu estou" ligada
+// (ela nasce ligada): a chave se desliga — senão o aviso voltaria em toda
+// visita — e uma faixa diz onde liberar. Em faixa, porque o toast do controle
+// é coberto na hora pelos toasts de carga das camadas.
+function welcomeGeoDenied() {
+  setWelcomeSetting('gotoLocation', false);
+  welcomeNotice('welcome-geo', {
+    text: `${geoDeniedHelp()} Por isso desliguei “Levar o mapa até onde eu estou” na tela de início.`,
+    action: 'Entendi', onAction: () => {},
+  });
+}
+
 async function runWelcomeIntent(intent) {
-  // "Ir para minha localização" não vale pro passeio vigente (a vista é a rota).
+  // "Levar o mapa até onde eu estou" não vale pro passeio vigente (a vista é a rota).
   const goto = intent !== 'tour' && !!settings.welcome?.gotoLocation;
   const locating = goto ? welcomeLocate() : null;   // síncrono, ainda dentro do toque
-  // Fix que chega DEPOIS da espera: o mapa voa pra lá — e, nas intenções que
-  // escolhem relevo, ele acompanha o lugar novo (o que foi escolhido antes
-  // valia pra vista de abertura).
+  // Resposta que chega DEPOIS da espera (o pedido de permissão do navegador
+  // fica aberto o tempo que a pessoa levar): com fix o mapa voa pra lá — e,
+  // nas intenções que escolhem relevo, ele acompanha o lugar novo (o que foi
+  // escolhido antes valia pra vista de abertura); negada, o aviso.
   const flyWhenFound = (res) => {
+    if (res?.denied) { welcomeGeoDenied(); return; }
     if (!res?.latlng) return;
     map.flyTo(res.latlng, Math.max(map.getZoom(), WELCOME_GOTO_ZOOM));
     if (intent !== 'none') applyWelcomeTopo(inRmsampa(res.latlng));
@@ -20592,7 +20733,7 @@ async function runWelcomeIntent(intent) {
   applyWelcomePreset(intent, inRmsampa(focus || map.getCenter()));
   // Permissão de localização negada: onde liberar — em faixa, porque o toast
   // do controle é coberto na hora pelos toasts de carga das camadas.
-  if (geoDenied) welcomeNotice('welcome-geo', { text: geoDeniedHelp(), action: 'Entendi', onAction: () => {} });
+  if (geoDenied) welcomeGeoDenied();
 
   // 3) O que é só da intenção.
   if (intent === 'trace') {
@@ -20671,6 +20812,8 @@ function closeWelcome() {
 function setWelcomeSetting(key, value) {
   if (!settings.welcome) settings.welcome = { ...SETTINGS_DEFAULTS.welcome };
   settings.welcome[key] = value;
+  // Daqui em diante vale o que a pessoa escolheu (ver migrateWelcomeSettings).
+  if (key === 'gotoLocation') settings.welcome.gotoLocationChosen = true;
   saveSettings();
   // O espelho em Ajustes › Padrões do mapa.
   const mirror = settingsModal?.querySelector(`[data-setting="welcome.${key}"]`);
