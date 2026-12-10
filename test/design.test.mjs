@@ -37,7 +37,7 @@ test('ref é a paleta: sem aliases', () => {
   }
 });
 
-const USAGE = ['text', 'icon', 'background', 'border', 'outline', 'line', 'fill', 'shadow', 'text-shadow', 'font', 'theme-color', 'z-index'];
+const USAGE = ['text', 'icon', 'background', 'border', 'outline', 'line', 'fill', 'shadow', 'text-shadow', 'font', 'font-size', 'radius', 'size', 'duration', 'easing', 'theme-color', 'z-index'];
 
 test('todo papel tem descrição e usage da lista', () => {
   for (const t of roles) {

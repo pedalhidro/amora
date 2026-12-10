@@ -656,6 +656,30 @@
             ]
           }
         }
+      },
+      "ok-surface": {
+        "$value": "{ref.color.green.d3f2e0}",
+        "$type": "color",
+        "$description": "Fundo do aviso de coisa feita.",
+        "$extensions": {
+          "info.pedalhidrografi": {
+            "usage": [
+              "background"
+            ]
+          }
+        }
+      },
+      "error-surface": {
+        "$value": "{ref.color.red.fbd5d5}",
+        "$type": "color",
+        "$description": "Fundo do aviso de problema.",
+        "$extensions": {
+          "info.pedalhidrografi": {
+            "usage": [
+              "background"
+            ]
+          }
+        }
       }
     },
     "action": {
@@ -1058,6 +1082,158 @@
           "info.pedalhidrografi": {
             "usage": [
               "shadow"
+            ]
+          }
+        }
+      }
+    },
+    "band": {
+      "boa": {
+        "$value": "{ref.color.green.d3f2e0}",
+        "$type": "color",
+        "$description": "Fundo do chip da faixa \"De boa\".",
+        "$extensions": {
+          "info.pedalhidrografi": {
+            "usage": [
+              "background"
+            ]
+          }
+        }
+      },
+      "boa-content": {
+        "$value": "{ref.color.green.14532d}",
+        "$type": "color",
+        "$description": "Texto do chip da faixa \"De boa\".",
+        "$extensions": {
+          "info.pedalhidrografi": {
+            "usage": [
+              "text"
+            ],
+            "contrast": [
+              {
+                "against": "ui.band.boa",
+                "min": 4.5
+              }
+            ]
+          }
+        }
+      },
+      "ok": {
+        "$value": "{ref.color.green.e6f4cf}",
+        "$type": "color",
+        "$description": "Fundo do chip da faixa \"Ok\".",
+        "$extensions": {
+          "info.pedalhidrografi": {
+            "usage": [
+              "background"
+            ]
+          }
+        }
+      },
+      "ok-content": {
+        "$value": "{ref.color.green.3f6212}",
+        "$type": "color",
+        "$description": "Texto do chip da faixa \"Ok\".",
+        "$extensions": {
+          "info.pedalhidrografi": {
+            "usage": [
+              "text"
+            ],
+            "contrast": [
+              {
+                "against": "ui.band.ok",
+                "min": 4.5
+              }
+            ]
+          }
+        }
+      },
+      "endorfinado": {
+        "$value": "{ref.color.amber.fdeec7}",
+        "$type": "color",
+        "$description": "Fundo do chip da faixa \"Endorfinado\".",
+        "$extensions": {
+          "info.pedalhidrografi": {
+            "usage": [
+              "background"
+            ]
+          }
+        }
+      },
+      "endorfinado-content": {
+        "$value": "{ref.color.amber.8a5a06}",
+        "$type": "color",
+        "$description": "Texto do chip da faixa \"Endorfinado\".",
+        "$extensions": {
+          "info.pedalhidrografi": {
+            "usage": [
+              "text"
+            ],
+            "contrast": [
+              {
+                "against": "ui.band.endorfinado",
+                "min": 4.5
+              }
+            ]
+          }
+        }
+      },
+      "frito": {
+        "$value": "{ref.color.orange.ffe1d4}",
+        "$type": "color",
+        "$description": "Fundo do chip da faixa \"Frito\".",
+        "$extensions": {
+          "info.pedalhidrografi": {
+            "usage": [
+              "background"
+            ]
+          }
+        }
+      },
+      "frito-content": {
+        "$value": "{ref.color.orange.9a3412}",
+        "$type": "color",
+        "$description": "Texto do chip da faixa \"Frito\".",
+        "$extensions": {
+          "info.pedalhidrografi": {
+            "usage": [
+              "text"
+            ],
+            "contrast": [
+              {
+                "against": "ui.band.frito",
+                "min": 4.5
+              }
+            ]
+          }
+        }
+      },
+      "insano": {
+        "$value": "{ref.color.red.fbd5d5}",
+        "$type": "color",
+        "$description": "Fundo do chip da faixa \"Insano\".",
+        "$extensions": {
+          "info.pedalhidrografi": {
+            "usage": [
+              "background"
+            ]
+          }
+        }
+      },
+      "insano-content": {
+        "$value": "{ref.color.red.8c1f1f}",
+        "$type": "color",
+        "$description": "Texto do chip da faixa \"Insano\".",
+        "$extensions": {
+          "info.pedalhidrografi": {
+            "usage": [
+              "text"
+            ],
+            "contrast": [
+              {
+                "against": "ui.band.insano",
+                "min": 4.5
+              }
             ]
           }
         }

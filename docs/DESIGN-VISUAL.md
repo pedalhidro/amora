@@ -137,6 +137,24 @@ de `.icon-swap`, e o preenchido aparece com `aria-pressed="true"`. No JS:
 | `ui.layer.poster-ui` | `700` | Alças de edição sobre a arte. |
 | `ui.layer.poster-panel` | `1500` | Painel do editor. |
 | `ui.shadow.elevated` | `0px 4px 16px rgb(16 24 32 / 0.14)` | Sombra de elevação comum. |
+| `ui.font.display` | `Fredoka, "Open Sans", system-ui, sans-serif` | Títulos de passeio, de folha e números grandes: a letra dos pôsteres. |
+| `ui.font.text` | `"Open Sans", system-ui, -apple-system, "Segoe UI", sans-serif` | Texto de leitura: histórias, formulários, menus e botões. |
+| `ui.font.data` | `"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace` | Dados: números, coordenadas, rótulos pequenos e a linha da marca. |
+| `ui.text.small` | `13px` | Piso de tudo que é para ler: legendas e notas. |
+| `ui.text.label` | `14px` | Rótulos de controle e linhas de lista. |
+| `ui.text.body` | `16px` | Texto de leitura e campos de formulário. |
+| `ui.text.lead` | `18px` | Título de folha e de seção. |
+| `ui.text.title` | `22px` | Título de passeio. |
+| `ui.text.hero` | `28px` | Números grandes do editor de rota. |
+| `ui.radius.small` | `4px` | Etiquetas e miniaturas. |
+| `ui.radius.control` | `8px` | Botões, campos e cartões. |
+| `ui.radius.sheet` | `12px` | Folhas e modais. |
+| `ui.radius.pill` | `999px` | Chips e pílulas. |
+| `ui.target.min` | `44px` | Lado mínimo de um alvo de toque. |
+| `ui.motion.fast` | `120ms` | Resposta ao toque: cor, opacidade. |
+| `ui.motion.base` | `200ms` | Entrada de avisos, chips e menus. |
+| `ui.motion.slow` | `320ms` | Folhas que sobem e rotas que se desenham. |
+| `ui.motion.ease` | `cubic-bezier(0.2, 0.8, 0.2, 1)` | A curva de todo movimento: sai rápido e assenta. |
 | `ui.surface.page` | `#fafbfc` | Fundo da página. |
 | `ui.surface.panel` | `#ffffff` | Painéis, folhas e modais. |
 | `ui.surface.control` | `#eef1f4` | Fundo de campos e botões: um pouco mais escuro que o painel. |
@@ -185,6 +203,8 @@ de `.icon-swap`, e o preenchido aparece com `aria-pressed="true"`. No JS:
 | `ui.status.warn` | `#9c6a10` | Atenção. |
 | `ui.status.error` | `#b3261e` | Erro. |
 | `ui.status.danger` | `#b3431e` | Ação que apaga, em botão discreto. |
+| `ui.status.ok-surface` | `#d3f2e0` | Fundo do aviso de coisa feita. |
+| `ui.status.error-surface` | `#fbd5d5` | Fundo do aviso de problema. |
 | `ui.action.delete` | `#ff5722` | Botão de excluir mídia. |
 | `ui.action.delete-hover` | `#e74c1c` | Botão de excluir mídia com o ponteiro em cima. |
 | `ui.action.view` | `#1d5c96` | Botão de alternar a vista do traçado. |
@@ -217,6 +237,16 @@ de `.icon-swap`, e o preenchido aparece com `aria-pressed="true"`. No JS:
 | `ui.shadow.color-label` | `rgb(16 24 32 / 0.16)` | Sombra de rótulos sobre o mapa. |
 | `ui.shadow.color-tooltip` | `rgb(0 0 0 / 0.5)` | Sombra das dicas escuras. |
 | `ui.shadow.color-stage` | `rgb(0 0 0 / 0.55)` | Sombra da arte no editor. |
+| `ui.band.boa` | `#d3f2e0` | Fundo do chip da faixa "De boa". |
+| `ui.band.boa-content` | `#14532d` | Texto do chip da faixa "De boa". |
+| `ui.band.ok` | `#e6f4cf` | Fundo do chip da faixa "Ok". |
+| `ui.band.ok-content` | `#3f6212` | Texto do chip da faixa "Ok". |
+| `ui.band.endorfinado` | `#fdeec7` | Fundo do chip da faixa "Endorfinado". |
+| `ui.band.endorfinado-content` | `#8a5a06` | Texto do chip da faixa "Endorfinado". |
+| `ui.band.frito` | `#ffe1d4` | Fundo do chip da faixa "Frito". |
+| `ui.band.frito-content` | `#9a3412` | Texto do chip da faixa "Frito". |
+| `ui.band.insano` | `#fbd5d5` | Fundo do chip da faixa "Insano". |
+| `ui.band.insano-content` | `#8c1f1f` | Texto do chip da faixa "Insano". |
 <!-- /tokens:ui -->
 
 ### Mapa
@@ -278,6 +308,12 @@ de `.icon-swap`, e o preenchido aparece com `aria-pressed="true"`. No JS:
 | `map.cicloinfra.line` | `#00bfa6` | Cicloinfra OSM. |
 | `map.compass.north` | `#c0392b` | Ponta norte da bússola. |
 | `map.compass.south` | `#999999` | Ponta sul da bússola. |
+| `map.profile.descent` | `#0f766e` | Perfil de elevação: descida. |
+| `map.profile.flat` | `#2f9e44` | Perfil de elevação: plano ou subida leve. |
+| `map.profile.climb` | `#ffd03a` | Perfil de elevação: subida moderada. |
+| `map.profile.steep` | `#ff5722` | Perfil de elevação: subida forte. |
+| `map.profile.wall` | `#b3261e` | Perfil de elevação: paredão. |
+| `map.profile.cursor` | `#111111` | Perfil de elevação: marcador que segue o dedo. |
 <!-- /tokens:map -->
 
 ### App

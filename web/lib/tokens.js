@@ -35,6 +35,34 @@ export const tokens = {
       "colorTooltip": "rgb(0 0 0 / 0.5)",
       "colorStage": "rgb(0 0 0 / 0.55)"
     },
+    "font": {
+      "display": "Fredoka, \"Open Sans\", system-ui, sans-serif",
+      "text": "\"Open Sans\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "data": "\"IBM Plex Mono\", ui-monospace, SFMono-Regular, Menlo, monospace"
+    },
+    "text": {
+      "small": "13px",
+      "label": "14px",
+      "body": "16px",
+      "lead": "18px",
+      "title": "22px",
+      "hero": "28px"
+    },
+    "radius": {
+      "small": "4px",
+      "control": "8px",
+      "sheet": "12px",
+      "pill": "999px"
+    },
+    "target": {
+      "min": "44px"
+    },
+    "motion": {
+      "fast": "120ms",
+      "base": "200ms",
+      "slow": "320ms",
+      "ease": "cubic-bezier(0.2, 0.8, 0.2, 1)"
+    },
     "surface": {
       "page": "#fafbfc",
       "panel": "#ffffff",
@@ -93,7 +121,9 @@ export const tokens = {
       "okTint": "rgb(26 127 75 / 0.12)",
       "warn": "#9c6a10",
       "error": "#b3261e",
-      "danger": "#b3431e"
+      "danger": "#b3431e",
+      "okSurface": "#d3f2e0",
+      "errorSurface": "#fbd5d5"
     },
     "action": {
       "delete": "#ff5722",
@@ -131,6 +161,18 @@ export const tokens = {
       "ok": "#15803d",
       "todo": "#b45309",
       "error": "#b91c1c"
+    },
+    "band": {
+      "boa": "#d3f2e0",
+      "boaContent": "#14532d",
+      "ok": "#e6f4cf",
+      "okContent": "#3f6212",
+      "endorfinado": "#fdeec7",
+      "endorfinadoContent": "#8a5a06",
+      "frito": "#ffe1d4",
+      "fritoContent": "#9a3412",
+      "insano": "#fbd5d5",
+      "insanoContent": "#8c1f1f"
     }
   },
   "map": {
@@ -224,6 +266,14 @@ export const tokens = {
     "compass": {
       "north": "#c0392b",
       "south": "#999999"
+    },
+    "profile": {
+      "descent": "#0f766e",
+      "flat": "#2f9e44",
+      "climb": "#ffd03a",
+      "steep": "#ff5722",
+      "wall": "#b3261e",
+      "cursor": "#111111"
     }
   },
   "brand": {

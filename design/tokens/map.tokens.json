@@ -704,6 +704,81 @@
           }
         }
       }
+    },
+    "profile": {
+      "descent": {
+        "$value": "{ref.color.teal.0f766e}",
+        "$type": "color",
+        "$description": "Perfil de elevação: descida.",
+        "$extensions": {
+          "info.pedalhidrografi": {
+            "usage": [
+              "fill"
+            ]
+          }
+        }
+      },
+      "flat": {
+        "$value": "{ref.color.green.2f9e44}",
+        "$type": "color",
+        "$description": "Perfil de elevação: plano ou subida leve.",
+        "$extensions": {
+          "info.pedalhidrografi": {
+            "usage": [
+              "fill"
+            ]
+          }
+        }
+      },
+      "climb": {
+        "$value": "{ref.color.yellow.ffd03a}",
+        "$type": "color",
+        "$description": "Perfil de elevação: subida moderada.",
+        "$extensions": {
+          "info.pedalhidrografi": {
+            "usage": [
+              "fill"
+            ]
+          }
+        }
+      },
+      "steep": {
+        "$value": "{ref.color.orange.ff5722}",
+        "$type": "color",
+        "$description": "Perfil de elevação: subida forte.",
+        "$extensions": {
+          "info.pedalhidrografi": {
+            "usage": [
+              "fill"
+            ]
+          }
+        }
+      },
+      "wall": {
+        "$value": "{ref.color.red.b3261e}",
+        "$type": "color",
+        "$description": "Perfil de elevação: paredão.",
+        "$extensions": {
+          "info.pedalhidrografi": {
+            "usage": [
+              "fill"
+            ]
+          }
+        }
+      },
+      "cursor": {
+        "$value": "{ref.color.gray.111111}",
+        "$type": "color",
+        "$description": "Perfil de elevação: marcador que segue o dedo.",
+        "$extensions": {
+          "info.pedalhidrografi": {
+            "usage": [
+              "line",
+              "fill"
+            ]
+          }
+        }
+      }
     }
   }
 }
