@@ -464,7 +464,7 @@
               <button type="button" data-intent="none"><svg class="icon icon-lg" data-icon="map" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l6 -3l6 3l6 -3v13l-6 3l-6 -3l-6 3v-13"/><path d="M9 4v13"/><path d="M15 7v13"/></svg><span><b>Só abrir o mapa</b><small>Como você deixou da última vez</small></span></button>
             </div>
             <p class="welcome-totals" id="welcome-totals" hidden></p>
-            <label class="welcome-toggle"><input type="checkbox" id="welcome-goto"><span>Levar o mapa até onde eu estou</span></label>
+            <label class="welcome-toggle"><input type="checkbox" id="welcome-goto" checked><span>Levar o mapa até onde eu estou</span></label>
             <label class="welcome-toggle"><input type="checkbox" id="welcome-every" checked><span>Mostrar esta tela ao abrir o amora</span></label>
             <p class="muted welcome-note">Para voltar aqui: <strong>Mais › Tela de início</strong>.</p>
             <p class="muted welcome-credit">Dados do mapa: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> e outras fontes. A lista está em <strong>Mais › Créditos e licenças</strong>.</p>
@@ -727,17 +727,17 @@
           <button class="close" id="ctopo-close" type="button" aria-label="Fechar">&times;</button>
         </header>
         <div class="params-body">
-          <p class="muted">Relevo do FABDEM (tiles de <code>cameratopo.pedalhidrografi.co</code>): elevação na paleta cmocean.phase multiplicada pela declividade. Deixe um campo em branco para automático (o servidor resolve por percentis de uma região de referência). "Estimar pela extensão atual" preenche valores adaptados à área visível.</p>
-          <label class="param-row" title="Elevação mapeada pro início da paleta (auto = p5)">
-            <span class="param-label">Elevação mín. (auto = p5)</span>
+          <p class="muted">Relevo do FABDEM (tiles de <code>cameratopo.pedalhidrografi.co</code>): elevação na paleta cmocean.phase multiplicada pela declividade. Campo em branco = automático: a faixa acompanha a área do mapa que está na tela (o número em cinza é o que vale agora). "Fixar os valores desta área" preenche os campos e a faixa para de acompanhar o mapa.</p>
+          <label class="param-row" title="Elevação mapeada pro início da paleta (em branco = pela área visível)">
+            <span class="param-label">Elevação mín.</span>
             <span class="param-input"><input type="number" id="ctopo-min-elev" step="10" placeholder="auto"> m</span>
           </label>
-          <label class="param-row" title="Elevação mapeada pro fim da paleta (auto = p80)">
-            <span class="param-label">Elevação máx. (auto = p80)</span>
+          <label class="param-row" title="Elevação mapeada pro fim da paleta (em branco = pela área visível)">
+            <span class="param-label">Elevação máx.</span>
             <span class="param-input"><input type="number" id="ctopo-max-elev" step="10" placeholder="auto"> m</span>
           </label>
-          <label class="param-row" title="Declividade que satura em preto (auto = p80)">
-            <span class="param-label">Declividade máx. (auto = p80)</span>
+          <label class="param-row" title="Declividade que satura em preto (em branco = pela área visível)">
+            <span class="param-label">Declividade máx.</span>
             <span class="param-input"><input type="number" id="ctopo-max-slope" step="1" min="0" placeholder="auto"> %</span>
           </label>
           <label class="param-row" title="γ do realce de declividade (1 = linear; &gt;1 suaviza)">
@@ -749,7 +749,7 @@
             <span class="param-input"><input type="number" id="ctopo-cycles" step="1" min="1" max="16"></span>
           </label>
           <div class="params-actions">
-            <button type="button" id="ctopo-estimate">Estimar pela extensão atual</button>
+            <button type="button" id="ctopo-estimate">Fixar os valores desta área</button>
             <button type="button" id="ctopo-reset" class="linkbtn">Restaurar padrões</button>
           </div>
         </div>

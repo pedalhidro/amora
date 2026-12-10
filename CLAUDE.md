@@ -1318,11 +1318,21 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   e as chaves de reprodução "Vídeo animado"/"Loop de áudio"). O relevo
   (`applyWelcomeTopo`) é o rmsampa SEMPRE que o lugar em foco está dentro de
   `RMSAMPA_EXTENT` (`inRmsampa`, sem folga — decisão do coletivo na v449: a
-  Câmera entrava em quase toda abertura): o foco é a localização (com "Ir
-  para minha localização"), o centro da rota do passeio vigente ou, sem nenhum
+  Câmera entrava em quase toda abertura): o foco é a localização (com "Levar
+  o mapa até onde eu estou"), o centro da rota do passeio vigente ou, sem nenhum
   dos dois, o centro de onde o mapa está olhando; um fix de GPS que chega
   depois da espera reescolhe. Só fora da cobertura entra a Câmera Topográfica,
-  com min/max/declividade de volta a `null` (auto). A extensão é um retângulo
+  com min/max/declividade de volta a `null` (auto — a faixa sai da área
+  visível, ver "Câmera Topográfica" abaixo). **"Levar o mapa até onde eu estou"
+  nasce LIGADA** (v455, decisão do coletivo; `settings.welcome.gotoLocation`):
+  o pedido de permissão do navegador só sai quando a pessoa escolhe uma
+  intenção. Como o `saveSettings` grava o objeto inteiro, quem salvou qualquer
+  ajuste até a v454 tem `gotoLocation: false` gravado sem ter escolhido — a
+  marca `gotoLocationChosen` (posta por `setWelcomeSetting`) é que diz que a
+  pessoa mexeu na chave; sem ela vale o padrão (`migrateWelcomeSettings`, no
+  load e na importação de ajustes). Permissão negada (na hora ou depois da
+  espera) desliga a chave e avisa em faixa (`welcomeGeoDenied`) — senão o
+  aviso voltaria em toda visita. A extensão é um retângulo
   cheio, MEDIDO nos tiles (z12: 221 de 221) — não vem de metadado; re-medir se
   o rmsampa for re-renderizado. Tudo passa pelos checkboxes/sliders do painel
   (`setLayerOn`/`setLayerPct`), então PERSISTE: o "sem intenção" da próxima
@@ -1408,6 +1418,34 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   - **Colagem do lote** no `upload_images.html` (`showBatchDone` →
     `buildBatchCollage`, 1080×1920, área segura do story): aparece quando
     todos os cards subiram; um botão só, via `saveFile`.
+- **Câmera Topográfica (`camera-topo`): o automático segue a tela (v455).**
+  Campo em branco (`settings.cameraTopo.minElev`/`maxElev`/`maxSlope` = `null`)
+  = automático, e automático é pela ÁREA VISÍVEL, como no próprio cameratopo:
+  `GET cameratopo.pedalhidrografi.co/stats?bbox=o,s,l,n&dem=ee` (CORS aberto,
+  qualquer tamanho de área) devolve os percentis da vista; arredondados como lá
+  (elevação → 5 m, declividade → 1 %), vão como NÚMEROS na URL dos tiles —
+  sem costura. O `auto` do SERVIDOR são percentis fixos da Grande São Paulo:
+  fora dela o relevo cai numa cor só (era o que o amora mandava até a v454,
+  justo onde a tela de início liga a camada); fica só de reserva (`/stats`
+  sem resposta ou sem cobertura). Regras:
+  - **O bloco mora ANTES do registro de camadas** e não lê `const`/`let`
+    declarado abaixo dele: o `restoreLayerState()` do boot chama
+    `show()`/`setOpacity()` no meio da avaliação do módulo, e com o estado lá
+    embaixo (zona morta) a camada lembrada ligada voltava marcada no painel e
+    sem tile nenhum — e `setLayerOn` (tela de início, cenas) não religa o que
+    já está marcado. Camada nova com estado próprio: mesma regra (as de FGB
+    resolvem com `queueMicrotask`).
+  - A faixa vigente só é trocada quando a da vista nova sai da tolerância
+    (`ctopoRangeMoved`: 15 % da faixa de elevação, 25 % da declividade) —
+    cada troca re-renderiza a grade inteira no Earth Engine (1–3 s por tile).
+    Na troca os tiles novos carregam ESCONDIDOS (`visibility: hidden`, que a
+    Arte de anúncio já ignora) e entram de uma vez (`syncCameraTopoLayer`);
+    um zoom no meio encerra a troca na hora. Ao ligar, os tiles esperam a
+    faixa da vista (até `CTOPO_AUTO_WAIT_MS`).
+  - Quem muda parâmetro chama `refreshCameraTopo()`; nada de `setUrl` direto.
+    "Fixar os valores desta área" (modal) grava a MESMA medição nos campos.
+  - `CAMERATOPO_TILE_VERSION` espelha o `TILE_VERSION` da página do
+    cameratopo (estava em 4 com o de lá em 13) — conferir ao mexer aqui.
 - **"Traçar até aqui" (`routeToRowHtml`).** Popups de ponto clicável (pino da
   busca, bicicletários, paraciclos, fotos, vídeos, Onde comer, estações) levam
   uma fila `.route-to` com `data-lat/lng/name` e dois botões, tratados por
@@ -1764,8 +1802,8 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   boa volta), `demTile` (LRU de tiles 512² com orçamento em bytes — 24 MB no
   toque, 64 MB no desktop — e abort contado por referência),
   `sampleDemPoints` (perfis: resolução cheia, só os tiles com pontos) e
-  `loadDemHandleMosaic` (terreno e "Estimar" da Câmera: o overview mais
-  grosso ainda ≤ 1″ — no DEM de SP, o IFD2 de ~21 m). Não voltar a ler
+  `loadDemHandleMosaic` (terreno: o overview mais grosso ainda ≤ 1″ — no DEM
+  de SP, o IFD2 de ~21 m). Não voltar a ler
   janelas do IFD0 sobre a bbox inteira (34 MB e 30 s de long tasks por trecho
   de 9 km). O grafo baixa por `fetch` simples (o SW é quem o guarda —
   `phidro-graph-v1`), com timeout de INATIVIDADE de 20 s e progresso.
