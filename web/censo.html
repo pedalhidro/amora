@@ -170,8 +170,13 @@
   .table-toolbar .meta-ts {
     margin-left: auto;
     color: var(--muted);
-    font-size: 11px;
+    font-size: 12px;
     text-align: right;
+    white-space: nowrap;
+  }
+  @media (max-width: 600px) {
+    .table-toolbar { flex-wrap: wrap; }
+    .table-toolbar .meta-ts { flex-basis: 100%; margin-left: 0; text-align: left; }
   }
   .btn-primary {
     display: inline-block;
@@ -1156,9 +1161,14 @@ function attachExport(tours) {
     attachExport(tours);
     attachCaptura(tours);
     const toursUrl = new URL('./data/tours.ttl', location.href).href;   // origem real (localhost em dev, produção no ar)
-    $('#meta-ts').textContent = `gerado em ${saoPauloIso()}, a partir de ${toursUrl}`;
+    // Em palavras e curto (cabe na linha do celular); a origem técnica fica no title.
+    $('#meta-ts').textContent = `Atualizado ${new Intl.DateTimeFormat('pt-BR', {
+      timeZone: 'America/Sao_Paulo', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
+    }).format(new Date()).replace(',', ' às')}`;
+    $('#meta-ts').title = `gerado em ${saoPauloIso()}, a partir de ${toursUrl}`;
   } catch (e) {
-    $('#status').innerHTML = `<span class="err">Falha ao carregar: ${escapeHtml(e.message)}</span>`;
+    console.warn('[censo] não carregou:', e);
+    $('#status').innerHTML = `<span class="err" title="${escapeHtml(e.message)}">Não deu para carregar os números agora. Confira a conexão e recarregue.</span>`;
     document.documentElement.classList.remove('js');   // não montou: fica o conteúdo que veio no HTML
   }
 })();

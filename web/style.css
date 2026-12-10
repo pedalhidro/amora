@@ -13,8 +13,13 @@ a.secondary-btn, .layer-routes-btn { gap: 0.3em; }
 [aria-pressed="true"] .icon-swap > [data-style="filled"] { display: inline-block; }
 [aria-pressed="true"] .icon-swap > :not([data-style="filled"]) { display: none; }
 
-/* Leaflet impõe a própria font-family; herda a do app (IBM Plex Mono). */
+/* Leaflet impõe a própria font-family; herda a do app. */
 .leaflet-container, .leaflet-popup-content, .leaflet-tooltip { font-family: inherit; }
+/* Controles de formulário não herdam a fonte por padrão (ficavam na do sistema,
+   uma terceira família). */
+button, input, select, textarea { font-family: inherit; }
+/* Caixas e botões de opção na cor do app, não no azul do navegador. */
+input[type="checkbox"], input[type="radio"], progress { accent-color: var(--ui-accent-default); }
 
 /* Foco de teclado visível em todo o app. Antes não havia regra de :focus, então
    a navegação por Tab ficava invisível sobre o tema escuro. :focus-visible só
@@ -25,11 +30,18 @@ a.secondary-btn, .layer-routes-btn { gap: 0.3em; }
   border-radius: 3px;
 }
 :focus:not(:focus-visible) { outline: none; }
+/* Título que recebe foco POR CÓDIGO (o diálogo foca o próprio cabeçalho ao abrir,
+   pro leitor de tela anunciar): sem anel — desenhado, o título parecia um campo
+   de texto. Quem está fora da ordem do Tab não precisa de anel de teclado. */
+[tabindex="-1"]:focus-visible { outline: none; }
 
 html, body {
   margin: 0;
   height: 100%;
-  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* Três papéis de letra (docs/DESIGN-VISUAL.md, "Tipo"): texto (Open Sans) no
+     corpo; títulos em --ui-font-display; números e dados em --ui-font-data. */
+  font-family: var(--ui-font-text);
+  font-size: var(--ui-text-body);
   color: var(--ui-content-primary);
   background: var(--ui-surface-page);
   /* Sem isto, puxar pra baixo a barra de cima — ou uma folha já no topo —
@@ -52,9 +64,7 @@ body {
   grid-area: topbar;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 6px;
+  gap: 12px;
   /* Em PWAs iOS o status bar (com hora/bateria) é transparente e fica em
      cima do conteúdo. env(safe-area-inset-top) é a altura desse "notch"
      superior; aplicamos como padding-top extra pra empurrar os botões
@@ -109,178 +119,153 @@ body.header-hidden .leaflet-top {
   body.sidebar-hidden .sidebar { display: none; }
 }
 
-.topbar .title {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  line-height: 1.1;
-}
+.topbar .title { flex: 0 0 auto; min-width: 0; }
 .topbar h1 {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 8px;
-  font-size: 14px;
   margin: 0;
+  font: 600 var(--ui-text-lead)/1 var(--ui-font-display);
   letter-spacing: 0.2px;
-  font-weight: 600;
-  line-height: 1.25;
-  text-align: left;
 }
-/* O título (logo + nome) é um botão: abre a tela de boas-vindas. Só o
-   comportamento é de botão — caixa, tipografia e alinhamento são os do h1
-   (inclusive no celular, onde `.topbar button` daria altura e padding). */
+/* O título (logo + nome) é um botão: abre a tela de início. */
 .topbar .title-btn {
   display: flex;
   align-items: center;
-  justify-content: inherit;
-  gap: inherit;
+  gap: 8px;
   min-width: 0;
   min-height: 0;
   margin: 0;
-  padding: 0;
+  padding: 2px 6px 2px 2px;
   background: none;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--ui-radius-control);
   color: inherit;
   font: inherit;
   letter-spacing: inherit;
-  text-align: inherit;
   cursor: pointer;
 }
-/* Título embrulhou em 2+ linhas (celular estreito em retrato) — centraliza
-   em vez de deixar a 2ª linha "pendurada" à esquerda. Alternado via JS
-   (updateTitleAlignment em app.js), que mede o texto renderizado; a partir
-   de 900px o texto nunca embrulha (nowrap+ellipsis abaixo), então isto não
-   se aplica ali. */
-.topbar h1.title-wrapped {
-  justify-content: center;
-  text-align: center;
-}
-.title-icon {
-  /* Preenche a altura da própria barra — acompanha os botões vizinhos
-     (~32px de conteúdo em .secondary-btn) em vez do tamanho do texto. */
-  height: 32px;
-  width: 32px;
-  flex-shrink: 0;
-}
-.title-text {
-  min-width: 0;
-}
-.topbar .title {
-  flex: 1 1 auto;
-  min-width: 0;
-  padding: 6px 14px 6px 0;
-}
+.title-icon { height: 32px; width: 32px; flex-shrink: 0; }
+.title-text { min-width: 0; }
 
-/* Os botões do cabeçalho ficam todos numa única linha; se não couberem na
-   largura, a faixa rola na horizontal em vez de quebrar linha. */
+/* ── Navegação por destino ────────────────────────────────────────────────────
+   Passeios · Traçar · Galeria · Memória · (+ Novo) · Mais. No desktop é a barra
+   de cima; no celular (≤760px, mais abaixo) a MESMA barra desce pro pé da tela,
+   ao alcance do polegar, e o "+ Novo" vira um botão flutuante sobre o mapa. */
 .topbar-actions {
   display: flex;
-  flex-wrap: nowrap;
+  flex: 1 1 auto;
   align-items: center;
-  gap: 6px;
+  gap: 2px;
   min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-  /* Quando a faixa de botões ocupa uma linha própria (caso wrap), os botões
-     ficam centralizados; em layouts inline com o título, não há sobra
-     pra distribuir e isso é no-op. */
-  justify-content: center;
-  /* Não encolher na linha do título — assim os botões nunca somem atrás de
-     rolagem horizontal só porque o h1 quis mais espaço. */
-  flex-shrink: 0;
 }
-.topbar-actions::-webkit-scrollbar {
-  display: none;
-}
-/* Em telas largas, comprime título e nav numa única linha — o h1 vira nowrap
-   com ellipsis se faltar espaço, e os botões nunca rolam pra uma 2ª linha. */
-@media (min-width: 900px) {
-  .topbar { flex-wrap: nowrap; }
-  .title-text {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    display: inline-block;
-  }
-}
-/* Faixa intermediária (ex.: iPhone 13 em paisagem ≈ 844px): aperta gap e
-   padding dos botões pra todos caberem inline com o título. */
-@media (min-width: 601px) and (max-width: 899px) {
-  .topbar-actions { gap: 4px; }
-  .topbar-actions .secondary-btn { padding: 6px 8px; font-size: 12px; }
-}
-.topbar-actions button,
-.topbar-actions a.secondary-btn {
-  flex: 0 0 auto;
-}
-/* Link vestido de botão (🕰 memória): mesma fonte de controle que os <button>
-   (que NÃO herdam a mono do body), sem sublinhado, caixa igual. */
-.topbar-actions a.secondary-btn {
+.topbar-actions .nav-item {
   display: inline-flex;
   align-items: center;
-  align-self: stretch;   /* mesma altura dos <button> vizinhos (o emoji alonga a linha deles) */
-  box-sizing: border-box;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 12px;
+  min-height: 40px;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius-control);
+  color: var(--ui-content-muted);
+  font-size: var(--ui-text-label);
+  font-weight: 700;
+  line-height: 1;
   text-decoration: none;
-  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
-  line-height: normal;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--ui-motion-fast) var(--ui-motion-ease), color var(--ui-motion-fast) var(--ui-motion-ease);
 }
-
-/* Em telas estreitas (celular em retrato e similares), o .topbar-actions ocupa
-   a largura inteira da linha e deixa os botões quebrarem em múltiplas linhas
-   em vez de rolar horizontalmente — assim todos ficam acessíveis sem scroll. */
-@media (max-width: 760px) {
-  /* Topbar com padding horizontal menor pra ganhar largura útil — e botões
-     compactos (texto menor, padding/gap justos) pra caberem TODOS numa linha
-     só até no iPhone SE em retrato (375px). */
-  .topbar { padding-left: 6px; padding-right: 6px; }
-  .topbar-actions {
-    flex: 1 1 100%;
-    flex-wrap: wrap;
-    overflow-x: visible;
-    gap: 2px;
-  }
-  .topbar-actions .secondary-btn {
-    /* Largura natural pelo texto; a faixa centraliza os botões via
-       `justify-content: center` em vez de esticá-los. 11px é o piso de
-       legibilidade (10px era difícil de ler no sol); 12px já quebrava a barra
-       em 2 linhas no iPhone 13 (390px) — 36px a menos de mapa em toda tela. */
-    margin-right: 0;
-    padding: 4px 4px;
-    font-size: 11px;
-  }
-  /* iOS dá zoom automático ao focar um input com font-size < 16px (some com a
-     barra de cima e não volta). Forçar ≥16px nos campos de texto/número impede
-     esse zoom. (O viewport user-scalable=no já cobre isso na WebView nativa;
-     isto é cinto + suspensório, e também ajuda no Safari, que ignora o meta.) */
-  input[type="text"], input[type="number"], input[type="search"],
-  input[type="email"], input[type="url"], input[type="tel"],
-  input[type="password"], textarea, select {
-    /* !important pra vencer as regras de maior especificidade que fixam <16px
-       (.share-name-body / .save-row / .qr-url-row / .param-input). Sem isto o
-       iOS Safari ainda dá zoom ao focar o apelido / nome ao salvar GPX / etc.,
-       que é exatamente o bug que este bloco existe pra matar. */
-    font-size: 16px !important;
-  }
+.topbar-actions .nav-item .icon { width: 20px; height: 20px; }
+@media (hover: hover) {
+  .topbar-actions .nav-item:hover { background: var(--ui-surface-tint-strong); color: var(--ui-content-primary); border-color: transparent; }
 }
-/* Espaçador zero-altura entre `Traçar` e `Ajuda` — em viewports estreitos
-   onde os 8 botões não cabem inline, força a quebra exatamente aqui pra
-   garantir 4+4 ao invés de uma divisão desigual. Acima do threshold, o
-   elemento some via `display: none` e a barra vira linha única. */
-/* Espaçador entre Traçar e Ajuda — sempre oculto agora. Restam poucos botões
-   (Traçar · Ajuda · Ajustes · Camadas), que cabem numa única linha mesmo no
-   iPhone em retrato; forçar a quebra aqui só dividia em duas linhas à toa. */
-.topbar-break { display: none; }
-/* Barra apertada (fitTopbarActions mede e liga): 1º encurta "enviar imgs",
-   depois só os ícones. */
+.topbar-actions .nav-item[aria-pressed="true"] {
+  background: var(--ui-state-hover-bar);
+  border-color: transparent;
+  color: var(--ui-accent-default);
+}
+/* "+ Novo": a única ação cheia da barra. */
+.topbar-actions .nav-novo {
+  margin-left: auto;
+  background: var(--ui-accent-default);
+  color: var(--ui-content-on-color);
+}
+@media (hover: hover) {
+  .topbar-actions .nav-novo:hover { background: var(--ui-accent-hover); color: var(--ui-content-on-color); }
+}
+/* Barra apertada (fitTopbarActions mede e liga): só os ícones. */
 .topbar-actions.tb-c1 .tb-more,
 .topbar-actions.tb-c2 .tb-txt { display: none; }
 
-/* Esconde o rodapé de atribuição do Leaflet em qualquer viewport. Os créditos
-   do OSM ficam no modal de Instruções e nas tiles de cada provedor, o que
-   mantém a licença satisfeita. */
-.leaflet-control-attribution { display: none; }
+/* Controle de camadas sobre o mapa (ao lado do localizar): mesmo quadrado dos
+   controles do Leaflet. */
+.map-ctl-btn {
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: var(--ui-surface-map-button);
+  color: var(--ui-content-plain);
+  cursor: pointer;
+}
+.map-ctl-btn .icon { width: 20px; height: 20px; }
+.map-ctl-btn:hover { background: var(--ui-surface-map-button-hover); }
+.map-ctl-btn[aria-pressed="true"] { color: var(--ui-accent-default); }
+
+/* Crédito do mapa ("OpenStreetMap, ODbL" e as outras fontes à vista). Aparece
+   aberto quando o mapa carrega e recolhe no primeiro gesto ou em cinco segundos;
+   com as telhas do OSM à vista sobra só o do OSM. A regra — e por que ele NÃO pode
+   ficar escondido — está em "Créditos do mapa" no app.js.
+   10 px é exceção consciente ao piso de 13 px da interface (decisão do
+   coletivo: o menor que ainda se lê; é o tamanho do crédito do Google Maps).
+   Menos que isso deixa de ser "legível", que é o que a diretriz pede. */
+.leaflet-container .leaflet-control-attribution.map-credit {
+  margin: 0 0 6px 8px;
+  padding: 0 5px;
+  max-width: min(calc(100vw - 84px), 640px);
+  border-radius: var(--ui-radius-control);
+  background: color-mix(in srgb, var(--ui-surface-panel) 88%, transparent);
+  color: var(--ui-content-primary);
+  font-family: var(--ui-font-text);
+  font-size: 10px;
+  line-height: 1.5;
+  box-shadow: none;
+  animation: credit-in var(--ui-motion-base) var(--ui-motion-ease);
+}
+.map-credit[hidden] { display: none; }
+.map-credit a { color: inherit; text-decoration: none; }
+.map-credit abbr { text-decoration: none; }   /* "ODbL": sem o pontilhado do navegador */
+@media (hover: hover) {
+  .map-credit a:hover { text-decoration: underline; }
+}
+@keyframes credit-in { from { opacity: 0; } }
+/* No celular o pé do mapa é das folhas: o crédito vai sob o botão de camadas. */
+@media (max-width: 760px) {
+  .leaflet-container .leaflet-control-attribution.map-credit { margin: 4px 10px 0 0; text-align: right; }
+}
+/* O mesmo crédito no pé do painel de camadas e na tela de início. */
+.layer-credit {
+  flex: none;
+  margin: 6px 0 0;
+  padding: 6px 4px 2px;
+  border-top: 1px solid var(--ui-border-default);
+  font-size: var(--ui-text-small);
+  color: var(--ui-content-muted);
+}
+.layer-credit a { color: inherit; }
+.credit-more {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.welcome-credit a { color: inherit; }
+#help-credits { scroll-margin-top: 52px; }
 
 .topnav {
   display: flex;
@@ -340,7 +325,7 @@ body.header-hidden .leaflet-top {
 #routes-list li.active { background: var(--ui-state-selected); }
 #routes-list li.failed { opacity: 0.45; }
 #routes-list li:focus-visible { outline: 2px solid var(--ui-accent-default); outline-offset: -2px; }
-#routes-list li.failed .route-fail-reason { display: block; font-size: 12px; color: var(--ui-content-muted); overflow-wrap: anywhere; }
+#routes-list li.failed .route-fail-reason { display: block; font-size: var(--ui-text-small); color: var(--ui-content-muted); overflow-wrap: anywhere; }
 
 .swatch {
   width: 14px;
@@ -354,7 +339,7 @@ body.header-hidden .leaflet-top {
 /* Sidebar badge: plain text tag (no orange chip). */
 .route-number.sidebar-badge {
   font-weight: 700;
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   color: var(--ui-content-primary);
   margin-top: 2px;
   flex-shrink: 0;
@@ -495,44 +480,51 @@ body.modal-open { overflow: hidden; }
    vermelha e da verde. A faixa do título cresce junto (ver o cabeçalho dos
    modais abaixo). */
 @media (pointer: coarse) {
-  .close-dot, .maximize-dot { width: 24px; height: 24px; }
-  .close-dot::after, .maximize-dot::after { opacity: 1; }
-  .close-dot::after { font-size: 18px; }
-  .maximize-dot::after { font-size: 14px; }
-  .close-dot::before, .maximize-dot::before {
-    content: ""; position: absolute; inset: -10px; border-radius: 50%;
+  /* No toque a folha tem UM padrão: alça no topo, título, ✕ de 44px à direita.
+     (As bolinhas de semáforo são um idioma de desktop: 13px, glifo só no hover.)
+     O ✕ é o MESMO botão .close-dot — muda só a roupa. */
+  .close-dot, .maximize-dot {
+    width: 44px; height: 44px;
+    border: 0; border-radius: var(--ui-radius-control);
+    background: none; box-shadow: none;
   }
+  .close-dot:hover, .maximize-dot:hover { background: none; }
+  .close-dot::after, .maximize-dot::after {
+    opacity: 1; font-weight: 400; text-shadow: none;
+    color: var(--ui-content-primary);
+  }
+  .close-dot::after { font-size: 30px; }
+  .maximize-dot::after { font-size: 20px; }
   .modal-content > .close-dot,
   .layer-panel > .close-dot,
-  .sidebar > .close-dot { top: 8px; left: 10px; }
-  .modal-content > .maximize-dot { top: 8px; left: 54px; }
-  .sidebar { padding-top: 40px; }   /* faixa da bolinha (era 30px) */
-  /* Folhas que ROLAM: a bolinha (1º filho — makeCloseDot entra com prepend)
-     gruda no topo em vez de subir junto com o conteúdo, que era o jeito de
-     "perdê-la" num QR/Ajuda/rota comprida. Em fluxo com margem negativa (não
-     empurra o conteúdo) e sticky. As folhas de iframe não rolam: seguem
-     absolutas. */
+  .sidebar > .close-dot { top: 0; left: auto; right: 2px; }
+  .modal-content > .maximize-dot { top: 0; left: auto; right: 46px; }
+  .sidebar { padding-top: 48px; }   /* faixa da alça + ✕ */
+  /* Folhas que ROLAM: o ✕ (1º filho — makeCloseDot entra com prepend) gruda no
+     topo em vez de subir junto com o conteúdo, que era o jeito de "perdê-lo"
+     num QR/Ajuda/rota comprida. Em fluxo com margem negativa (não empurra o
+     conteúdo) e sticky. As folhas de iframe não rolam: seguem absolutas. */
   .modal-content:not(.upload-modal-content) > .close-dot:first-child,
   .modal-content:not(.upload-modal-content) > .close-dot:first-child + .maximize-dot {
     position: sticky;
     display: block;
-    left: auto;
-    margin: 8px 0 -32px 10px;
+    top: 0;
+    left: auto; right: auto;
+    margin: 0 2px -44px auto;
   }
   .modal-content:not(.upload-modal-content) > .close-dot:first-child + .maximize-dot {
-    margin-left: 54px;
+    margin-right: 46px;
   }
-  /* Sidebar de rotas: ela mesma rola (lista comprida) — a bolinha gruda no
-     topo em vez de sumir junto. Em fluxo, puxada pra faixa de 40px do topo. */
+  /* Sidebar de passeios: ela mesma rola (lista comprida) — o ✕ gruda no topo.
+     O sticky conta a partir da borda do CONTEÚDO do contêiner que rola (o
+     padding de cima entra na conta, no Blink e no WebKit): -48px o deixa na
+     borda da folha. */
   .sidebar > .close-dot:first-child {
     position: sticky;
     display: block;
-    /* O sticky conta a partir da borda do CONTEÚDO do contêiner que rola (os
-       40px de padding de cima entram na conta, no Blink e no WebKit): -32px
-       deixa a bolinha a 8px da borda, como antes. */
-    top: -32px;
-    left: auto;
-    margin: -32px 0 8px -6px;
+    top: -48px;
+    left: auto; right: auto;
+    margin: -48px -14px 4px auto;
   }
 }
 
@@ -629,7 +621,7 @@ body.modal-open { overflow: hidden; }
 }
 .modal-content header h2 {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   font-weight: 600;
   letter-spacing: 0.2px;
   color: var(--ui-content-muted);
@@ -641,18 +633,22 @@ body.modal-open { overflow: hidden; }
 /* Faixa do título no toque: 40px, pra caber as bolinhas de 24px (+ área de
    toque) sem cobrir o começo do conteúdo — ver "Bolinhas no toque" acima. */
 @media (pointer: coarse) {
-  .modal-content header { height: 40px; padding-left: 42px; }
-  .modal-content header h2 { font-size: 13px; }
+  .modal-content header { height: 48px; padding: 6px 52px 0 16px; }
+  .modal-content header h2 {
+    font: 600 var(--ui-text-lead)/1.1 var(--ui-font-display);
+    letter-spacing: 0;
+    color: var(--ui-content-primary);
+  }
   #imagens-modal .modal-content header,
   #censo-modal .modal-content header,
   #upload-modal .modal-content header,
   #tour-modal .modal-content header,
-  #route-modal .modal-content header { padding-left: 86px; }
-  .modal-content > header + *:not(iframe) { padding-top: 40px; }
-  .upload-modal-content { padding-top: 40px; }
-  .upload-modal-content.maximized { padding-top: calc(40px + env(safe-area-inset-top, 0px)); }
+  #route-modal .modal-content header { padding-left: 16px; padding-right: 96px; }
+  .modal-content > header + *:not(iframe) { padding-top: 48px; }
+  .upload-modal-content { padding-top: 48px; }
+  .upload-modal-content.maximized { padding-top: calc(48px + env(safe-area-inset-top, 0px)); }
   #route-modal .modal-content.maximized > .route-modal-body {
-    padding-top: calc(40px + env(safe-area-inset-top, 0px));
+    padding-top: calc(48px + env(safe-area-inset-top, 0px));
   }
 }
 
@@ -700,7 +696,7 @@ body.modal-open { overflow: hidden; }
 .range-value {
   color: var(--ui-content-primary);
   font-variant-numeric: tabular-nums;
-  font-size: 11px;
+  font-size: var(--ui-text-small);
   white-space: nowrap;
 }
 .range-value.clickable-date {
@@ -877,11 +873,14 @@ body.modal-open { overflow: hidden; }
 
 /* ─── Mobile / narrow viewport (drawer sidebar, wrapping topbar) ─────────── */
 @media (max-width: 760px) {
+  /* No celular a navegação fica EMBAIXO, ao alcance do polegar: o mapa sobe
+     até o topo da tela e a barra (a mesma .topbar) ocupa a última linha. */
   body {
     grid-template-columns: 1fr;
+    grid-template-rows: 1fr auto;
     grid-template-areas:
-      "topbar"
-      "map";
+      "map"
+      "topbar";
   }
 
   /* Sidebar como bottom-sheet no mobile: sobe do rodapé do mapa em vez de
@@ -896,9 +895,9 @@ body.modal-open { overflow: hidden; }
     bottom: 0;
     top: auto;
     width: auto;
-    max-height: 40vh;
+    max-height: 62vh;                /* Passeios é um destino: mais que as 4 linhas dos 40vh */
     transform: translateY(100%);
-    transition: transform 0.22s ease;
+    transition: transform var(--ui-motion-slow) var(--ui-motion-ease);
     z-index: var(--ui-layer-sheet);
     box-shadow: 0 -2px 18px var(--ui-shadow-color-panel);
     border-left: none;
@@ -911,17 +910,51 @@ body.modal-open { overflow: hidden; }
   body.sidebar-open .sidebar { transform: translateY(0); }
 
   .topbar {
-    padding: 6px 10px;
-    gap: 6px;
+    padding: 0;
+    gap: 0;
+    border-bottom: none;
+    border-top: 1px solid var(--ui-border-default);
   }
-  /* No celular o título ocupa a linha inteira (flex-basis 100%) e fica
-     centralizado na barra — não só quando embrulha (ver updateTitleAlignment). */
-  .topbar h1 { font-size: 12px; line-height: 1.2; justify-content: center; text-align: center; }
-  .topbar .title { padding: 4px 6px; flex: 1 1 100%; }
-  .title-icon { width: 30px; height: 30px; }
-
-  /* Mobile-friendly button heights — at least ~36 px tall for thumbs. */
-  .topbar button { min-height: 34px; padding: 6px 10px; font-size: 12px; }
+  /* O logo sai da barra (ela é só navegação): a tela de início reabre por
+     Mais › Tela de início. */
+  .topbar .title { display: none; }
+  .topbar-actions {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0;
+  }
+  .topbar-actions .nav-item {
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    min-height: 56px;
+    padding: 6px 2px;
+    border-radius: 0;
+    font-size: var(--ui-text-small);
+    font-weight: 400;
+  }
+  .topbar-actions .nav-item .icon { width: 24px; height: 24px; }
+  .topbar-actions .nav-item[aria-pressed="true"] { background: none; font-weight: 700; }
+  /* "+ Novo": botão flutuante no canto do mapa, acima da barra. Some no editor
+     de traçado (a barra de edição ocupa o pé do mapa) e com a barra recolhida. */
+  .topbar-actions .nav-novo {
+    position: fixed;
+    right: calc(12px + env(safe-area-inset-right, 0px));
+    bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+    width: 52px;
+    height: 52px;
+    min-height: 0;
+    padding: 0;
+    border-radius: var(--ui-radius-pill);
+    box-shadow: var(--ui-shadow-elevated);
+    z-index: var(--ui-layer-map-control);
+  }
+  .topbar-actions .nav-novo .tb-txt { display: none; }
+  .topbar-actions .nav-novo .icon { width: 26px; height: 26px; }
+  body.drawing .topbar-actions .nav-novo,
+  body.poster-mode .topbar-actions .nav-novo { display: none; }
+  /* Sem a barra em cima, os controles do mapa é que desviam do relógio/notch. */
+  .leaflet-top { padding-top: env(safe-area-inset-top, 0px); }
 
   /* Trace controls panel no mobile: ocupa toda a largura disponível, ancorado
      no rodapé do mapa (pra não brigar com os controles de zoom e o toggle do
@@ -941,7 +974,7 @@ body.modal-open { overflow: hidden; }
     padding: 6px;
     gap: 3px;
   }
-  body .trace-controls > *:not(.trace-metrics):not(.trace-toggle) { flex-shrink: 0; }
+  body .trace-controls > *:not(.trace-readout):not(.trace-profile):not(.trace-toggle):not(.trace-info) { flex-shrink: 0; }
   /* Seletor de roteamento: único item que cresce, preenchendo o espaço que
      sobra na 1ª linha (até o botão Ver) sem quebrar a linha — os outros itens
      têm flex-shrink:0 (tamanho fixo), então o crescimento só consome espaço
@@ -958,14 +991,14 @@ body.modal-open { overflow: hidden; }
   .trace-controls button {
     min-height: 28px;
     padding: 3px 6px;
-    font-size: 11px;
+    font-size: var(--ui-text-small);
   }
   .trace-controls .trace-toggle { padding: 0 2px; }
   /* Preenche a largura do próprio .trace-toggle (que agora cresce pra ocupar
      o espaço ocioso da linha — ver regra acima); o texto da opção trunca com
      reticências quando não cabe. */
   .trace-controls .trace-toggle select {
-    font-size: 8px;
+    font-size: var(--ui-text-small);
     padding: 2px 4px;
     width: 100%;
     max-width: none;
@@ -977,7 +1010,7 @@ body.modal-open { overflow: hidden; }
     padding-left: 4px;
   }
   .trace-metrics {
-    font-size: 11px;
+    font-size: var(--ui-text-small);
     padding: 0;
   }
   .trace-metrics { border-left: none; padding-left: 0; flex: 1 1 0; min-width: 0; text-align: center; }
@@ -1001,12 +1034,12 @@ body.modal-open { overflow: hidden; }
     max-height: 40vh;
     overflow-y: auto;
     margin: 0 !important;          /* sobrescreve spacing do .leaflet-bar */
-    font-size: 11px;
+    font-size: var(--ui-text-small);
     border-radius: 12px 12px 0 0;
     border: 1px solid var(--ui-border-default);
     border-bottom: none;
     transform: translateY(100%);
-    transition: transform 0.22s ease;
+    transition: transform var(--ui-motion-slow) var(--ui-motion-ease);
     z-index: var(--ui-layer-sheet);
     /* A última linha (↺ Ordem padrão) fora da faixa do indicador de início. */
     padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
@@ -1017,7 +1050,6 @@ body.modal-open { overflow: hidden; }
     display: block !important;
     transform: translateY(100%);
   }
-  .layer-row { grid-template-columns: auto minmax(100px, max-content) 1fr 30px; }
 
   /* Modais (Enviar, Ajustes, Ajuda, photo-fallback) viram bottom-sheet —
      slidam de baixo, sem escurecer o que fica atrás. O overlay segue
@@ -1084,7 +1116,7 @@ body.modal-open { overflow: hidden; }
     margin-top: -30px;
     padding-top: 12px;
     text-align: center;
-    font-size: 12px;
+    font-size: var(--ui-text-small);
     font-weight: 600;
     color: var(--ui-content-muted);
     background: linear-gradient(var(--ui-surface-fade), var(--ui-surface-panel) 65%);
@@ -1225,12 +1257,13 @@ body.modal-open { overflow: hidden; }
     padding-left: max(14px, env(safe-area-inset-left));
     padding-right: max(14px, env(safe-area-inset-right));
   }
-  /* Vem depois das regras do celular e as atropelava: a barra ficava com 14px
-     de cada lado no lugar dos 6px pensados pra caber os botões numa linha. */
+  /* Vem depois das regras do celular e as atropelava. No celular a barra é a
+     de baixo: sem folga em cima, só as laterais do notch em paisagem. */
   @media (max-width: 760px) {
     .topbar {
-      padding-left: max(6px, env(safe-area-inset-left));
-      padding-right: max(6px, env(safe-area-inset-right));
+      padding-top: 0;
+      padding-left: env(safe-area-inset-left);
+      padding-right: env(safe-area-inset-right);
     }
   }
 }
@@ -1241,7 +1274,7 @@ body.modal-open { overflow: hidden; }
   color: var(--ui-accent-default);
   border-radius: 4px;
   padding: 2px 8px;
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   font-weight: 500;
   cursor: pointer;
 }
@@ -1262,7 +1295,7 @@ body.modal-open { overflow: hidden; }
   z-index: var(--ui-layer-tooltip);
   pointer-events: none;
   max-width: 280px;
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   line-height: 1.35;
 }
 .route-tooltip[hidden] { display: none; }
@@ -1271,7 +1304,7 @@ body.modal-open { overflow: hidden; }
   font-size: 13px;
   margin-bottom: 2px;
 }
-.route-tooltip .rt-meta { color: var(--ui-content-muted); font-size: 11px; }
+.route-tooltip .rt-meta { color: var(--ui-content-muted); font-size: var(--ui-text-small); }
 .route-tooltip .rt-stats {
   margin-top: 4px;
   font-variant-numeric: tabular-nums;
@@ -1421,12 +1454,12 @@ body.layers-hidden .layer-panel { display: none; }
 }
 .qr-body .muted {
   color: var(--ui-status-error);
-  font-size: 11px;
+  font-size: var(--ui-text-small);
   margin: 0;
   line-height: 1.4;
 }
-.qr-url-row { display: grid; gap: 4px; font-size: 12px; }
-.qr-url-row span { color: var(--ui-content-muted); font-size: 11px; }
+.qr-url-row { display: grid; gap: 4px; font-size: var(--ui-text-small); }
+.qr-url-row span { color: var(--ui-content-muted); font-size: var(--ui-text-small); }
 .qr-url-row input[type="text"] {
   background: var(--ui-surface-control);
   color: var(--ui-content-primary);
@@ -1434,7 +1467,7 @@ body.layers-hidden .layer-panel { display: none; }
   border-radius: 4px;
   padding: 6px 8px;
   font: inherit;
-  font-size: 11px;
+  font-size: var(--ui-text-small);
   font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 .qr-actions {
@@ -1450,7 +1483,7 @@ body.layers-hidden .layer-panel { display: none; }
   border-radius: 5px;
   padding: 6px 10px;
   font: inherit;
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   cursor: pointer;
 }
 .qr-actions button:hover {
@@ -1466,7 +1499,7 @@ body.layers-hidden .layer-panel { display: none; }
 }
 .save-body { padding: 14px 16px 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .save-row { display: grid; gap: 6px; font-size: 13px; }
-.save-row span { color: var(--ui-content-muted); font-size: 12px; }
+.save-row span { color: var(--ui-content-muted); font-size: var(--ui-text-small); }
 .save-row input[type="text"] {
   background: var(--ui-surface-control);
   color: var(--ui-content-primary);
@@ -1478,13 +1511,13 @@ body.layers-hidden .layer-panel { display: none; }
   width: 100%;
   box-sizing: border-box;
 }
-.save-body .muted { color: var(--ui-content-muted); font-size: 12px; margin: 0; }
+.save-body .muted { color: var(--ui-content-muted); font-size: var(--ui-text-small); margin: 0; }
 .save-body .muted code {
   background: var(--ui-surface-control);
   border: 1px solid var(--ui-border-default);
   border-radius: 3px;
   padding: 1px 5px;
-  font-size: 11px;
+  font-size: var(--ui-text-small);
   overflow-wrap: anywhere;
 }
 .save-actions {
@@ -1495,13 +1528,6 @@ body.layers-hidden .layer-panel { display: none; }
   margin-top: 4px;
 }
 .save-actions button:disabled { opacity: 0.55; cursor: progress; }
-/* Celular: duas linhas de alvos ≥ 40 px — Cancelar/Copiar link/QR em cima,
-   ☁ Salvar no servidor + ⤓ Exportar GPX (as ações principais) embaixo. */
-@media (max-width: 600px) {
-  .save-actions button { flex: 1 1 26%; min-height: 40px; white-space: normal; line-height: 1.2; }
-  .save-actions #save-server,
-  .save-actions #save-confirm { flex: 1 1 40%; }
-}
 .save-actions button:not(.primary-btn) {
   background: transparent;
   color: var(--ui-content-muted);
@@ -1509,7 +1535,7 @@ body.layers-hidden .layer-panel { display: none; }
   border-radius: 5px;
   padding: 7px 12px;
   font: inherit;
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   cursor: pointer;
 }
 .save-actions button:not(.primary-btn):hover { color: var(--ui-content-primary); }
@@ -1600,7 +1626,7 @@ body.layers-hidden .layer-panel { display: none; }
   place-items: center;
   aspect-ratio: 100 / 64;
   color: var(--ui-content-muted);
-  font-size: 11px;
+  font-size: var(--ui-text-small);
 }
 .saved-route-name {
   font-size: 13px;
@@ -1609,7 +1635,7 @@ body.layers-hidden .layer-panel { display: none; }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.saved-route-stats { font-size: 11px; color: var(--ui-content-muted); }
+.saved-route-stats { font-size: var(--ui-text-small); color: var(--ui-content-muted); }
 /* Os botões dividem a largura do card por igual e, se nem assim couberem
    (card de celular estreito), quebram de linha — nunca saem do card. */
 .saved-route-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
@@ -1625,7 +1651,7 @@ body.layers-hidden .layer-panel { display: none; }
   border-radius: 5px;
   padding: 5px 8px;
   font: inherit;
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   cursor: pointer;
 }
 .saved-route-actions button .icon { width: 16px; height: 16px; }
@@ -1681,7 +1707,7 @@ body.drawing .draft-line:active { cursor: grabbing; }
   border: 1px solid var(--ui-border-default);
   border-radius: 7px;
   box-shadow: var(--ui-shadow-elevated);
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   max-width: calc(100vw - 280px); /* leave room for the layer panel */
 }
 .trace-controls[hidden] { display: none; }
@@ -1692,7 +1718,7 @@ body.drawing .draft-line:active { cursor: grabbing; }
   border: 1px solid var(--ui-border-default);
   border-radius: 4px;
   padding: 3px 8px;
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   font-weight: 600;
   cursor: pointer;
 }
@@ -1767,7 +1793,7 @@ body.drawing .draft-line:active { cursor: grabbing; }
   border: 1px solid var(--ui-border-default);
   border-radius: 7px;
   box-shadow: var(--ui-shadow-elevated);
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   line-height: 1.4;
   text-align: left;
 }
@@ -1783,7 +1809,7 @@ body.drawing .draft-line:active { cursor: grabbing; }
 .trace-legend dt { font-weight: 600; white-space: nowrap; }
 .trace-legend dd { margin: 0; color: var(--ui-content-muted); }
 .trace-info-sub { margin: 10px 0 4px; font-weight: 600; }
-.trace-metrics-detail { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 11px; color: var(--ui-content-primary); }
+.trace-metrics-detail { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: var(--ui-text-small); color: var(--ui-content-primary); }
 /* iPad RETRATO: mantém os rótulos, mas joga as MÉTRICAS pra 2ª linha (na 1ª
    linha elas estouravam a barra). */
 @media (orientation: portrait) and (min-width: 601px) and (max-width: 1024px) {
@@ -1828,7 +1854,7 @@ body.trace-preview .tp-label { display: none !important; }
   border: 1px solid var(--ui-border-default);
   border-radius: 7px;
   box-shadow: var(--ui-shadow-elevated);
-  font-size: 12px;
+  font-size: var(--ui-text-small);
 }
 .geo-search-panel[hidden] { display: none; }
 .geo-search-row { display: flex; align-items: center; gap: 6px; }
@@ -1842,7 +1868,7 @@ body.trace-preview .tp-label { display: none !important; }
   border: 1px solid var(--ui-border-default);
   border-radius: 4px;
   font: inherit;
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   line-height: 1;
   cursor: pointer;
 }
@@ -1883,9 +1909,9 @@ body.trace-preview .tp-label { display: none !important; }
   background: var(--ui-state-hover);
 }
 .geo-search-label { font-weight: 600; }
-.geo-search-detail { opacity: 0.7; font-size: 11px; }
+.geo-search-detail { opacity: 0.7; font-size: var(--ui-text-small); }
 .geo-search-status { margin: 6px 2px 2px; opacity: 0.8; }
-.geo-search-attrib { margin: 6px 2px 0; font-size: 10px; opacity: 0.6; }
+.geo-search-attrib { margin: 6px 2px 0; font-size: var(--ui-text-small); opacity: 0.6; }
 .geo-search-attrib a { color: inherit; }
 /* Popup do pino temporário (resultado escolhido fora do editor). */
 .geo-search-popup {
@@ -1900,7 +1926,7 @@ body.trace-preview .tp-label { display: none !important; }
   border: 1px solid var(--ui-border-default);
   border-radius: 4px;
   padding: 4px 8px;
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   font-weight: 600;
   cursor: pointer;
 }
@@ -1912,7 +1938,7 @@ body.trace-preview .tp-label { display: none !important; }
   color: var(--ui-content-primary);
   font-variant-numeric: tabular-nums;
   padding: 0 3px;
-  font-size: 11px;
+  font-size: var(--ui-text-small);
   border-left: 1px solid var(--ui-border-default);
   padding-left: 8px;
 }
@@ -1920,7 +1946,7 @@ body.trace-preview .tp-label { display: none !important; }
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 11px;
+  font-size: var(--ui-text-small);
   color: var(--ui-content-muted);
   cursor: pointer;
   user-select: none;
@@ -1938,7 +1964,7 @@ body.trace-preview .tp-label { display: none !important; }
   border-radius: 4px;
   padding: 3px 6px;
   font: inherit;
-  font-size: 8px;
+  font-size: var(--ui-text-small);
 }
 /* No toque, 8 px era ilegível (e < 16 px faz o iOS dar zoom ao focar). */
 @media (pointer: coarse) {
@@ -1951,7 +1977,7 @@ body.trace-preview .tp-label { display: none !important; }
   border: 1px solid var(--ui-border-default);
   border-radius: 5px;
   padding: 5px 10px;
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   cursor: pointer;
 }
 .params-btn:hover {
@@ -1968,7 +1994,7 @@ body.trace-preview .tp-label { display: none !important; }
 }
 .params-body .muted {
   color: var(--ui-content-muted);
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   margin: 0 0 8px 0;
   line-height: 1.45;
 }
@@ -1979,7 +2005,7 @@ body.trace-preview .tp-label { display: none !important; }
   border: none;
   color: var(--ui-accent-default);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   padding: 8px 0;
   cursor: pointer;
 }
@@ -1988,7 +2014,7 @@ body.trace-preview .tp-label { display: none !important; }
   display: block;
   margin: -4px 0 4px;
   color: var(--ui-content-muted);
-  font-size: 11px;
+  font-size: var(--ui-text-small);
   line-height: 1.4;
 }
 .param-row {
@@ -2006,7 +2032,7 @@ body.trace-preview .tp-label { display: none !important; }
   align-items: baseline;
   gap: 4px;
   color: var(--ui-content-muted);
-  font-size: 12px;
+  font-size: var(--ui-text-small);
 }
 .param-input input[type="number"] {
   width: 80px;
@@ -2040,7 +2066,7 @@ body.trace-preview .tp-label { display: none !important; }
   border-radius: 5px;
   padding: 6px 12px;
   font: inherit;
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   cursor: pointer;
 }
 .params-actions button:not(.linkbtn):hover {
@@ -2062,7 +2088,7 @@ body.trace-preview .tp-label { display: none !important; }
   border-radius: 5px;
   padding: 7px 12px;
   font: inherit;
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   cursor: pointer;
   margin: 2px 0 4px;
 }
@@ -2088,7 +2114,7 @@ body.trace-preview .tp-label { display: none !important; }
   gap: 8px;
 }
 .ds-status {
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   max-width: 60%;
   text-align: right;
   overflow: hidden;
@@ -2108,7 +2134,7 @@ body.trace-preview .tp-label { display: none !important; }
   border-radius: 5px;
   padding: 6px 12px;
   font: inherit;
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   cursor: pointer;
 }
 .ds-custom-actions button:not(.linkbtn):hover {
@@ -2121,7 +2147,7 @@ body.trace-preview .tp-label { display: none !important; }
   border: 1px solid var(--ui-border-default);
   border-radius: 3px;
   padding: 0 3px;
-  font-size: 11px;
+  font-size: var(--ui-text-small);
 }
 
 /* Combined layer panel: visibility toggles + per-layer opacity sliders. */
@@ -2133,8 +2159,8 @@ body.trace-preview .tp-label { display: none !important; }
   border-radius: 6px;
   padding: 24px 8px 6px;           /* faixa superior reservada pra bolinha */
   box-shadow: 0 1px 4px var(--ui-shadow-color-control);
-  font-size: 11px;
-  min-width: 240px;
+  font-size: var(--ui-text-small);
+  min-width: 280px;
   /* Nunca mais alto que o mapa: num iPhone em paisagem (844px → layout de
      desktop) o mapa tem ~250-330px e o painel ~460px — as últimas linhas
      (mapas base, Imagens, Pessoas ao vivo…) ficavam cortadas, sem rolagem. O %
@@ -2152,7 +2178,7 @@ body.trace-preview .tp-label { display: none !important; }
   display: flex;
   align-items: center;
   padding: 0 8px 0 30px;           /* 30px à esquerda livram a bolinha */
-  font-size: 11px;
+  font-size: var(--ui-text-small);
   font-weight: 600;
   letter-spacing: 0.2px;
   color: var(--ui-content-muted);
@@ -2170,7 +2196,7 @@ body.trace-preview .tp-label { display: none !important; }
   align-items: center;
   gap: 4px;
   min-height: 22px;
-  font-size: 11px;
+  font-size: var(--ui-text-small);
   font-weight: 600;
   color: var(--ui-content-muted);
   cursor: pointer;
@@ -2196,51 +2222,68 @@ body.trace-preview .tp-label { display: none !important; }
 .layer-panel.is-ordering .layer-group { display: none; }
 .layer-row {
   display: grid;
-  /* [botões] [rótulo] [slider] [valor%]. A coluna de botões é o mini-grid
-     .layer-btns (largura FIXA) — assim todo checkbox cai no mesmo x, mesmo
-     quando a linha tem mais/menos botões. As duas últimas colunas ficam
-     vazias nas camadas noOpacity. */
-  grid-template-columns: auto minmax(110px, max-content) 1fr 28px;
+  /* [rótulo] [opacidade] [⋯] — e o slider, numa 2ª linha, só na camada que a
+     pessoa está ajustando (.is-adjusting). No modo Ordenar: [▲▼] [rótulo]. */
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: 4px;
-  margin: 2px 0;
-  font-size: 10px;
+  gap: 2px 6px;
+  margin: 1px 0;
+  font-size: var(--ui-text-small);
 }
-/* Mini-grid de botões da linha: col1=funil (só em "Imagens")  col2=ação.
-   Colunas reservadas mesmo vazias → checkboxes alinhados. No modo Ordenar são
-   três: ▲ ▼ ação. */
-.layer-btns {
+.layer-row > label { grid-column: 1; }
+.layer-row > .opacity-value { grid-column: 2; }
+.layer-row > .layer-more { grid-column: 3; }
+.layer-panel.is-ordering .layer-row { grid-template-columns: auto minmax(0, 1fr); }
+.layer-panel.is-ordering .layer-row > label { grid-column: 2; }
+.layer-panel.is-ordering .layer-row > .opacity-value,
+.layer-panel.is-ordering .layer-row > .layer-more,
+.layer-panel.is-ordering .layer-row > .opacity-slider { display: none; }
+/* Botões antigos da linha: as setas ▲▼ só no modo Ordenar; as ações (funil,
+   lista, animação, configurar…) ficam no DOM mas escondidas — o menu ⋯ as
+   dispara e é delas o estado (aria-pressed) que o app lê. */
+.layer-btns { display: none; }
+.layer-btns .layer-action { display: none; }
+.layer-panel.is-ordering .layer-btns {
   display: grid;
-  grid-template-columns: 18px 18px;
+  grid-template-columns: repeat(2, 18px);
   grid-auto-rows: 18px;
   gap: 1px 2px;
   align-items: center;
   justify-items: center;
 }
-.layer-btns .btn-up, .layer-btns .btn-down { display: none; }
-.layer-btns .btn-filter { grid-column: 1; grid-row: 1; }
-.layer-btns .btn-action { grid-column: 2; grid-row: 1; }
-.layer-panel.is-ordering .layer-btns { grid-template-columns: repeat(3, 18px); }
-.layer-panel.is-ordering .layer-btns .btn-up,
-.layer-panel.is-ordering .layer-btns .btn-down { display: flex; }
-.layer-panel.is-ordering .layer-btns .btn-up { grid-column: 1; grid-row: 1; }
-.layer-panel.is-ordering .layer-btns .btn-down { grid-column: 2; grid-row: 1; }
-.layer-panel.is-ordering .layer-btns .btn-action { grid-column: 3; grid-row: 1; }
 .layer-btns button {
   width: 18px; height: 18px; padding: 0;
   display: flex; align-items: center; justify-content: center;
   background: transparent; color: var(--ui-content-primary);
   border: 1px solid var(--ui-border-default); border-radius: 3px;
-  font-size: 11px; line-height: 1; cursor: pointer;
+  font-size: var(--ui-text-small); line-height: 1; cursor: pointer;
 }
 .layer-btns .icon { display: block; width: 12px; height: 12px; }
 .layer-btns button:hover:not(:disabled) { border-color: var(--ui-accent-default); color: var(--ui-accent-default); }
 .layer-btns button:disabled { opacity: 0.3; cursor: default; }
-.layer-btns button[aria-pressed="true"] { border-color: var(--ui-accent-default); color: var(--ui-accent-default); }
-/* Funil (filtro de imagens): laranja SÓ com o popover aberto; azul-ciano claro
-   quando há um filtro customizado aplicado (≠ Padrão/Todas). */
-.layer-btns .layer-filter-toggle[aria-expanded="true"] { border-color: var(--ui-accent-default); color: var(--ui-accent-default); }
-.layer-btns .layer-filter-toggle.is-custom { border-color: var(--ui-state-filter-active); color: var(--ui-state-filter-active); }
+/* ⋯ da linha: as ações com nome. O pontinho avisa que uma está ligada. */
+.layer-more {
+  position: relative;
+  width: 24px; height: 24px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: transparent; color: var(--ui-content-muted);
+  border: 0; border-radius: var(--ui-radius-small);
+  cursor: pointer;
+}
+.layer-more .icon { width: 16px; height: 16px; }
+.layer-more:hover, .layer-more[aria-expanded="true"] { background: var(--ui-state-hover); color: var(--ui-accent-default); }
+.layer-more.is-active::after {
+  content: '';
+  position: absolute; top: 2px; right: 2px;
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--ui-accent-default);
+}
+/* Quem está transmitindo vê isso escrito na linha, não só num ícone aceso. */
+.layer-row:has(#share-loc-btn[aria-pressed="true"]) > label > span::after {
+  content: ' · você está no mapa';
+  color: var(--ui-accent-default);
+  font-weight: 700;
+}
 /* Linha "Rota destacada" só aparece quando há um destaque ativo. */
 .layer-row-hidden { display: none !important; }
 .layer-row label {
@@ -2259,15 +2302,58 @@ body.trace-preview .tp-label { display: none !important; }
   accent-color: var(--ui-accent-default);
 }
 .layer-row .opacity-slider {
+  display: none;
+  grid-column: 1 / -1;
   width: 100%;
+  margin: 2px 0 6px;
   accent-color: var(--ui-accent-default);
 }
+.layer-row.is-adjusting .opacity-slider { display: block; }
 .layer-row .opacity-value {
+  min-width: 44px;
+  padding: 2px 6px;
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius-pill);
+  background: transparent;
   color: var(--ui-content-muted);
   font-variant-numeric: tabular-nums;
   text-align: right;
-  font-size: 10px;
+  font-size: var(--ui-text-small);
+  cursor: pointer;
 }
+.layer-row .opacity-value:hover,
+.layer-row.is-adjusting .opacity-value { border-color: var(--ui-accent-default); color: var(--ui-accent-default); }
+/* Camada desligada: a opacidade dela não interessa agora. */
+.layer-row:not(:has(label input:checked)):not(.is-adjusting) .opacity-value { visibility: hidden; }
+/* Cenas: quatro mapas prontos no alto do painel. */
+.layer-scenes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 2px 0 8px;
+}
+.layer-scenes button {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2px;
+  min-height: 48px;
+  padding: 6px 2px;
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-control);
+  background: var(--ui-surface-control);
+  color: var(--ui-content-primary);
+  font-size: var(--ui-text-small);
+  font-weight: 700;
+  cursor: pointer;
+}
+.layer-scenes .icon { width: 18px; height: 18px; color: var(--ui-accent-default); }
+.layer-scenes button:hover { border-color: var(--ui-accent-default); }
+.layer-scenes button[aria-pressed="true"] {
+  border-color: var(--ui-accent-default);
+  background: var(--ui-accent-default);
+  color: var(--ui-content-on-color);
+}
+.layer-scenes button[aria-pressed="true"] .icon { color: inherit; }
+.layer-panel.is-ordering .layer-scenes { display: none; }
 /* "↕ Ordenar camadas" e "↺ Ordem padrão" no rodapé do painel. */
 .layer-order-toggle,
 .layer-order-reset-inline {
@@ -2278,7 +2364,7 @@ body.trace-preview .tp-label { display: none !important; }
   color: var(--ui-content-muted);
   border: 1px solid var(--ui-border-default);
   border-radius: 4px;
-  font-size: 10px;
+  font-size: var(--ui-text-small);
   cursor: pointer;
 }
 .layer-order-toggle:hover,
@@ -2296,33 +2382,31 @@ body.trace-preview .tp-label { display: none !important; }
    texto de 13px; as setas ▲▼ só aparecem no modo "↕ Ordenar camadas"; e um
    "☰ Rotas" de tamanho de dedo na faixa do título. */
 @media (pointer: coarse) {
-  .layer-panel { padding-top: 40px; padding-left: 10px; padding-right: 10px; font-size: 13px; }
-  .layer-panel-title { height: 40px; padding-left: 44px; padding-right: 100px; font-size: 13px; }
+  .layer-panel { padding-top: 48px; padding-left: 12px; padding-right: 12px; font-size: 13px; }
+  .layer-panel-title { height: 44px; padding-left: 16px; padding-right: 56px; font-size: var(--ui-text-lead); color: var(--ui-content-primary); }
   .layer-group-title { min-height: 44px; font-size: 13px; gap: 8px; }
   .layer-group-chevron { width: 16px; height: 16px; }
   .layer-group-title::after { width: 8px; height: 8px; }
   .layer-group-body { padding-bottom: 8px; }
   .layer-row {
-    grid-template-columns: 40px minmax(0, max-content) minmax(72px, 1fr) 36px;
-    gap: 6px;
+    gap: 0 6px;
     min-height: 44px;
     margin: 0;
-    font-size: 13px;
+    font-size: var(--ui-text-label);
   }
+  .layer-row .opacity-value { min-width: 52px; min-height: 40px; }
+  .layer-more { width: 44px; height: 44px; }
+  .layer-more .icon { width: 20px; height: 20px; }
+  .layer-more.is-active::after { top: 8px; right: 8px; }
+  .layer-scenes button { min-height: 56px; }
   .layer-row label { align-items: center; gap: 8px; min-height: 40px; min-width: 0; }
   .layer-row label > span { overflow: hidden; text-overflow: ellipsis; }
   .layer-row label input[type="checkbox"] { width: 22px; height: 22px; margin: 0; flex: 0 0 auto; }
-  .layer-row .opacity-slider { height: 32px; margin: 0; }
-  .layer-row .opacity-value { font-size: 12px; }
-  /* Uma coluna de 40px: a ação da linha; o funil da linha "Imagens" desce pra
-     uma 2ª linha do mini-grid. Com "Ordenar", 3 colunas: ▲ ▼ ação. */
-  .layer-btns { grid-template-columns: 40px; grid-auto-rows: 40px; gap: 4px; }
+  .layer-row .opacity-slider { height: 32px; margin: 0 0 6px; }
+  /* Com "Ordenar": ▲ ▼ de tamanho de dedo. */
   .layer-btns button { width: 40px; height: 40px; font-size: 17px; border-radius: 8px; }
   .layer-btns .icon { width: 20px; height: 20px; }
-  .layer-btns .btn-action { grid-column: 1; grid-row: 1; }
-  .layer-btns .btn-filter { grid-column: 1; grid-row: 2; }
-  .layer-panel.is-ordering .layer-row { grid-template-columns: 128px minmax(0, max-content) minmax(60px, 1fr) 36px; }
-  .layer-panel.is-ordering .layer-btns { grid-template-columns: repeat(3, 40px); }
+  .layer-panel.is-ordering .layer-btns { grid-template-columns: repeat(2, 40px); grid-auto-rows: 40px; gap: 4px; }
   .layer-order-toggle { margin-top: 8px; color: var(--ui-content-primary); }
   .layer-order-toggle,
   .layer-order-reset-inline { min-height: 44px; font-size: 13px; border-radius: 8px; }
@@ -2390,7 +2474,7 @@ body.trace-preview .tp-label { display: none !important; }
   border: 1px solid var(--ui-border-default);
   border-radius: 3px;
   padding: 1px 5px;
-  font-size: 11px;
+  font-size: var(--ui-text-small);
 }
 .help-changelog {
   margin: 0 0 12px;
@@ -2401,7 +2485,7 @@ body.trace-preview .tp-label { display: none !important; }
 }
 .help-changelog summary {
   cursor: pointer;
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   text-transform: uppercase;
   letter-spacing: 0.5px;
   color: var(--ui-content-muted);
@@ -2411,7 +2495,7 @@ body.trace-preview .tp-label { display: none !important; }
 .help-changelog dl { margin: 6px 0 2px; }
 .help-changelog dt {
   font-weight: 600;
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   margin-top: 8px;
 }
 .help-changelog dd { margin: 2px 0 0 0; }
@@ -2420,7 +2504,7 @@ body.trace-preview .tp-label { display: none !important; }
   margin-top: 16px;
   padding-top: 10px;
   border-top: 1px solid var(--ui-border-default);
-  font-size: 11px;
+  font-size: var(--ui-text-small);
   color: var(--ui-content-muted);
   font-style: italic;
 }
@@ -2497,7 +2581,7 @@ body.trace-preview .tp-label { display: none !important; }
   border: 1px solid var(--ui-tooltip-border);
   border-radius: 4px;
   padding: 4px 8px;
-  font-size: 11px;
+  font-size: var(--ui-text-small);
   line-height: 1.35;
   white-space: nowrap;
   box-shadow: 0 2px 6px var(--ui-shadow-color-tooltip);
@@ -2507,7 +2591,7 @@ body.trace-preview .tp-label { display: none !important; }
 .osm-tip strong { color: var(--ui-tooltip-content); }
 
 /* Popup de linha/estação do metrô e trens. */
-.rail-popup { font-size: 12px; line-height: 1.4; }
+.rail-popup { font-size: var(--ui-text-small); line-height: 1.4; }
 .rail-popup .rail-row { margin-top: 3px; white-space: nowrap; }
 .rail-popup .rail-chip {
   display: inline-block; min-width: 1.6em; padding: 0 4px; margin-right: 5px;
@@ -2518,32 +2602,32 @@ body.trace-preview .tp-label { display: none !important; }
 .rail-popup .rail-bike { margin: 6px 0 4px; color: var(--ui-content-plain); }
 
 /* Popup de lugar do Onde comer (wiki). */
-.comer-popup { font-size: 12px; line-height: 1.4; }
+.comer-popup { font-size: var(--ui-text-small); line-height: 1.4; }
 .comer-popup p { margin: 5px 0 0; }
 .comer-popup .comer-reg, .comer-popup .comer-where { color: var(--ui-content-popup-soft); }
 .comer-popup .comer-bike { color: var(--ui-content-plain); }
-.comer-popup .comer-note { color: var(--ui-content-popup-note); font-size: 11px; }
+.comer-popup .comer-note { color: var(--ui-content-popup-note); font-size: var(--ui-text-small); }
 
 /* Bicicletários e paraciclos (ícones do busao.bicisampa.info). Sem sombra
    CSS nos ícones: o celular redesenha todos a cada pan/zoom. */
 .parking-icon { display: grid; place-items: center; }
 .parking-icon svg { display: block; overflow: visible; }
-.parking-popup { font-size: 12px; line-height: 1.4; }
+.parking-popup { font-size: var(--ui-text-small); line-height: 1.4; }
 .parking-popup p { margin: 5px 0 0; }
 .parking-popup .parking-facts, .parking-popup .parking-src { color: var(--ui-content-popup-soft); }
-.parking-popup .parking-src { font-size: 11px; }
+.parking-popup .parking-src { font-size: var(--ui-text-small); }
 .parking-popup .parking-dot {
   display: inline-block; width: 9px; height: 9px; margin-right: 5px;
   border-radius: 50%; vertical-align: -1px; box-shadow: 0 0 0 1px var(--map-parking-ink);
 }
 
 /* Popup de feição do OpenInfraMap (clique numa linha/estação/torre). */
-.oim-popup { font-size: 12px; line-height: 1.35; }
+.oim-popup { font-size: var(--ui-text-small); line-height: 1.35; }
 .oim-popup .oim-kind { color: var(--ui-content-popup-soft); font-style: italic; }
 .oim-popup table { border-collapse: collapse; margin-top: 4px; }
 .oim-popup th { text-align: left; font-weight: 600; padding: 1px 8px 1px 0; color: var(--ui-content-popup-heading); vertical-align: top; }
 .oim-popup td { padding: 1px 0; }
-.oim-popup .oim-osm { margin-top: 4px; font-size: 11px; }
+.oim-popup .oim-osm { margin-top: 4px; font-size: var(--ui-text-small); }
 
 /* Permanent name tooltip beside trackpoints / POIs. */
 .tp-label {
@@ -2552,7 +2636,7 @@ body.trace-preview .tp-label { display: none !important; }
   border: 1px solid var(--ui-tooltip-border);
   border-radius: 4px;
   padding: 2px 6px;
-  font-size: 11px;
+  font-size: var(--ui-text-small);
   font-weight: 600;
   white-space: nowrap;
   box-shadow: 0 1px 3px var(--ui-shadow-color-label);
@@ -2565,19 +2649,19 @@ body.trace-preview .tp-label { display: none !important; }
   display: grid;
   gap: 6px;
   min-width: 220px;
-  font-size: 12px;
+  font-size: var(--ui-text-small);
 }
 .tp-popup-body .tp-row { display: grid; gap: 3px; }
-.tp-popup-body .tp-row > span { color: var(--ui-content-muted); font-size: 11px; }
+.tp-popup-body .tp-row > span { color: var(--ui-content-muted); font-size: var(--ui-text-small); }
 /* O modo de roteamento do trecho que chega neste ponto (só leitura). */
-.tp-popup-body .tp-seg { margin: 0; color: var(--ui-content-muted); font-size: 11px; line-height: 1.35; }
+.tp-popup-body .tp-seg { margin: 0; color: var(--ui-content-muted); font-size: var(--ui-text-small); line-height: 1.35; }
 .tp-popup-body .tp-checkbox {
   display: flex;
   align-items: center;
   gap: 6px;
   margin-top: 2px;
 }
-.tp-popup-body .tp-checkbox > span { color: var(--ui-content-primary); font-size: 12px; }
+.tp-popup-body .tp-checkbox > span { color: var(--ui-content-primary); font-size: var(--ui-text-small); }
 .tp-popup-body input[type="text"],
 .tp-popup-body select {
   background: var(--ui-surface-control);
@@ -2586,7 +2670,7 @@ body.trace-preview .tp-label { display: none !important; }
   border-radius: 4px;
   padding: 4px 6px;
   font: inherit;
-  font-size: 12px;
+  font-size: var(--ui-text-small);
 }
 .tp-popup-body .tp-actions {
   display: flex;
@@ -2598,7 +2682,7 @@ body.trace-preview .tp-label { display: none !important; }
   color: var(--ui-status-error);
   border: none;
   cursor: pointer;
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   padding: 2px 4px;
 }
 .tp-popup-body .tp-delete:hover { text-decoration: underline; }
@@ -2798,7 +2882,7 @@ body.trace-preview .tp-label { display: none !important; }
   gap: 2px 8px;
   padding: 8px 10px 10px;
   margin: 0;
-  font-size: 11px;
+  font-size: var(--ui-text-small);
   line-height: 1.4;
 }
 /* Popup de FOTO: o painel de texto agora fica à esquerda (foto foi pra
@@ -2812,7 +2896,7 @@ body.trace-preview .tp-label { display: none !important; }
   color: var(--ui-content-muted);
   font-weight: 600;
   text-transform: uppercase;
-  font-size: 9px;
+  font-size: var(--ui-text-small);
   letter-spacing: .04em;
   padding-top: 2px;
 }
@@ -2822,7 +2906,7 @@ body.trace-preview .tp-label { display: none !important; }
   word-break: break-word;
 }
 .photo-popup .photo-details code {
-  font-size: 10px;
+  font-size: var(--ui-text-small);
   background: var(--ui-surface-neutral-soft);
   padding: 1px 4px;
   border-radius: 3px;
@@ -2836,7 +2920,7 @@ body.trace-preview .tp-label { display: none !important; }
   flex-wrap: wrap;
 }
 .photo-popup .photo-dl {
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   padding: 4px 8px;
   border-radius: 4px;
   background: var(--ui-surface-neutral-soft);
@@ -2845,12 +2929,12 @@ body.trace-preview .tp-label { display: none !important; }
   border: 1px solid var(--ui-border-neutral-soft);
 }
 .photo-popup .photo-dl:hover { background: var(--ui-surface-neutral-hover); }
-/* Fallback neutro pros botões de ação sem estilo próprio (Listas, Editar,
-   Ver grande, Compartilhar) — mesmo visual do .photo-dl, sem precisar
-   listar cada classe nova aqui. :not() exclui Excluir (que fica vermelho). */
-.photo-popup .photo-actions button:not(.photo-del):not(.video-del) {
+/* Botões de ação do popup (Ver grande, Compartilhar, ⋯ Gerenciar): neutros
+   por padrão; o primário leva a cor de destaque. Excluir não mora mais aqui —
+   está no menu do "⋯ Gerenciar", como texto vermelho. */
+.photo-popup .photo-actions button {
   font-family: inherit;
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   padding: 4px 8px;
   border-radius: 4px;
   background: var(--ui-surface-neutral-soft);
@@ -2858,26 +2942,46 @@ body.trace-preview .tp-label { display: none !important; }
   border: 1px solid var(--ui-border-neutral-soft);
   cursor: pointer;
 }
-.photo-popup .photo-actions button:not(.photo-del):not(.video-del):hover {
-  background: var(--ui-surface-neutral-hover);
+.photo-popup .photo-actions button:hover { background: var(--ui-surface-neutral-hover); }
+.photo-popup .photo-actions .icon { width: 16px; height: 16px; flex: none; }
+.photo-popup .photo-actions-lead { padding: 10px 10px 2px; gap: 8px; }
+.photo-popup:not(.video-popup) > .photo-actions-lead { padding-top: 28px; }
+.photo-popup:not(.video-popup) > .photo-actions-lead + .photo-details { padding-top: 8px; }
+.photo-popup .photo-actions-lead button {
+  flex: 1 1 0;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: var(--ui-text-label);
+  font-weight: 600;
+  border-radius: var(--ui-radius-control);
+  white-space: nowrap;
 }
-/* Excluir: red-orange pra destacar a ação destrutiva (e bate com a borda
-   dos markers de vídeo). Aplica tanto a `.photo-del` (imagem) quanto a
-   `.video-del` (clipe). */
-.photo-popup .photo-del,
-.photo-popup .video-del {
-  font-size: 12px;
-  padding: 4px 10px;
-  border-radius: 4px;
-  background: var(--ui-action-delete);
+.photo-popup .photo-actions-lead button.is-primary {
+  background: var(--ui-accent-default);
+  border-color: var(--ui-accent-default);
   color: var(--ui-content-on-color);
-  border: 1px solid var(--ui-action-delete);
-  cursor: pointer;
 }
-.photo-popup .photo-del:hover,
-.photo-popup .video-del:hover { background: var(--ui-action-delete-hover); border-color: var(--ui-action-delete-hover); }
-.photo-popup .photo-del:disabled,
-.photo-popup .video-del:disabled { opacity: .55; cursor: not-allowed; }
+.photo-popup .photo-actions-lead button.is-primary:hover { background: var(--ui-accent-hover); }
+.photo-popup .photo-actions-quiet { padding-top: 2px; }
+.photo-popup .photo-actions-quiet .photo-dl,
+.photo-popup .photo-actions-quiet button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+}
+.photo-popup .photo-tech { padding: 0 10px 4px; font-size: var(--ui-text-small); }
+.photo-popup .photo-tech summary { cursor: pointer; color: var(--ui-content-muted); padding: 6px 0; }
+.photo-popup .photo-tech .photo-details { padding: 2px 0 4px; }
+@media (pointer: coarse) {
+  .photo-popup .photo-actions-lead button { min-height: var(--ui-target-min); }
+  .photo-popup .photo-actions-quiet .photo-dl,
+  .photo-popup .photo-actions-quiet button { min-height: var(--ui-target-min); padding: 4px 12px; }
+  .photo-popup .photo-tech summary { padding: 12px 0; }
+}
 
 /* Video popup: layout em coluna única, vídeo ocupando toda a largura
    (override do grid de 2 colunas usado pra fotos). Sem ele, o <video>
@@ -2909,12 +3013,12 @@ body.trace-preview .tp-label { display: none !important; }
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   color: var(--ui-content-muted);
   margin: 4px 0 6px;
 }
 .route-photos-dl { display: inline-flex; gap: 8px; }
-.route-photos-dl button { font-size: 12px; }
+.route-photos-dl button { font-size: var(--ui-text-small); }
 .route-photos-strip {
   display: flex;
   flex-wrap: wrap;
@@ -2962,7 +3066,7 @@ body.trace-preview .tp-label { display: none !important; }
   background: var(--ui-surface-panel);
   color: var(--ui-content-primary);
   border-radius: 18px;
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   box-shadow: 0 1px 6px var(--ui-shadow-color-label);
 }
 #photo-filter-chip { bottom: 52px; }
@@ -2974,7 +3078,7 @@ body.trace-preview .tp-label { display: none !important; }
   padding: 0 10px;
   border-radius: 11px;
   cursor: pointer;
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   line-height: 1;
 }
 #photo-filter-chip button {
@@ -3018,22 +3122,22 @@ body.trace-preview .tp-label { display: none !important; }
 .media-filter-pop .mf-row input { flex: none; }
 .media-filter-pop .mf-todas { border-bottom: 1px solid var(--ui-border-popover-divider); padding-bottom: 6px; margin-bottom: 4px; }
 .media-filter-pop .mf-lists { display: flex; flex-direction: column; }
-.media-filter-pop .mf-empty { opacity: 0.7; padding: 6px 2px; font-size: 12px; }
+.media-filter-pop .mf-empty { opacity: 0.7; padding: 6px 2px; font-size: var(--ui-text-small); }
 .media-filter-pop .mf-adv { margin-top: 6px; }
 .media-filter-pop .mf-adv summary { cursor: pointer; opacity: 0.85; }
 .media-filter-pop textarea {
   width: 100%; box-sizing: border-box; margin-top: 6px;
   background: var(--ui-surface-tint-strong); color: inherit;
   border: 1px solid var(--ui-border-input); border-radius: 6px;
-  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px;
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--ui-text-small);
   padding: 6px; resize: vertical;
 }
 .media-filter-pop .mf-adv-actions { margin-top: 6px; }
 .media-filter-pop .mf-btn {
   border: none; border-radius: 6px; cursor: pointer;
-  background: var(--ui-accent-default); color: var(--ui-content-on-color); padding: 5px 10px; font-size: 12px;
+  background: var(--ui-accent-default); color: var(--ui-content-on-color); padding: 5px 10px; font-size: var(--ui-text-small);
 }
-.media-filter-pop .mf-err { margin-top: 6px; font-size: 11px; opacity: 0.85; min-height: 14px; }
+.media-filter-pop .mf-err { margin-top: 6px; font-size: var(--ui-text-small); opacity: 0.85; min-height: 14px; }
 
 /* Modal de edição de listas de UMA mídia (popup do mapa). Abre POR CIMA da
    folha da foto: as setas ‹ › da foto (z 6000, acima dos modais) cobriam a
@@ -3062,7 +3166,7 @@ body:has(#media-lists-editor:not([hidden])) .photo-nav-arrow { display: none; }
 }
 .media-lists-content .mle-save { background: var(--ui-accent-default); color: var(--ui-content-on-color); }
 .media-lists-content .mle-actions { margin-top: 4px; }
-.media-lists-content .mle-err { margin-top: 6px; font-size: 12px; opacity: 0.85; min-height: 14px; }
+.media-lists-content .mle-err { margin-top: 6px; font-size: var(--ui-text-small); opacity: 0.85; min-height: 14px; }
 /* Vídeos: borda red-orange (#ff5722), mais fina que o ringue branco dos
    photos pra não pesar no marker quando há thumb por baixo. */
 .photo-dot-video { border: 1.5px solid var(--map-video-marker); box-shadow: 0 0 0 1px var(--map-marker-shadow-video), 0 1px 4px var(--map-marker-shadow-soft); }
@@ -3108,14 +3212,14 @@ body:has(#media-lists-editor:not([hidden])) .photo-nav-arrow { display: none; }
 }
 .settings-section .muted {
   margin: 0;
-  font-size: 11.5px;
+  font-size: var(--ui-text-small);
 }
 .settings-row {
   display: grid;
   grid-template-columns: minmax(0,1fr) auto;
   align-items: center;
   gap: 6px 10px;
-  font-size: 12.5px;
+  font-size: var(--ui-text-small);
 }
 .settings-row > span { grid-column: 1 / 2; }
 .settings-row > input[type="range"] {
@@ -3159,7 +3263,7 @@ body:has(#media-lists-editor:not([hidden])) .photo-nav-arrow { display: none; }
   border: 1px solid var(--ui-border-default);
   border-radius: 5px;
   padding: 6px 9px;
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   cursor: pointer;
 }
 .settings-actions button:hover { background: var(--ui-state-hover-soft); }
@@ -3294,7 +3398,7 @@ body:has(#media-lists-editor:not([hidden])) .photo-nav-arrow { display: none; }
 .live-ctrl-popup .leaflet-popup-content-wrapper { background: var(--ui-surface-paper); color: var(--ui-content-primary); }
 .live-ctrl-popup .leaflet-popup-tip { background: var(--ui-surface-paper); }
 .live-ctrl-popup .leaflet-popup-content { margin: 10px 12px; }
-.live-ctrl { display: flex; flex-direction: column; gap: 7px; min-width: 156px; font-size: 12px; }
+.live-ctrl { display: flex; flex-direction: column; gap: 7px; min-width: 156px; font-size: var(--ui-text-small); }
 .live-ctrl-name { font-weight: 700; }
 .live-ctrl label { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .live-ctrl input[type="color"] {
@@ -3304,7 +3408,7 @@ body:has(#media-lists-editor:not([hidden])) .photo-nav-arrow { display: none; }
 .live-ctrl input[type="range"] { flex: 1; accent-color: var(--ui-accent-default); }
 .live-ctrl .lc-hist-row { justify-content: flex-start; gap: 6px; cursor: pointer; }
 .live-ctrl .lc-reset {
-  align-self: flex-end; font-size: 11px; padding: 2px 8px; background: transparent;
+  align-self: flex-end; font-size: var(--ui-text-small); padding: 2px 8px; background: transparent;
   border: 1px solid var(--ui-border-default); border-radius: 4px; color: var(--ui-content-muted); cursor: pointer;
 }
 .live-ctrl .lc-reset:hover { border-color: var(--ui-accent-default); color: var(--ui-accent-default); }
@@ -3342,7 +3446,7 @@ body:has(#media-lists-editor:not([hidden])) .photo-nav-arrow { display: none; }
 .welcome-body { padding: 12px 16px 16px; }
 .welcome-body [hidden] { display: none; }
 .welcome-lead { margin: 0 0 10px; font-size: 14px; font-weight: 600; }
-.welcome-body .muted { margin: 0 0 10px; font-size: 12px; line-height: 1.4; }
+.welcome-body .muted { margin: 0 0 10px; font-size: var(--ui-text-small); line-height: 1.4; }
 .welcome-body .welcome-note { margin: 8px 0 0; }
 .welcome-choices { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
 .welcome-choices button {
@@ -3373,13 +3477,13 @@ body:has(#media-lists-editor:not([hidden])) .photo-nav-arrow { display: none; }
 .welcome-choices .icon { width: 26px; height: 26px; color: var(--ui-accent-default); }
 .welcome-choices span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .welcome-choices b { font-size: 13px; line-height: 1.3; }
-.welcome-choices small { font-size: 11.5px; line-height: 1.35; color: var(--ui-content-muted); }
+.welcome-choices small { font-size: var(--ui-text-small); line-height: 1.35; color: var(--ui-content-muted); }
 .welcome-toggle {
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 5px 0;
-  font-size: 12.5px;
+  font-size: var(--ui-text-small);
   cursor: pointer;
 }
 .welcome-toggle input { flex: none; width: 16px; height: 16px; margin: 0; }
@@ -3398,7 +3502,7 @@ body:has(#media-lists-editor:not([hidden])) .photo-nav-arrow { display: none; }
 .photo-popup .route-to { margin-top: 0; padding: 0 10px 10px; }
 .route-to-btn {
   font-family: inherit;
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   font-weight: 600;
   text-align: left;
   padding: 5px 8px;
@@ -3434,11 +3538,11 @@ body:has(#media-lists-editor:not([hidden])) .photo-nav-arrow { display: none; }
 .share-name-body #share-name-input { width: 160px; }
 .share-name-body .ttl-fields { display: inline-flex; align-items: center; gap: 4px; justify-self: end; }
 .share-name-body .ttl-fields input[type="number"] { width: 48px; text-align: right; }
-.share-name-body .ttl-sep { color: var(--ui-content-muted); font-size: 12px; }
+.share-name-body .ttl-sep { color: var(--ui-content-muted); font-size: var(--ui-text-small); }
 /* .settings-row é display:grid — sem isto o [hidden] (aviso/opção só do
    navegador ou só do app) não esconderia nada. */
 .share-name-body [hidden] { display: none; }
-.share-name-body .share-name-note { font-size: 12px; line-height: 1.4; }
+.share-name-body .share-name-note { font-size: var(--ui-text-small); line-height: 1.4; }
 .share-name-body .settings-actions { display: flex; justify-content: flex-end; margin-top: 2px; }
 /* No toque, a fila de ação fica colada no pé da folha enquanto o conteúdo
    rola: numa tela de 320px o "📍 Compartilhar" (e, na ficha da foto, Ver
@@ -3549,8 +3653,8 @@ body.poster-mode #map { box-shadow: 0 8px 32px var(--ui-shadow-color-stage); z-i
 .poster-row output { min-width: 42px; color: var(--ui-content-muted); font-variant-numeric: tabular-nums; }
 .poster-row .secondary-btn, .poster-row .primary-btn { padding: 7px 11px; font-size: 13px; }
 .poster-inline { display: inline-flex; align-items: center; gap: 4px; color: var(--ui-content-primary); }
-.poster-field { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; color: var(--ui-content-muted); font-size: 12px; flex: 1 1 0; min-width: 0; }
-.poster-field small { font-size: 11px; }
+.poster-field { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; color: var(--ui-content-muted); font-size: var(--ui-text-small); flex: 1 1 0; min-width: 0; }
+.poster-field small { font-size: var(--ui-text-small); }
 .poster-field input, .poster-field select, .poster-field textarea, .poster-search {
   width: 100%;
   min-height: 40px;
@@ -3566,7 +3670,7 @@ body.poster-mode #map { box-shadow: 0 8px 32px var(--ui-shadow-color-stage); z-i
 .poster-pair .poster-narrow { flex: 0 0 34%; }
 .poster-count { float: right; font-variant-numeric: tabular-nums; }
 .poster-count.over { color: var(--ui-poster-error); font-weight: 700; }
-.poster-hint { margin: 6px 0; color: var(--ui-content-muted); font-size: 12px; line-height: 1.45; }
+.poster-hint { margin: 6px 0; color: var(--ui-content-muted); font-size: var(--ui-text-small); line-height: 1.45; }
 .poster-danger { color: var(--ui-poster-error); }
 .poster-wide-btn { width: 100%; min-height: 44px; margin: 8px 0 2px; }
 .poster-big { width: 100%; min-height: 48px; margin: 10px 0 2px; font-size: 15px; }
@@ -3587,7 +3691,7 @@ body.poster-mode #map { box-shadow: 0 8px 32px var(--ui-shadow-color-stage); z-i
 }
 .poster-route[aria-selected="true"] { border: 2px solid var(--ui-accent-default); background: var(--ui-poster-selected); }
 .poster-route-name { font-weight: 600; }
-.poster-route-meta { color: var(--ui-content-muted); font-size: 11px; }
+.poster-route-meta { color: var(--ui-content-muted); font-size: var(--ui-text-small); }
 .poster-banner {
   margin: 8px 0;
   padding: 8px 10px;
@@ -3604,7 +3708,7 @@ body.poster-mode #map { box-shadow: 0 8px 32px var(--ui-shadow-color-stage); z-i
   border-radius: 8px;
   background: linear-gradient(var(--fill) 62%, var(--band) 62%);
   color: var(--txt);
-  font: inherit; font-size: 12px; font-weight: 700;
+  font: inherit; font-size: var(--ui-text-small); font-weight: 700;
   cursor: pointer;
 }
 .poster-kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0; }
@@ -3631,7 +3735,7 @@ body.poster-mode #map { box-shadow: 0 8px 32px var(--ui-shadow-color-stage); z-i
   border-radius: 999px;
   background: var(--ui-surface-control);
   color: var(--ui-content-primary);
-  font: inherit; font-size: 12px;
+  font: inherit; font-size: var(--ui-text-small);
   cursor: pointer;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
@@ -3694,3 +3798,693 @@ body.poster-mode .poster-layers .layer-panel-title { display: none !important; }
   /* 16 px: menos que isso o Safari dá zoom na página ao focar o campo. */
   .poster-panel input, .poster-panel select, .poster-panel textarea { font-size: 16px; }
 }
+
+
+/* ═══ v451 — base comum: movimento, avisos, faixas de kJ, toque ═══════════════
+   (docs/DESIGN-VISUAL.md: "Movimento", "Faixas de kJ", "Alvos de toque".) */
+
+/* ── Movimento ───────────────────────────────────────────────────────────────
+   Três durações (--ui-motion-fast/base/slow) e uma curva. As folhas sobem e
+   aparecem; o bloco de prefers-reduced-motion lá em cima zera tudo isto. */
+@keyframes sheet-in { from { opacity: 0; transform: translateY(18px); } }
+@keyframes sheet-up { from { transform: translateY(60%); opacity: 0.4; } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes pop-in { from { opacity: 0; transform: scale(0.6); } 60% { transform: scale(1.12); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+.modal:not([hidden]) { animation: fade-in var(--ui-motion-base) var(--ui-motion-ease) backwards; }
+.modal:not([hidden]) > .modal-content { animation: sheet-in var(--ui-motion-slow) var(--ui-motion-ease) backwards; }
+@media (max-width: 760px) {
+  .modal:not([hidden]) > .modal-content:not(.maximized) { animation-name: sheet-up; }
+  /* A alça: toda folha do celular (modais, Passeios, Camadas) tem uma. Dá pra
+     puxar pra baixo por ela (setupSheetDrag no app.js). */
+  .modal-content::before, .sidebar::before, .layer-panel::before {
+    content: "";
+    position: absolute;
+    top: 6px; left: 50%;
+    width: 36px; height: 4px;
+    margin-left: -18px;
+    border-radius: var(--ui-radius-pill);
+    background: var(--ui-border-default);
+    pointer-events: none;
+  }
+  .modal-content.maximized::before { display: none; }
+}
+button, .nav-item, .subir-action, .layer-row, #routes-list li {
+  transition: background-color var(--ui-motion-fast) var(--ui-motion-ease),
+              border-color var(--ui-motion-fast) var(--ui-motion-ease),
+              color var(--ui-motion-fast) var(--ui-motion-ease);
+}
+
+/* ── Avisos (toast): três tipos, um sinal cada ───────────────────────────────
+   feito ✓ · trabalhando (anel girando) · problema !. O tipo vem do showToast
+   (lib/utils.js), que o deduz do texto quando quem chama não diz. */
+.toast { border-radius: var(--ui-radius-sheet); font-size: var(--ui-text-label); animation: sheet-in var(--ui-motion-base) var(--ui-motion-ease) backwards; }
+.toast[data-kind]::before {
+  content: "";
+  display: inline-block;
+  box-sizing: border-box;
+  width: 18px; height: 18px;
+  margin-right: 8px;
+  vertical-align: -4px;
+  border-radius: 50%;
+  font: 700 12px/18px var(--ui-font-text);
+  text-align: center;
+  color: var(--ui-content-on-color);
+}
+.toast[data-kind="done"] { border-color: var(--ui-status-ok-border); }
+.toast[data-kind="done"]::before { content: "\2713"; background: var(--ui-status-ok); }
+.toast[data-kind="problem"] { border-color: var(--ui-status-error); }
+.toast[data-kind="problem"]::before { content: "!"; background: var(--ui-status-error); }
+.toast[data-kind="working"]::before {
+  border: 2px solid var(--ui-border-default);
+  border-top-color: var(--ui-accent-default);
+  animation: spin 0.9s linear infinite;
+}
+@media (max-width: 760px) {
+  /* No celular o pé da tela é da navegação e da barra do editor: avisos em cima. */
+  .toast { bottom: auto; top: calc(12px + env(safe-area-inset-top, 0px)); width: max-content; max-width: calc(100vw - 24px); }
+  .action-toasts { bottom: auto; top: calc(12px + env(safe-area-inset-top, 0px)); }
+}
+
+/* ── Faixas de kJ ────────────────────────────────────────────────────────────
+   De boa · Ok · Endorfinado · Frito · Insano: a escala do coletivo, como chip
+   colorido onde quer que um valor de kJ apareça (bandChipHtml no app.js). */
+.band-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: var(--ui-radius-pill);
+  font-size: var(--ui-text-small);
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+  background: var(--ui-surface-control);
+  color: var(--ui-content-primary);
+}
+.band-chip b { font-family: var(--ui-font-data); font-weight: 700; }
+.band-chip[data-band="De boa"]      { background: var(--ui-band-boa); color: var(--ui-band-boa-content); }
+.band-chip[data-band="Ok"]          { background: var(--ui-band-ok); color: var(--ui-band-ok-content); }
+.band-chip[data-band="Endorfinado"] { background: var(--ui-band-endorfinado); color: var(--ui-band-endorfinado-content); }
+.band-chip[data-band="Frito"]       { background: var(--ui-band-frito); color: var(--ui-band-frito-content); }
+.band-chip[data-band="Insano"]      { background: var(--ui-band-insano); color: var(--ui-band-insano-content); }
+.band-chip.pop { animation: pop-in var(--ui-motion-slow) var(--ui-motion-ease); }
+
+/* ── Dados em mono ───────────────────────────────────────────────────────────
+   Números, coordenadas e a linha da marca ficam na IBM Plex Mono. */
+code, kbd, .data, .trace-metrics, .range-value, .route-number.sidebar-badge,
+.route-number-text, .opacity-value, .saved-route-stats, .qr-url-row input,
+.photo-popup .photo-details dd, .tp-seg { font-family: var(--ui-font-data); }
+/* Títulos na letra dos pôsteres. */
+.modal-content h2, .modal-content h3, .sidebar h2, .layer-panel-title,
+.welcome-lead { font-family: var(--ui-font-display); font-weight: 600; }
+
+/* ── Menus (Mais, Novo) ──────────────────────────────────────────────────── */
+.subir-modal-body .subir-action {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  border-radius: var(--ui-radius-control);
+  font-size: var(--ui-text-body);
+}
+.subir-modal-body .subir-action .icon { width: 24px; height: 24px; color: var(--ui-accent-default); }
+.subir-modal-body .subir-action > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.subir-modal-body .subir-action small { font-size: var(--ui-text-small); font-weight: 400; color: var(--ui-content-muted); }
+.subir-modal-content { width: min(380px, 92vw); }
+
+/* ── Alvos de toque ──────────────────────────────────────────────────────────
+   No toque, todo controle primário tem pelo menos 44px (Apple HIG; WCAG 2.5.5)
+   e 8px de respiro do vizinho. */
+@media (pointer: coarse) {
+  .primary-btn, .secondary-btn, .modal-content button:not(.close-dot):not(.maximize-dot):not(.linkbtn):not(.param-help-toggle),
+  .modal-content select, .header-toggle, .map-ctl-btn, .toast .toast-action {
+    min-height: var(--ui-target-min);
+  }
+  .header-toggle, .map-ctl-btn { min-width: var(--ui-target-min); height: var(--ui-target-min); }
+  .leaflet-touch .leaflet-bar a {
+    width: var(--ui-target-min); height: var(--ui-target-min); line-height: var(--ui-target-min);
+  }
+  .linkbtn { min-height: 32px; }
+  #routes-list li { min-height: 56px; align-items: center; }
+  .modal-content input[type="checkbox"], .modal-content input[type="radio"],
+  .layer-row input[type="checkbox"] { width: 22px; height: 22px; }
+}
+
+/* ─── Lista de passeios: nome em palavras, data curta, faixa de kJ ────────── */
+#routes-list li { align-items: center; padding: 10px 8px; }
+.ride-row-main { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.ride-row-name {
+  font-weight: 700;
+  font-size: var(--ui-text-label);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.ride-row-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-size: var(--ui-text-small);
+  color: var(--ui-content-muted);
+}
+.ride-row-kj:empty { display: none; }
+.route-number.sidebar-badge { margin-top: 0; min-width: 44px; line-height: 1.3; }
+/* Número de rota escondido por colisão com o de um passeio mais novo. */
+.route-number-icon.is-cluttered { display: none; }
+
+/* ─── Folha do passeio ────────────────────────────────────────────────────── */
+.ride-head { display: grid; gap: 6px; }
+.ride-title {
+  margin: 0;
+  font-family: var(--ui-font-display);
+  font-size: var(--ui-text-title);
+  line-height: 1.15;
+  color: var(--ui-content-primary);
+  overflow-wrap: anywhere;
+}
+.ride-when {
+  margin: 0;
+  font-size: var(--ui-text-body);
+  color: var(--ui-content-muted);
+}
+.ride-when::first-letter { text-transform: uppercase; }
+.ride-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.ride-facts:empty { display: none; }
+.ride-facts .fact {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 2px 10px;
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-surface-control);
+  border: 1px solid var(--ui-border-default);
+  font-size: var(--ui-text-small);
+  color: var(--ui-content-muted);
+}
+.ride-actions { display: flex; gap: 8px; align-items: stretch; }
+.ride-action {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: var(--ui-target-min);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: var(--ui-radius-control);
+  border: 1px solid var(--ui-border-default);
+  background: var(--ui-surface-control);
+  color: var(--ui-content-primary);
+  font-size: var(--ui-text-label);
+  font-weight: 700;
+  cursor: pointer;
+}
+.ride-action span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ride-action .icon { width: 18px; height: 18px; flex: none; }
+.ride-action.is-primary {
+  background: var(--ui-accent-default);
+  border-color: var(--ui-accent-default);
+  color: var(--ui-content-on-color);
+}
+.ride-action.ride-more-btn { flex: 0 0 var(--ui-target-min); padding: 0; }
+@media (hover: hover) {
+  .ride-action:hover { background: var(--ui-state-hover); }
+  .ride-action.is-primary:hover { background: var(--ui-accent-hover); border-color: var(--ui-accent-hover); }
+}
+.ride-hero:empty { display: none; }
+.ride-hero .tour-announce-hero { margin: 0; }
+.ride-photos-empty {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--ui-radius-control);
+  background: var(--ui-surface-control);
+  color: var(--ui-content-muted);
+  font-size: var(--ui-text-label);
+}
+.route-photos-head { font-size: var(--ui-text-label); font-weight: 700; color: var(--ui-content-muted); }
+/* A história é pra LER: largura inteira, 16 px, entrelinha folgada. */
+.tour-narrative {
+  font-size: var(--ui-text-body);
+  line-height: 1.6;
+  margin: 0 0 14px;
+  overflow-wrap: anywhere;
+}
+.tour-summary { font-size: var(--ui-text-label); line-height: 1.5; gap: 8px 14px; }
+.route-modal-ig .muted { font-size: var(--ui-text-label); }
+@media (max-width: 760px) {
+  .tour-summary { grid-template-columns: 1fr; gap: 2px; }
+  .tour-summary dd { margin-bottom: 8px; }
+}
+
+/* Desktop: a folha do passeio não cobre o mapa — fica ancorada à direita, no
+   lugar da lista, e a rota continua à vista ao lado. As medidas espelham
+   RIDE_DOCK_WIDTH / RIDE_DOCK_MARGIN do app.js. */
+@media (min-width: 761px) {
+  body.ride-docked #route-modal {
+    background: transparent;
+    pointer-events: none;
+    align-items: stretch;
+    justify-content: flex-end;
+    padding: 64px 12px 12px;
+    animation: none;
+  }
+  body.ride-docked #route-modal > * { pointer-events: auto; }
+  body.ride-docked #route-modal .modal-content:not(.maximized) {
+    width: 420px;
+    max-width: calc(100vw - 24px);
+    max-height: none;
+  }
+  /* Na folha de 420 px os quatro botões não cabem com ícone e rótulo lado a
+     lado (o rótulo virava "Compartilh…"): ícone em cima, como no celular. */
+  body.ride-docked #route-modal .modal-content:not(.maximized) .ride-action:not(.ride-more-btn) {
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px 4px;
+    font-size: var(--ui-text-small);
+    min-height: 52px;
+  }
+  /* A lista fica embaixo da folha: some enquanto ela está ancorada (as bordas
+     dela, com a bolinha de fechar, apareciam em volta da folha, e o foco do
+     teclado caía num painel coberto). */
+  body.ride-docked .sidebar { visibility: hidden; }
+}
+
+/* ─── Menu de ações (⋯) ───────────────────────────────────────────────────── */
+.action-menu {
+  position: fixed;
+  z-index: var(--ui-layer-overlay);
+  min-width: 232px;
+  max-width: min(320px, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: var(--ui-radius-sheet);
+  border: 1px solid var(--ui-border-default);
+  background: var(--ui-surface-panel);
+  box-shadow: var(--ui-shadow-elevated);
+  animation: pop-in var(--ui-motion-fast) var(--ui-motion-ease);
+  pointer-events: auto;
+}
+.action-menu hr { border: 0; border-top: 1px solid var(--ui-border-default); margin: 6px 4px; }
+.action-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: var(--ui-target-min);
+  padding: 6px 10px;
+  border: 0;
+  border-radius: var(--ui-radius-control);
+  background: transparent;
+  color: var(--ui-content-primary);
+  font-size: var(--ui-text-label);
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.action-menu-item .icon { width: 18px; height: 18px; flex: none; color: var(--ui-content-muted); }
+.action-menu-item span { display: grid; gap: 1px; min-width: 0; }
+.action-menu-item small { font-weight: 400; font-size: var(--ui-text-small); color: var(--ui-content-muted); }
+.action-menu-item:focus-visible { outline: 2px solid var(--ui-accent-default); outline-offset: -2px; }
+.action-menu-item.is-danger, .action-menu-item.is-danger .icon { color: var(--ui-status-error); }
+@media (hover: hover) {
+  .action-menu-item:hover { background: var(--ui-state-hover); }
+}
+/* A grade da folha não pode crescer com o conteúdo (a fila de ações e a arte
+   empurravam a coluna pra fora da folha no celular). */
+.route-modal-body { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 480px) {
+  .ride-action:not(.ride-more-btn) { flex-direction: column; gap: 2px; padding: 6px 4px; font-size: var(--ui-text-small); min-height: 52px; }
+}
+.ride-action:not(.ride-more-btn) { flex: 1 1 auto; }
+
+/* ─── Tela de início: cartões em palavras + a conta do coletivo ───────────── */
+.welcome-lead { font-size: var(--ui-text-lead); margin-bottom: 12px; }
+.welcome-choices b { font-size: var(--ui-text-body); line-height: 1.25; }
+.welcome-choices small { font-size: var(--ui-text-small); }
+.welcome-choices button { min-height: 64px; border-radius: var(--ui-radius-sheet); }
+.welcome-totals {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border-radius: var(--ui-radius-control);
+  background: var(--ui-surface-tint-faint);
+  font-size: var(--ui-text-small);
+  color: var(--ui-content-muted);
+  text-align: center;
+}
+.welcome-totals b { color: var(--ui-content-primary); font-size: var(--ui-text-label); }
+.welcome-toggle { font-size: var(--ui-text-label); }
+
+/* Chip da cena ativa: no alto do mapa, ao centro — o "modo" em que o mapa está. */
+.scene-chip {
+  left: 50%;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  transform: translateX(-50%);
+  max-width: calc(100% - 140px);
+  font-size: var(--ui-text-label);
+  font-weight: 700;
+  padding: 4px 4px 4px 14px;
+  border-radius: var(--ui-radius-pill);
+  animation: fade-in var(--ui-motion-slow) var(--ui-motion-ease);
+}
+.scene-chip > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scene-chip button {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; padding: 0; border-radius: 50%;
+}
+.scene-chip button .icon { width: 16px; height: 16px; }
+body.poster-mode .scene-chip { display: none; }
+/* No celular os avisos (toast) ficam no alto: o chip da cena desce pro pé do mapa. */
+@media (max-width: 760px) {
+  .scene-chip { top: auto; bottom: 14px; max-width: calc(100% - 170px); }
+}
+@media (min-width: 761px) {
+  body.ride-docked .leaflet-right { right: var(--ride-dock-cover, 0px); }
+}
+
+/* ═══ v451 — editor de traçado: leitura, perfil, legenda, salvar ═════════════ */
+/* A barra tem sempre três andares: botões; os três números (+ a linha de
+   estado, que é onde "Lendo o relevo…" aparece em vez de um aviso flutuante);
+   o perfil de elevação. */
+.trace-controls { flex-wrap: wrap; }
+.trace-controls .trace-break { display: block; flex-basis: 100%; width: 100%; height: 0; margin: 0; padding: 0; }
+.trace-readout { flex: 1 1 100%; min-width: 0; display: flex; align-items: center; gap: 10px; }
+body .trace-controls .trace-metrics {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 14px;
+  background: none;
+  border: 0;
+  border-radius: var(--ui-radius-control);
+  padding: 4px 6px;
+  min-height: 32px;
+  font-family: var(--ui-font-text);
+  font-size: var(--ui-text-label);
+  font-weight: 400;
+  color: var(--ui-content-primary);
+  text-align: left;
+  cursor: pointer;
+}
+body .trace-controls .trace-metrics:hover { background: var(--ui-state-hover); border: 0; }
+.trace-metrics .tm-num { white-space: nowrap; }
+.trace-metrics .tm-num b {
+  font-family: var(--ui-font-data);
+  font-size: var(--ui-text-lead);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.trace-metrics .tm-car { flex-basis: 100%; font-size: var(--ui-text-small); color: var(--ui-content-muted); }
+.trace-metrics .tm-hint,
+.trace-metrics .tm-wait { color: var(--ui-content-muted); }
+.trace-status {
+  flex: 1 1 0;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  font-size: var(--ui-text-small);
+  color: var(--ui-content-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.trace-status[hidden] { display: none; }
+.trace-status::before {
+  content: '';
+  flex: 0 0 auto;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--ui-border-default);
+  border-top-color: var(--ui-accent-default);
+  animation: spin 0.9s linear infinite;
+}
+.trace-profile {
+  flex: 1 1 100%;
+  position: relative;
+  height: 44px;
+  border-radius: var(--ui-radius-small);
+  overflow: hidden;
+  background: var(--ui-surface-tint-faint);
+  touch-action: none;
+  cursor: crosshair;
+}
+.trace-profile[hidden] { display: none; }
+.trace-profile canvas { display: block; width: 100%; height: 100%; }
+.trace-profile::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--profile-x, 0%);
+  width: 2px;
+  margin-left: -1px;
+  background: var(--map-profile-cursor);
+  opacity: 0;
+  pointer-events: none;
+}
+.trace-profile.is-scrubbing::after { opacity: 1; }
+.trace-profile-tip {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  padding: 1px 7px;
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-surface-panel);
+  color: var(--ui-content-primary);
+  font-family: var(--ui-font-data);
+  font-size: var(--ui-text-small);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.trace-profile-tip.is-live {
+  right: auto;
+  left: clamp(70px, var(--profile-x, 50%), calc(100% - 70px));
+  transform: translateX(-50%);
+}
+.draft-sweep { pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .trace-status::before { animation: none; } }
+/* Paisagem baixa (celular deitado): não há altura pro perfil nem pra frase. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .trace-profile, .trace-metrics .tm-car { display: none; }
+}
+@media (pointer: coarse) {
+  body .trace-controls .trace-metrics { min-height: var(--ui-target-min); }
+  .trace-profile { height: 52px; }
+}
+@media (max-width: 760px) {
+  body .trace-controls .trace-metrics { justify-content: flex-start; text-align: left; }
+}
+
+/* ⓘ e os números: o mesmo painel, duas leituras. */
+.trace-info { font-size: var(--ui-text-label); padding: 10px 12px; }
+.trace-info .trace-info-close { display: inline-grid; place-items: center; }
+.trace-legend { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.trace-legend dt { display: flex; align-items: center; gap: 8px; white-space: normal; margin-top: 8px; }
+.trace-legend dt:first-child { margin-top: 0; }
+.trace-legend-icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  justify-content: center;
+  gap: 2px;
+  min-width: 38px;
+  color: var(--ui-content-muted);
+}
+.trace-legend dd { margin: 1px 0 0 46px; }
+.trace-legend dd:empty { display: none; }
+.trace-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 0;
+  align-items: center;
+}
+.trace-facts dt { color: var(--ui-content-muted); }
+.trace-facts dd { margin: 0; font-family: var(--ui-font-data); font-variant-numeric: tabular-nums; }
+.trace-advanced { margin-top: 12px; }
+.trace-advanced summary { cursor: pointer; color: var(--ui-content-muted); padding: 6px 0; }
+
+/* Folha de salvar: uma ação principal, duas secundárias; depois, o cartão. */
+.link-btn {
+  justify-self: start;
+  background: none;
+  border: 0;
+  padding: 6px 0;
+  min-height: 32px;
+  color: var(--ui-accent-default);
+  font: inherit;
+  font-size: var(--ui-text-label);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.link-btn:disabled { color: var(--ui-content-muted); text-decoration: none; cursor: progress; }
+#save-form, .save-done { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+#save-form[hidden], .save-done[hidden] { display: none; }
+.save-actions { justify-content: stretch; }
+.save-actions .primary-btn {
+  flex: 1 1 100%;
+  min-height: var(--ui-target-min);
+  font-size: var(--ui-text-body);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.save-actions button.secondary-btn {
+  flex: 1 1 0;
+  min-height: var(--ui-target-min);
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--ui-content-primary);
+  font-size: var(--ui-text-label);
+}
+.save-row input[type="text"] { font-size: var(--ui-text-body); }
+.save-done-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-family: var(--ui-font-display);
+  font-size: var(--ui-text-lead);
+  animation: pop-in var(--ui-motion-base) var(--ui-motion-ease) both;
+}
+.save-done-title[data-kind="done"] .icon { color: var(--ui-status-ok); }
+.save-done-title[data-kind="note"] { font-family: var(--ui-font-text); font-size: var(--ui-text-label); }
+.save-done-preview {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1200 / 630;
+  object-fit: cover;
+  border-radius: var(--ui-radius-control);
+  border: 1px solid var(--ui-border-default);
+  background: var(--ui-surface-tint-faint);
+}
+.save-done-name { margin: 0; font-size: var(--ui-text-body); }
+.save-done-facts { margin: 0; }
+.save-done-link { display: flex; gap: 8px; }
+.save-done-link input {
+  flex: 1 1 0;
+  min-width: 0;
+  background: var(--ui-surface-control);
+  color: var(--ui-content-primary);
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-small);
+  padding: 8px 10px;
+  font-family: var(--ui-font-data);
+  font-size: var(--ui-text-label);
+}
+.save-done-link .secondary-btn { margin: 0; min-height: var(--ui-target-min); }
+.save-done-qr { width: 148px; justify-self: center; line-height: 0; border-radius: var(--ui-radius-small); overflow: hidden; }
+.save-done-qr svg { width: 100%; height: auto; display: block; }
+@media (prefers-reduced-motion: reduce) { .save-done-title { animation: none; } }
+@media (pointer: coarse) { .save-done-link input { font-size: var(--ui-text-body); } }
+
+/* "Você e sua bike": os campos primeiro, a explicação a um toque. */
+.params-explain { margin: 0 0 8px; }
+.params-explain summary { cursor: pointer; color: var(--ui-accent-default); font-size: var(--ui-text-label); padding: 6px 0; }
+.params-explain p { margin-top: 6px; }
+
+/* ═══ v451 — confirmação dentro do app ══════════════════════════════════════ */
+.confirm-modal .confirm-content {
+  width: min(92vw, 400px);
+  padding: 20px;
+  display: grid;
+  gap: 10px;
+}
+.confirm-title { margin: 0; font-family: var(--ui-font-display); font-size: var(--ui-text-lead); line-height: 1.25; }
+.confirm-text { margin: 0; color: var(--ui-content-muted); font-size: var(--ui-text-body); line-height: 1.45; white-space: pre-line; }
+.confirm-text[hidden] { display: none; }
+.confirm-actions { display: flex; gap: 8px; margin-top: 8px; }
+.confirm-actions button { flex: 1 1 0; min-height: var(--ui-target-min); margin: 0; font-size: var(--ui-text-body); }
+.confirm-actions .confirm-ok.is-danger { background: var(--ui-action-delete); }
+.confirm-actions .confirm-ok.is-danger:hover { background: var(--ui-action-delete-hover); }
+@media (max-width: 760px) {
+  .confirm-modal .confirm-content { width: 100%; padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* ── v451 — Ajustes: o que se usa na frente, o resto a um toque ───────── */
+.settings-advanced {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--ui-border-default);
+  padding-top: 4px;
+}
+.settings-advanced > summary,
+.settings-more > summary {
+  cursor: pointer;
+  color: var(--ui-accent-default);
+  font-size: var(--ui-text-label);
+  padding: 10px 0;
+  min-height: var(--ui-target-min);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  list-style: none;
+}
+.settings-advanced > summary::-webkit-details-marker,
+.settings-more > summary::-webkit-details-marker { display: none; }
+.settings-advanced > summary::before,
+.settings-more > summary::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform var(--ui-motion-fast) var(--ui-motion-ease);
+  flex: none;
+}
+.settings-advanced[open] > summary::before,
+.settings-more[open] > summary::before { transform: rotate(45deg); }
+.settings-more { display: flex; flex-direction: column; gap: 8px; }
+.settings-more[open] > summary { margin-bottom: 2px; }
+.settings-more > summary { min-height: 0; padding: 4px 0; font-size: var(--ui-text-small); }
+.settings-grid-nested { padding: 4px 0 0; }
+.settings-row > input[type="text"] {
+  grid-column: 1 / 3;
+  width: 100%;
+  background: var(--ui-surface-control);
+  color: var(--ui-content-primary);
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-small);
+  padding: 6px 8px;
+  font: inherit;
+}
+@media (pointer: coarse) {
+  .settings-more > summary { min-height: var(--ui-target-min); }
+  .settings-row > input[type="text"] { font-size: 16px; min-height: var(--ui-target-min); }
+}
+
+/* ── v451 — ação na faixa do título de uma folha (Galeria › Enviar fotos) ─ */
+.modal-content header .header-action {
+  pointer-events: auto;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: none;
+  border: 0;
+  border-radius: var(--ui-radius-control);
+  padding: 3px 8px;
+  color: var(--ui-accent-default);
+  font: 600 var(--ui-text-small)/1 var(--ui-font-text);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.modal-content header .header-action .icon { width: 14px; height: 14px; }
+@media (hover: hover) {
+  .modal-content header .header-action:hover { background: var(--ui-state-hover); }
+}
+@media (max-width: 760px) {
+  .modal-content header .header-action { min-height: 36px; padding: 6px 10px; font-size: var(--ui-text-label); }
+  .modal-content header .header-action .icon { width: 18px; height: 18px; }
+}
+.saved-route-band { margin-left: 2px; vertical-align: baseline; }

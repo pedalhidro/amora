@@ -1,11 +1,12 @@
 # Design visual do amora
 
-Como as cores e a ordem de empilhamento do app são organizadas e como mudar alguma
-coisa sem quebrar o resto. O sistema vem do [Bici Busão Sampa](https://github.com/pedalhidro/bicibusaosampa)
+Como as cores, as letras, o movimento e a ordem de empilhamento do app são organizados
+e como mudar alguma coisa sem quebrar o resto. O sistema vem do [Bici Busão Sampa](https://github.com/pedalhidro/bicibusaosampa)
 (PRs 1 a 3, do Andrei), adaptado para o amora. (`docs/DESIGN.md` é outro assunto: o
 modelo RDF.)
 
-**Toda cor e todo `z-index` do app são tokens.** Os tokens ficam em JSON no padrão
+**Toda cor e todo `z-index` do app são tokens** — e, desde a v451, também a letra
+(família e tamanho), o raio, o alvo de toque, o movimento e as faixas de kJ. Os tokens ficam em JSON no padrão
 [DTCG 2025.10](https://www.designtokens.org/tr/2025.10/), em `design/tokens/`. Um script
 sem dependências gera deles o CSS e o JS que o site carrega. O site continua sem build
 no deploy: os arquivos gerados são commitados.
@@ -13,7 +14,7 @@ no deploy: os arquivos gerados são commitados.
 ```
 design/tokens/                a fonte (você edita aqui)
   ref.tokens.json             a paleta
-  ui.tokens.json              interface: ordem de empilhamento, sombra composta
+  ui.tokens.json              interface: empilhamento, sombra, letra, raio, toque, movimento
   themes/light.tokens.json    cores da interface
   map.tokens.json             a simbologia do mapa
   brand.tokens.json           o app fora da página (PWA)
@@ -96,18 +97,104 @@ de `.icon-swap`, e o preenchido aparece com `aria-pressed="true"`. No JS:
 3. **Script do Bici Busão, adaptado**, sem dependências. A fonte é o padrão DTCG.
 4. **Água não é azul** (`map.water.fill`): decisão do coletivo.
 
+## A interface (v451)
+
+O que a revisão de usabilidade de 12/2026 fixou. São regras de uso dos tokens, não
+tokens novos: mudou uma, mude aqui.
+
+### Letra: três papéis
+
+| Papel | Token | Onde |
+|---|---|---|
+| Título | `--ui-font-display` (Fredoka) | nome de passeio, título de folha, números grandes do Traçar |
+| Texto | `--ui-font-text` (Open Sans) | histórias, formulários, menus, botões |
+| Dado | `--ui-font-data` (IBM Plex Mono) | números, coordenadas, rótulos pequenos, a linha da marca |
+
+Tamanhos só pela escala `--ui-text-*` (13 · 14 · 16 · 18 · 22 · 28 px). **13 px é o piso
+de tudo que é para ler**; campo de formulário no toque tem 16 px (menos que isso o Safari
+dá zoom ao focar). As três famílias estão em `web/fonts/` e no `SHELL_ASSETS` do `sw.js`.
+
+### Alvos de toque
+
+No toque (`pointer: coarse`), todo botão, link de ação, chave e linha de lista tem pelo
+menos `--ui-target-min` (44 px) de lado. Quando o desenho é menor (um ícone de 20 px), o
+alvo cresce por `min-height`/`min-width` ou padding, não o desenho.
+
+### Movimento
+
+Três durações e uma curva: `--ui-motion-fast` (resposta ao toque), `--ui-motion-base`
+(avisos, chips, menus), `--ui-motion-slow` (folhas, rota que se desenha), todas com
+`--ui-motion-ease`. Com `prefers-reduced-motion: reduce` nada se move; no JS,
+`prefersReducedMotion()`. Movimento marca quatro momentos e só eles: a rota calculada
+(um brilho percorre o trecho), a rota salva, o passeio aberto e as fotos enviadas.
+
+### Faixas de kJ
+
+Onde um valor de kJ aparece, ele vem no chip da faixa do Censo: `bandChipHtml(kj)` →
+`.band-chip[data-band]`, cores `--ui-band-*`. Os limites moram em `intensityForKj`
+(< 150 De boa · < 300 Ok · < 500 Endorfinado · < 1000 Frito · senão Insano). A cor nunca
+vai sozinha: o chip sempre traz o número e, onde cabe, o nome da faixa.
+
+### Datas
+
+Uma família só: `fmtDateShort` ("sáb, 24 out 2026 · 20:00"), com opções para tirar dia da
+semana, hora ou ano. Nada de ISO (`2026-10-24`) na tela.
+
+### Componentes
+
+- **Folha** (`.modal > .modal-content`, `#sidebar`, `.layer-panel`): no celular sobe de
+  baixo, tem alça, fecha pela bolinha, por Esc ou puxando a alça para baixo
+  (`setupSheetDrag`).
+- **Confirmação** (`confirmSheet({title, text, confirmLabel, danger})`): no lugar do
+  `confirm()` do navegador. O título diz o que vai acontecer; o botão leva o verbo.
+- **Menu de ações** (`openActionMenu(âncora, itens)`): o "⋯" das linhas de camada e o
+  "Gerenciar" das fotos. Ação destrutiva vai por último, separada, em vermelho.
+- **Aviso** (`showToast(msg, ms, kind)`): `done`, `working` ou `problem`. Falha diz o que
+  não carregou e o que fazer (`failToast` para carga, `problemToast` para ação); o detalhe técnico vai para o console. No
+  Traçar, os avisos `working` saem na linha de estado da barra (`#trace-status`).
+- **Avançado**: o que pouca gente mexe fica num `<details>` com esse nome (Ajustes,
+  "Detalhes técnicos" da foto e da pessoa, identificador do passeio).
+- **Crédito do mapa** (`.map-credit`, o controle de atribuição do Leaflet, guiado por
+  `mapCredit` no `app.js`): aparece aberto quando o amora abre ou quando entra uma fonte
+  nova, e recolhe depois de 5 s à vista ou no primeiro gesto no mapa. É o que a diretriz
+  de atribuição do OpenStreetMap permite, e é o que deixa o mapa inteiro para o mapa.
+  Recolhido, some; com as telhas do OpenStreetMap ligadas fica só o do OpenStreetMap
+  (a política de uso das telhas pede o crédito à vista). No desktop mora embaixo à
+  esquerda; no celular, em cima à direita, sob o botão de camadas (embaixo é das folhas).
+  O crédito do OpenStreetMap no mapa é "OpenStreetMap, ODbL": texto, sem "©" e sem
+  link, em **10 px** sobre o painel a 88 %. O nome da licença no próprio crédito faz o
+  papel do link (diz de onde vem o dado e sob qual licença). 10 px é a única exceção ao
+  piso de 13 px, por decisão do coletivo (o menor que ainda se lê; abaixo disso deixa de
+  ser o "legível" que a diretriz pede). Camada do próprio coletivo não leva crédito no
+  mapa. O link da licença mora em **Mais › Créditos e licenças**, no pé do painel de
+  camadas e na tela de início, para quem quer ler. Em
+  imagem (arte de anúncio, cartão de link) o crédito vai escrito, com o endereço da
+  licença, porque ali não dá para clicar.
+
+### Palavras
+
+Cinco palavras, sempre as mesmas: **passeio** (o pedal do coletivo), **rota** (o caminho,
+salvo ou traçado), **foto** (e vídeo), **camada**, **pessoa**. "Ajustes", nunca
+"Configurações"; "enviar", nunca "subir"; "apagar" para o que some para todo mundo. Nada
+de sigla de dado (TTL, RDF, slug, pHash, bbox, feição) fora de um "Avançado" ou "Detalhes
+técnicos".
+
 ## O que falta
 
 - **Páginas embutidas** (`imagens`, `censo`, `upload_*`, `subir`, `pessoas`, `memoria`,
   `custos`, `backfill_tours`) ainda têm literais próprios e leem os nomes curtos (`--bg`,
   `--text`…), que o `tokens.css` gera como aliases.
 - **`web/lib/poster.js`**: as cores de rótulo são padrões da arte, ainda literais.
-- **Emojis fora dos botões do `index.html` e do painel de camadas**: popups, toasts, o seletor
-  de símbolos de POI (que são dados: viram `<sym>` no GPX) e as páginas embutidas.
-- **Grade de 4 px e texto base de 16 px** (o PR 2 do Bici Busão): muda o visual de
-  propósito e esbarra em tamanhos que o `CLAUDE.md` registra como necessários (alvos de
-  toque, campos de 16 px no iPhone). Fica para uma mudança própria, revisada com
-  capturas de antes e depois. Espaço, raio, tipo e movimento ainda não são tokens.
+- **Emojis que sobraram**: alguns avisos, o seletor de símbolos de POI (que são dados:
+  viram `<sym>` no GPX) e as páginas embutidas. Os popups de foto, as ações do passeio, a
+  legenda do Traçar e os cards de rota salva já usam o vocabulário de ícones.
+- **Espaço ainda não é token** (a grade de 4 px do PR 2 do Bici Busão). Letra, raio, toque
+  e movimento já são.
+- **Páginas embutidas com a letra antiga**: seguem em IBM Plex Mono; só as palavras foram
+  revistas (formulário de passeio, pessoas, censo, galeria).
+- **Dois `confirm()` do navegador**: fechar ou trocar um formulário com trabalho não salvo
+  (`confirmFormClose` / `confirmFormNavigate`) é síncrono por contrato com quem fecha a
+  folha. O resto passou para `confirmSheet`.
 
 ## Tokens
 
@@ -137,6 +224,24 @@ de `.icon-swap`, e o preenchido aparece com `aria-pressed="true"`. No JS:
 | `ui.layer.poster-ui` | `700` | Alças de edição sobre a arte. |
 | `ui.layer.poster-panel` | `1500` | Painel do editor. |
 | `ui.shadow.elevated` | `0px 4px 16px rgb(16 24 32 / 0.14)` | Sombra de elevação comum. |
+| `ui.font.display` | `Fredoka, "Open Sans", system-ui, sans-serif` | Títulos de passeio, de folha e números grandes: a letra dos pôsteres. |
+| `ui.font.text` | `"Open Sans", system-ui, -apple-system, "Segoe UI", sans-serif` | Texto de leitura: histórias, formulários, menus e botões. |
+| `ui.font.data` | `"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace` | Dados: números, coordenadas, rótulos pequenos e a linha da marca. |
+| `ui.text.small` | `13px` | Piso de tudo que é para ler: legendas e notas. |
+| `ui.text.label` | `14px` | Rótulos de controle e linhas de lista. |
+| `ui.text.body` | `16px` | Texto de leitura e campos de formulário. |
+| `ui.text.lead` | `18px` | Título de folha e de seção. |
+| `ui.text.title` | `22px` | Título de passeio. |
+| `ui.text.hero` | `28px` | Números grandes do editor de rota. |
+| `ui.radius.small` | `4px` | Etiquetas e miniaturas. |
+| `ui.radius.control` | `8px` | Botões, campos e cartões. |
+| `ui.radius.sheet` | `12px` | Folhas e modais. |
+| `ui.radius.pill` | `999px` | Chips e pílulas. |
+| `ui.target.min` | `44px` | Lado mínimo de um alvo de toque. |
+| `ui.motion.fast` | `120ms` | Resposta ao toque: cor, opacidade. |
+| `ui.motion.base` | `200ms` | Entrada de avisos, chips e menus. |
+| `ui.motion.slow` | `320ms` | Folhas que sobem e rotas que se desenham. |
+| `ui.motion.ease` | `cubic-bezier(0.2, 0.8, 0.2, 1)` | A curva de todo movimento: sai rápido e assenta. |
 | `ui.surface.page` | `#fafbfc` | Fundo da página. |
 | `ui.surface.panel` | `#ffffff` | Painéis, folhas e modais. |
 | `ui.surface.control` | `#eef1f4` | Fundo de campos e botões: um pouco mais escuro que o painel. |
@@ -185,6 +290,8 @@ de `.icon-swap`, e o preenchido aparece com `aria-pressed="true"`. No JS:
 | `ui.status.warn` | `#9c6a10` | Atenção. |
 | `ui.status.error` | `#b3261e` | Erro. |
 | `ui.status.danger` | `#b3431e` | Ação que apaga, em botão discreto. |
+| `ui.status.ok-surface` | `#d3f2e0` | Fundo do aviso de coisa feita. |
+| `ui.status.error-surface` | `#fbd5d5` | Fundo do aviso de problema. |
 | `ui.action.delete` | `#ff5722` | Botão de excluir mídia. |
 | `ui.action.delete-hover` | `#e74c1c` | Botão de excluir mídia com o ponteiro em cima. |
 | `ui.action.view` | `#1d5c96` | Botão de alternar a vista do traçado. |
@@ -217,6 +324,16 @@ de `.icon-swap`, e o preenchido aparece com `aria-pressed="true"`. No JS:
 | `ui.shadow.color-label` | `rgb(16 24 32 / 0.16)` | Sombra de rótulos sobre o mapa. |
 | `ui.shadow.color-tooltip` | `rgb(0 0 0 / 0.5)` | Sombra das dicas escuras. |
 | `ui.shadow.color-stage` | `rgb(0 0 0 / 0.55)` | Sombra da arte no editor. |
+| `ui.band.boa` | `#d3f2e0` | Fundo do chip da faixa "De boa". |
+| `ui.band.boa-content` | `#14532d` | Texto do chip da faixa "De boa". |
+| `ui.band.ok` | `#e6f4cf` | Fundo do chip da faixa "Ok". |
+| `ui.band.ok-content` | `#3f6212` | Texto do chip da faixa "Ok". |
+| `ui.band.endorfinado` | `#fdeec7` | Fundo do chip da faixa "Endorfinado". |
+| `ui.band.endorfinado-content` | `#8a5a06` | Texto do chip da faixa "Endorfinado". |
+| `ui.band.frito` | `#ffe1d4` | Fundo do chip da faixa "Frito". |
+| `ui.band.frito-content` | `#9a3412` | Texto do chip da faixa "Frito". |
+| `ui.band.insano` | `#fbd5d5` | Fundo do chip da faixa "Insano". |
+| `ui.band.insano-content` | `#8c1f1f` | Texto do chip da faixa "Insano". |
 <!-- /tokens:ui -->
 
 ### Mapa
@@ -278,6 +395,12 @@ de `.icon-swap`, e o preenchido aparece com `aria-pressed="true"`. No JS:
 | `map.cicloinfra.line` | `#00bfa6` | Cicloinfra OSM. |
 | `map.compass.north` | `#c0392b` | Ponta norte da bússola. |
 | `map.compass.south` | `#999999` | Ponta sul da bússola. |
+| `map.profile.descent` | `#0f766e` | Perfil de elevação: descida. |
+| `map.profile.flat` | `#2f9e44` | Perfil de elevação: plano ou subida leve. |
+| `map.profile.climb` | `#ffd03a` | Perfil de elevação: subida moderada. |
+| `map.profile.steep` | `#ff5722` | Perfil de elevação: subida forte. |
+| `map.profile.wall` | `#b3261e` | Perfil de elevação: paredão. |
+| `map.profile.cursor` | `#111111` | Perfil de elevação: marcador que segue o dedo. |
 <!-- /tokens:map -->
 
 ### App

@@ -82,7 +82,9 @@
   details.person[open] > summary::before { content: "▾"; }
   details.person[open] > summary { border-bottom: 1px solid var(--border); }
   .pname { font-weight: 700; font-size: 15px; }
-  .pslug { color: var(--muted); font-size: 12px; font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .pslug { color: var(--muted); font-size: 12px; font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace; margin: 6px 0; }
+  .ptech { margin-top: 12px; }
+  .ptech > summary { cursor: pointer; color: var(--muted); font-size: 13px; padding: 6px 0; }
   .pcounts { color: var(--muted); font-size: 12px; margin-left: auto; }
   .badge-warn {
     font-size: 10px; font-weight: 600; text-transform: uppercase;
@@ -210,7 +212,7 @@
 
 <div class="summary-line" id="summary" hidden></div>
 <div class="search" id="searchbox" hidden>
-  <input type="search" id="q" placeholder="Filtrar por nome ou slug…" autocomplete="off">
+  <input type="search" id="q" placeholder="Buscar por nome ou apelido…" autocomplete="off">
 </div>
 <div id="people"></div>
 
@@ -630,9 +632,14 @@ function socialChipsHtml(p) {
 }
 
 function renderPerson(p) {
-  const counts = `${p.forward.length} fato(s) · ${p.catCounts.tour} contrib. passeios · ` +
-    `${p.catCounts.image} imagens · ${p.catCounts.video} vídeos · ${p.catCounts.other} outros`;
-  let badge = p.defined ? '' : ` <span class="badge-warn">sem definição RDF</span>`;
+  // Só o que existe, em palavras: "3 passeios · 12 fotos · 1 vídeo".
+  const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+  const counts = [
+    p.catCounts.tour ? plural(p.catCounts.tour, 'passeio', 'passeios') : '',
+    p.catCounts.image ? plural(p.catCounts.image, 'foto', 'fotos') : '',
+    p.catCounts.video ? plural(p.catCounts.video, 'vídeo', 'vídeos') : '',
+  ].filter(Boolean).join(' · ') || 'ainda sem passeios nem fotos';
+  let badge = p.defined ? '' : ` <span class="badge-warn" title="Citada em passeios ou fotos, mas ainda sem ficha própria">sem ficha</span>`;
   if (p.divergent) {
     badge += ` <span class="badge-warn" title="${escapeHtml(p.altVals.join(' · '))}">⚠ nomes divergentes</span>`;
   }
@@ -640,31 +647,33 @@ function renderPerson(p) {
   const handle = (p.name && p.alt) ? ` <span class="phandle">@${escapeHtml(p.alt)}</span>` : '';
   const groupsHtml = p.groups.length
     ? p.groups.map((g) => renderGroup(g, p.iri)).join('')
-    : '<p class="empty">Nenhuma aparição no acervo.</p>';
+    : '<p class="empty">Ainda não aparece em nenhum passeio ou foto.</p>';
   return `<details class="person" data-slug="${escapeHtml(p.slug)}" ` +
       `data-search="${escapeHtml([p.name, p.alt, p.slug].join(' ').toLowerCase())}">` +
     `<summary>` +
       `<span class="pname">${escapeHtml(p.label)}</span>${handle}` +
-      `<span class="pslug">pes:${escapeHtml(p.slug)}</span>` +
       `<span class="pcounts">${counts}</span>${badge}` +
     `</summary>` +
     `<div class="pbody">` +
       `<div class="editor">` +
-        `<label>Nome real (schema:name)` +
+        `<label>Nome` +
           `<input class="pf-name" type="text" value="${escapeHtml(p.name)}"></label>` +
-        `<label>Apelido (schema:alternateName)` +
+        `<label>Apelido` +
           `<input class="pf-alt" type="text" value="${escapeHtml(p.alt)}" placeholder="${escapeHtml(p.slug)}"></label>` +
-        `<label>Página pessoal (schema:url)` +
+        `<label>Página pessoal` +
           `<input class="pf-url" type="url" value="${escapeHtml(p.url)}" placeholder="https://…"></label>` +
-        `<label class="wide">Links / redes (rdfs:seeAlso — um por linha)` +
+        `<label class="wide">Links e redes (um por linha)` +
           `<textarea class="pf-links" rows="2" placeholder="https://instagram.com/…">${escapeHtml(p.seeAlso.join('\n'))}</textarea></label>` +
         `<button class="btn-primary save-btn" data-slug="${escapeHtml(p.slug)}" disabled>Salvar</button>` +
         `<span class="save-msg"></span>` +
       `</div>` +
       socialChipsHtml(p) +
       `<div class="facts">` +
-        `<h3>Fatos diretos</h3>${renderForward(p.forward)}` +
-        `<h3>Aparições</h3>${groupsHtml}` +
+        `<h3>Onde aparece</h3>${groupsHtml}` +
+        `<details class="ptech"><summary>Detalhes técnicos</summary>` +
+          `<p class="pslug">Identificador: pes:${escapeHtml(p.slug)}</p>` +
+          renderForward(p.forward) +
+        `</details>` +
       `</div>` +
     `</div>` +
   `</details>`;
@@ -673,9 +682,9 @@ function renderPerson(p) {
 function renderAll() {
   $('#people').innerHTML = people.map(renderPerson).join('');
   const defined = people.filter((p) => p.defined).length;
-  $('#summary').textContent =
-    `${people.length} pessoa(s) · ${defined} com definição RDF` +
-    (people.length - defined ? ` · ${people.length - defined} só referenciada(s)` : '');
+  $('#summary').textContent = `${people.length} ${people.length === 1 ? 'pessoa' : 'pessoas'}`;
+  $('#summary').title = `${defined} com ficha própria` +
+    (people.length - defined ? ` · ${people.length - defined} só citadas em passeios ou fotos` : '');
   $('#summary').hidden = false;
   $('#searchbox').hidden = false;
 }

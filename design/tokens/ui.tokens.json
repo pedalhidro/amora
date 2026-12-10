@@ -1,5 +1,5 @@
 {
-  "$description": "Interface que não muda entre claro e escuro: ordem de empilhamento e sombra composta.",
+  "$description": "Interface que não muda entre claro e escuro: ordem de empilhamento, sombra composta, tipo, raio, alvo de toque e movimento.",
   "ui": {
     "layer": {
       "modal": {
@@ -270,6 +270,232 @@
           "info.pedalhidrografi": {
             "usage": [
               "shadow"
+            ]
+          }
+        }
+      }
+    },
+    "font": {
+      "display": {
+        "$value": "{ref.font.display}",
+        "$type": "fontFamily",
+        "$description": "Títulos de passeio, de folha e números grandes: a letra dos pôsteres.",
+        "$extensions": {
+          "info.pedalhidrografi": {
+            "usage": [
+              "font"
+            ]
+          }
+        }
+      },
+      "text": {
+        "$value": "{ref.font.text}",
+        "$type": "fontFamily",
+        "$description": "Texto de leitura: histórias, formulários, menus e botões.",
+        "$extensions": {
+          "info.pedalhidrografi": {
+            "usage": [
+              "font"
+            ]
+          }
+        }
+      },
+      "data": {
+        "$value": "{ref.font.data}",
+        "$type": "fontFamily",
+        "$description": "Dados: números, coordenadas, rótulos pequenos e a linha da marca.",
+        "$extensions": {
+          "info.pedalhidrografi": {
+            "usage": [
+              "font"
+            ]
+          }
+        }
+      }
+    },
+    "text": {
+      "small": {
+        "$value": "{ref.size.13}",
+        "$type": "dimension",
+        "$description": "Piso de tudo que é para ler: legendas e notas.",
+        "$extensions": {
+          "info.pedalhidrografi": {
+            "usage": [
+              "font-size"
+            ]
+          }
+        }
+      },
+      "label": {
+        "$value": "{ref.size.14}",
+        "$type": "dimension",
+        "$description": "Rótulos de controle e linhas de lista.",
+        "$extensions": {
+          "info.pedalhidrografi": {
+            "usage": [
+              "font-size"
+            ]
+          }
+        }
+      },
+      "body": {
+        "$value": "{ref.size.16}",
+        "$type": "dimension",
+        "$description": "Texto de leitura e campos de formulário.",
+        "$extensions": {
+          "info.pedalhidrografi": {
+            "usage": [
+              "font-size"
+            ]
+          }
+        }
+      },
+      "lead": {
+        "$value": "{ref.size.18}",
+        "$type": "dimension",
+        "$description": "Título de folha e de seção.",
+        "$extensions": {
+          "info.pedalhidrografi": {
+            "usage": [
+              "font-size"
+            ]
+          }
+        }
+      },
+      "title": {
+        "$value": "{ref.size.22}",
+        "$type": "dimension",
+        "$description": "Título de passeio.",
+        "$extensions": {
+          "info.pedalhidrografi": {
+            "usage": [
+              "font-size"
+            ]
+          }
+        }
+      },
+      "hero": {
+        "$value": "{ref.size.28}",
+        "$type": "dimension",
+        "$description": "Números grandes do editor de rota.",
+        "$extensions": {
+          "info.pedalhidrografi": {
+            "usage": [
+              "font-size"
+            ]
+          }
+        }
+      }
+    },
+    "radius": {
+      "small": {
+        "$value": "{ref.radius.4}",
+        "$type": "dimension",
+        "$description": "Etiquetas e miniaturas.",
+        "$extensions": {
+          "info.pedalhidrografi": {
+            "usage": [
+              "radius"
+            ]
+          }
+        }
+      },
+      "control": {
+        "$value": "{ref.radius.8}",
+        "$type": "dimension",
+        "$description": "Botões, campos e cartões.",
+        "$extensions": {
+          "info.pedalhidrografi": {
+            "usage": [
+              "radius"
+            ]
+          }
+        }
+      },
+      "sheet": {
+        "$value": "{ref.radius.12}",
+        "$type": "dimension",
+        "$description": "Folhas e modais.",
+        "$extensions": {
+          "info.pedalhidrografi": {
+            "usage": [
+              "radius"
+            ]
+          }
+        }
+      },
+      "pill": {
+        "$value": "{ref.radius.999}",
+        "$type": "dimension",
+        "$description": "Chips e pílulas.",
+        "$extensions": {
+          "info.pedalhidrografi": {
+            "usage": [
+              "radius"
+            ]
+          }
+        }
+      }
+    },
+    "target": {
+      "min": {
+        "$value": "{ref.size.44}",
+        "$type": "dimension",
+        "$description": "Lado mínimo de um alvo de toque.",
+        "$extensions": {
+          "info.pedalhidrografi": {
+            "usage": [
+              "size"
+            ]
+          }
+        }
+      }
+    },
+    "motion": {
+      "fast": {
+        "$value": "{ref.duration.120}",
+        "$type": "duration",
+        "$description": "Resposta ao toque: cor, opacidade.",
+        "$extensions": {
+          "info.pedalhidrografi": {
+            "usage": [
+              "duration"
+            ]
+          }
+        }
+      },
+      "base": {
+        "$value": "{ref.duration.200}",
+        "$type": "duration",
+        "$description": "Entrada de avisos, chips e menus.",
+        "$extensions": {
+          "info.pedalhidrografi": {
+            "usage": [
+              "duration"
+            ]
+          }
+        }
+      },
+      "slow": {
+        "$value": "{ref.duration.320}",
+        "$type": "duration",
+        "$description": "Folhas que sobem e rotas que se desenham.",
+        "$extensions": {
+          "info.pedalhidrografi": {
+            "usage": [
+              "duration"
+            ]
+          }
+        }
+      },
+      "ease": {
+        "$value": "{ref.easing.out}",
+        "$type": "cubicBezier",
+        "$description": "A curva de todo movimento: sai rápido e assenta.",
+        "$extensions": {
+          "info.pedalhidrografi": {
+            "usage": [
+              "easing"
             ]
           }
         }

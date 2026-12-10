@@ -79,9 +79,33 @@ export function haversineMeters(lat1, lon1, lat2, lon2) {
 // element is read once and cached; subsequent calls reuse the same node.
 let toastEl = null;
 let toastTimer = null;
-export function showToast(msg, ms = 3500) {
+// Tipo do aviso, quando quem chama não diz: 'problem' (deu errado), 'working'
+// (termina em reticências: está acontecendo) ou 'done' (algo ficou pronto).
+// Sem pista no texto, o aviso sai neutro.
+export function toastKind(msg) {
+  const t = String(msg || '').trim();
+  if (/^(falha|erro|não deu|não foi|sem conexão)|indisponível|não respondeu|falhou/i.test(t)) return 'problem';
+  if (/(…|\.\.\.)\s*(\(.*\))?$/.test(t)) return 'working';
+  if (/\b(salv[oa]|copiad[oa]|pront[oa]|enviad[oa]s?|restaurad[oa]s?|importad[oa]s?|atualizad[oa]|adicionad[oa]|de volta)\b/i.test(t)) return 'done';
+  return '';
+}
+// No editor de traçado os avisos de "trabalhando" vão pra linha de estado da
+// barra (#trace-status), que tem lugar fixo — o aviso flutuante caía em cima dos
+// botões e dos números.
+let statusTimer = null;
+export function showToast(msg, ms = 3500, kind = toastKind(msg)) {
+  const status = kind === 'working' && document.body.classList.contains('drawing')
+    ? document.getElementById('trace-status') : null;
+  if (status) {
+    status.textContent = msg;
+    status.hidden = false;
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(() => { status.hidden = true; status.textContent = ''; }, ms);
+    return;
+  }
   if (!toastEl) toastEl = document.getElementById('toast');
   if (!toastEl) return;
+  if (kind) toastEl.dataset.kind = kind; else delete toastEl.dataset.kind;
   // Tornar visível ANTES de escrever o texto: o #toast é um live region
   // (role=status / aria-live=polite); enquanto [hidden] ele fica fora da
   // árvore de acessibilidade, então mudar o texto com ele oculto não é
@@ -218,6 +242,66 @@ export const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) ||
 
 // Página embutida no iframe de um modal do app?
 export const EMBEDDED = window.self !== window.top;
+
+// Seletor de arquivo em português. O controle nativo escreve "Choose File · No
+// file chosen" no idioma do NAVEGADOR, não no do site. O <input> fica onde
+// estava (quem o procura pelo id ou pelo irmão seguinte não muda) e só sai de
+// vista; na frente entram um botão e o nome do que foi escolhido. O botão
+// também aceita arquivo SOLTO em cima (era o que o controle nativo fazia).
+// Devolve { sync } — chame depois de limpar o input por código.
+export function localizeFilePicker(input, {
+  label = 'Escolher arquivo', empty = 'Nenhum arquivo escolhido',
+  many = (n) => `${n} arquivos escolhidos`, showName = true,
+} = {}) {
+  if (!input || input.dataset.localized) return null;
+  input.dataset.localized = '1';
+  if (!document.getElementById('file-pick-style')) {
+    const st = document.createElement('style');
+    st.id = 'file-pick-style';
+    st.textContent =
+      '.file-pick{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .75rem;margin:.2rem 0}' +
+      '.file-pick-btn{font:inherit;font-weight:600;min-height:44px;padding:.5rem 1rem;cursor:pointer;' +
+        'border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text)}' +
+      '.file-pick.is-over .file-pick-btn{border-color:var(--accent);color:var(--accent)}' +
+      '.file-pick-name{color:var(--muted);font-size:.9em;overflow-wrap:anywhere}' +
+      '.file-pick-native{position:absolute!important;width:1px!important;height:1px!important;' +
+        'padding:0!important;border:0!important;opacity:0;overflow:hidden;clip-path:inset(50%);pointer-events:none}';
+    document.head.appendChild(st);
+  }
+  const wrap = document.createElement('div');
+  wrap.className = 'file-pick';
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'file-pick-btn';
+  btn.textContent = label;
+  const name = document.createElement('span');
+  name.className = 'file-pick-name';
+  name.setAttribute('aria-live', 'polite');
+  name.hidden = !showName;
+  wrap.append(btn, name);
+  input.parentNode.insertBefore(wrap, input);
+  input.classList.add('file-pick-native');
+  input.tabIndex = -1;
+  const sync = () => {
+    const n = input.files ? input.files.length : 0;
+    name.textContent = !n ? empty : (n === 1 ? input.files[0].name : many(n));
+    btn.disabled = input.disabled;
+  };
+  btn.addEventListener('click', () => input.click());
+  input.addEventListener('change', sync);
+  wrap.addEventListener('dragover', (e) => { e.preventDefault(); wrap.classList.add('is-over'); });
+  wrap.addEventListener('dragleave', () => wrap.classList.remove('is-over'));
+  wrap.addEventListener('drop', (e) => {
+    e.preventDefault();
+    wrap.classList.remove('is-over');
+    const files = e.dataTransfer && e.dataTransfer.files;
+    if (!files || !files.length || input.disabled) return;
+    try { input.files = files; } catch (_) { return; }
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  sync();
+  return { sync, button: btn };
+}
 
 // Embutida: pinça dentro da folha não pode deixar o APP inteiro com zoom (o
 // Safari do iOS ignora user-scalable=no; estes são os eventos de gesto do

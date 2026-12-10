@@ -97,7 +97,10 @@ formState();
 
 // ── mapa ───────────────────────────────────────────────────────────────────
 const map = L.map('map').setView([-23.55, -46.633], 11);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19 }).addTo(map);
+// Telhas do OSM: o crédito fica no canto do mapa, com o link da licença (é o
+// que a política de uso das telhas pede). Sem o prefixo do Leaflet.
+map.attributionControl.setPrefix(false);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>', maxZoom: 19 }).addTo(map);
 const contexto = L.layerGroup().addTo(map);     // mídia do passeio que JÁ tinha posição
 new ResizeObserver(() => map.invalidateSize()).observe($('#map'));
 

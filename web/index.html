@@ -168,23 +168,28 @@
     <!-- SSR:CONTENT -->
     <header class="topbar">
       <div class="title">
-        <h1><button type="button" id="title-home" class="title-btn" title="Abrir a tela de boas-vindas"><img class="title-icon" src="img/amora-icon.png" alt="" width="96" height="96" /><span class="title-text">amora: ajudante bicigeoenergético</span><img class="title-icon" src="img/amora-icon.png" alt="" width="96" height="96" /></button></h1>
+        <h1><button type="button" id="title-home" class="title-btn" title="Abrir a tela de início" aria-label="amora — abrir a tela de início"><img class="title-icon" src="img/amora-icon.png" alt="" width="96" height="96" /><span class="title-text">amora</span></button></h1>
       </div>
-      <nav class="topbar-actions">
+      <!-- Navegação por DESTINO (v451): Passeios · Traçar · Galeria · Memória ·
+           Mais. No celular esta barra fica EMBAIXO, ao alcance do polegar; criar
+           (enviar fotos, novo passeio, arte) mora no "+ Novo". As camadas viraram
+           um controle do mapa (#layers-btn, dentro do #map). -->
+      <nav class="topbar-actions" aria-label="Navegação">
       <input type="file" id="photos-import-input" accept=".ttl,.zip,text/turtle,application/zip" hidden />
       <input type="file" id="edit-gpx-input" accept=".gpx,application/gpx+xml,application/octet-stream" hidden />
-      <button id="subir-btn" type="button" class="secondary-btn" title="Ações" aria-label="Ações"><svg class="icon" data-icon="menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l16 0"/><path d="M4 12l16 0"/><path d="M4 18l16 0"/></svg> <span class="tb-txt">ações</span></button>
-      <button id="subir-imagens-btn" type="button" class="secondary-btn" title="Enviar imagens (envio simplificado)" aria-label="Enviar imagens" aria-pressed="false"><svg class="icon" data-icon="upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 9l5 -5l5 5"/><path d="M12 4l0 12"/></svg> <span class="tb-txt">enviar<span class="tb-more"> imgs</span></span></button>
-      <button id="trace-btn" type="button" class="secondary-btn" title="Traçar GPX" aria-label="Traçar GPX"><svg class="icon" data-icon="trace" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M19 7a2 2 0 1 0 0 -4a2 2 0 0 0 0 4"/><path d="M11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5"/></svg> <span class="tb-txt">traçar</span></button>
+      <button id="rides-btn" type="button" class="secondary-btn nav-item" title="Passeios do Pedal Hidrográfico" aria-pressed="false"><svg class="icon" data-icon="rides" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12"/><path d="M16 3l0 4"/><path d="M8 3l0 4"/><path d="M4 11l16 0"/><path d="M8 15h2v2h-2l0 -2"/></svg> <span class="tb-txt">Passeios</span></button>
+      <button id="trace-btn" type="button" class="secondary-btn nav-item" title="Traçar uma rota"><svg class="icon" data-icon="trace" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M19 7a2 2 0 1 0 0 -4a2 2 0 0 0 0 4"/><path d="M11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5"/></svg> <span class="tb-txt">Traçar</span></button>
+      <button id="galeria-btn" type="button" class="secondary-btn nav-item" title="Galeria de fotos e vídeos"><svg class="icon" data-icon="gallery" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 8h.01"/><path d="M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12"/><path d="M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5"/><path d="M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3"/></svg> <span class="tb-txt">Galeria</span></button>
       <!-- <a> de verdade (não button): a Memória é uma página própria e
-           indexável — link rastreável por crawlers (veio do menu Ações). -->
-      <a id="memoria-btn" class="secondary-btn" href="./memoria" target="_blank" rel="noopener" title="Memória Hidrográfica (abre em aba nova)" aria-label="Memória Hidrográfica (abre em aba nova)"><svg class="icon" data-icon="memory" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8l0 4l2 2"/><path d="M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5"/></svg> <span class="tb-txt">memória</span></a>
-      <span class="topbar-break" aria-hidden="true"></span>
-      <button id="layers-btn" type="button" class="secondary-btn" title="Mostrar/ocultar camadas" aria-label="Mostrar/ocultar camadas" aria-pressed="true"><span class="icon-swap"><svg class="icon" data-icon="layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l-8 4l8 4l8 -4l-8 -4"/><path d="M4 12l8 4l8 -4"/><path d="M4 16l8 4l8 -4"/></svg><svg class="icon" data-icon="layers" data-style="filled" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.894 15.553a1 1 0 0 1 -.447 1.341l-8 4a1 1 0 0 1 -.894 0l-8 -4a1 1 0 0 1 .894 -1.788l7.553 3.774l7.554 -3.775a1 1 0 0 1 1.341 .447m0 -4a1 1 0 0 1 -.447 1.341l-8 4a1 1 0 0 1 -.894 0l-8 -4a1 1 0 0 1 .894 -1.788l7.552 3.775l7.554 -3.775a1 1 0 0 1 1.341 .447m-8.887 -8.552q .056 0 .111 .007l.111 .02l.086 .024l.012 .006l.012 .002l.029 .014l.05 .019l.016 .009l.012 .005l8 4a1 1 0 0 1 0 1.788l-8 4a1 1 0 0 1 -.894 0l-8 -4a1 1 0 0 1 0 -1.788l8 -4l.011 -.005l.018 -.01l.078 -.032l.011 -.002l.013 -.006l.086 -.024l.11 -.02l.056 -.005z"/></svg></span> <span class="tb-txt">camadas</span></button>
+           indexável — link rastreável por crawlers. -->
+      <a id="memoria-btn" class="secondary-btn nav-item" href="./memoria" target="_blank" rel="noopener" title="Memória Hidrográfica (abre em aba nova)"><svg class="icon" data-icon="memory" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8l0 4l2 2"/><path d="M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5"/></svg> <span class="tb-txt">Memória</span></a>
+      <button id="novo-btn" type="button" class="secondary-btn nav-item nav-novo" title="Novo: enviar fotos, cadastrar passeio, arte de anúncio" aria-label="Novo: enviar fotos, cadastrar passeio, arte de anúncio" aria-haspopup="dialog"><svg class="icon" data-icon="add" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5l0 14"/><path d="M5 12l14 0"/></svg> <span class="tb-txt">Novo</span></button>
+      <button id="subir-btn" type="button" class="secondary-btn nav-item" title="Mais: censo, localização, ajustes, ajuda" aria-haspopup="dialog"><svg class="icon" data-icon="more" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M18 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/></svg> <span class="tb-txt">Mais</span></button>
       </nav>
     </header>
 
     <main id="map">
+      <button id="layers-btn" type="button" class="map-ctl-btn leaflet-bar leaflet-control" title="Camadas do mapa" aria-label="Camadas do mapa" aria-pressed="true"><span class="icon-swap"><svg class="icon" data-icon="layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l-8 4l8 4l8 -4l-8 -4"/><path d="M4 12l8 4l8 -4"/><path d="M4 16l8 4l8 -4"/></svg><svg class="icon" data-icon="layers" data-style="filled" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.894 15.553a1 1 0 0 1 -.447 1.341l-8 4a1 1 0 0 1 -.894 0l-8 -4a1 1 0 0 1 .894 -1.788l7.553 3.774l7.554 -3.775a1 1 0 0 1 1.341 .447m0 -4a1 1 0 0 1 -.447 1.341l-8 4a1 1 0 0 1 -.894 0l-8 -4a1 1 0 0 1 .894 -1.788l7.552 3.775l7.554 -3.775a1 1 0 0 1 1.341 .447m-8.887 -8.552q .056 0 .111 .007l.111 .02l.086 .024l.012 .006l.012 .002l.029 .014l.05 .019l.016 .009l.012 .005l8 4a1 1 0 0 1 0 1.788l-8 4a1 1 0 0 1 -.894 0l-8 -4a1 1 0 0 1 0 -1.788l8 -4l.011 -.005l.018 -.01l.078 -.032l.011 -.002l.013 -.006l.086 -.024l.11 -.02l.056 -.005z"/></svg></span></button>
       <button id="header-toggle" type="button" class="header-toggle leaflet-bar leaflet-control" title="Ocultar cabeçalho" aria-label="Ocultar cabeçalho" aria-pressed="false"><svg class="icon" data-icon="header-collapse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18v-12a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2"/><path d="M4 9h16"/><path d="M10 16l2 -2l2 2"/></svg></button>
       <div id="trace-controls" class="trace-controls" hidden>
         <button type="button" id="trace-undo" disabled title="Desfazer (Cmd/Ctrl+Z)" aria-label="Desfazer"><svg class="icon" data-icon="undo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14l-4 -4l4 -4"/><path d="M5 10h11a4 4 0 1 1 0 8h-1"/></svg></button>
@@ -206,7 +211,11 @@
         <button type="button" id="trace-save" class="trace-save" title="Salvar GPX" aria-label="Salvar GPX"><svg class="icon" data-icon="save" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h10l4 4v10a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2"/><path d="M10 14a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M14 4l0 4l-6 0l0 -4"/></svg> <span class="tb-label">Salvar</span></button>
         <button type="button" id="trace-view" class="trace-view" title="Ver — oculta os pontos e suaviza o traçado" aria-label="Ver"><svg class="icon" data-icon="view" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6"/></svg> <span class="tb-label">Ver</span></button>
         <span class="trace-break" aria-hidden="true"></span>
-        <span class="trace-metrics" id="trace-metrics" role="status" aria-live="polite">0,00 km · 0,0 kJ</span>
+        <div class="trace-readout">
+          <button type="button" class="trace-metrics" id="trace-metrics" aria-expanded="false" aria-controls="trace-info" title="Ver os números desta rota">Toque no mapa para começar</button>
+          <span class="trace-status" id="trace-status" role="status" aria-live="polite" hidden></span>
+        </div>
+        <div class="trace-profile" id="trace-profile" hidden></div>
       </div>
       <!-- Busca de endereços (geocoding). O botão é estacionado via JS na
            coluna de controles top-left do Leaflet, abaixo do zoom. -->
@@ -242,7 +251,7 @@
     <div id="help-modal" class="modal" hidden>
       <div class="modal-content help-modal-content">
         <header>
-          <h2>Instruções</h2>
+          <h2>Ajuda</h2>
           <button class="close" id="help-close" type="button" aria-label="Fechar">&times;</button>
         </header>
         <div class="help-body">
@@ -252,53 +261,62 @@
                  app.js) — eram ~110 KB do shell. Entrada nova vai LÁ. -->
             <p class="help-changelog-slot"><a href="./changelog.html">Abrir o histórico de novidades</a></p>
           </details>
-          <h3>Mapa</h3>
-          <p>Arraste para mover, scroll/pinça para zoom. Para <strong>girar</strong>: dois dedos girando (celular) ou Shift + roda do mouse (computador); a bússola que aparece à esquerda volta o norte pra cima. O painel de camadas (canto sup. direito) controla visibilidade e opacidade de cada camada — base (OSM ou satélite), sobreposições (Topografia colorida, SARA Brasil 1930, rotas cadastradas) e duas camadas customizáveis (XYZ e WMS — clique no <svg class="icon" data-icon="edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4"/><path d="M13.5 6.5l4 4"/></svg> para colar uma URL).</p>
+          <h3>Por onde começar</h3>
+          <p>A barra de cima leva aos quatro lugares do amora: <strong>Passeios</strong> (todos os pedais do coletivo, do mais novo ao mais antigo), <strong>Traçar</strong> (desenhar uma rota), <strong>Galeria</strong> (as fotos e os vídeos) e <strong>Memória</strong> (a história contada passeio a passeio). <strong>Novo</strong> é para pôr coisas no amora: enviar fotos, cadastrar um passeio, fazer a arte do anúncio. Em <strong>Mais</strong> ficam o Censo, a localização ao vivo, os Ajustes e esta Ajuda.</p>
+          <p>Ao abrir, a <strong>tela de início</strong> pergunta o que você veio fazer e arruma o mapa para isso. Quando há um passeio perto de acontecer, ele aparece em destaque. Ela volta com um toque no logo do amora; em Mais › Ajustes dá para desligá-la.</p>
 
-          <p>Ao abrir, a <strong>tela de boas-vindas</strong> pergunta o que você veio fazer — traçar uma rota de baixo custo energético, ver o passeio vigente e as pessoas ao vivo, ver bicicletários e paraciclos, ou só abrir o mapa como estava — e deixa ligadas só as camadas daquilo (as outras você religa no painel de camadas). Ela reabre com um toque no logo do amora, na barra de cima; em Ações › Ajustes › Padrões do mapa dá pra desligá-la.</p>
-          <p>O pino da busca de endereços e os popups de bicicletários, paraciclos, fotos, vídeos, Onde comer e estações têm <strong>Rota da minha localização até aqui</strong> (traçado novo, de onde você está até o ponto) e <strong>Rota do fim do traçado até aqui</strong> (o ponto vira a próxima parada do traçado em andamento).</p>
+          <h3>O mapa</h3>
+          <p>Arraste para mover; role ou use dois dedos para aproximar. Para <strong>girar</strong>: dois dedos girando no celular, ou Shift + roda do mouse no computador. A bússola que aparece volta o norte para cima.</p>
+          <p>O botão de <strong>camadas</strong>, no canto do mapa, abre o que pode ser mostrado. No alto dele há quatro <strong>mapas prontos</strong> (Passeios, Traçar, Estacionar e Relevo), que ligam de uma vez as camadas de cada uso; o aviso que aparece sobre o mapa desfaz a escolha e devolve o que estava antes. Abaixo, cada camada tem a sua chave; ao tocar numa camada ligada aparece o controle de transparência, e os três pontinhos guardam o resto (ordenar, configurar, apagar).</p>
+          <p>O pino da busca de endereços e os pontos do mapa (bicicletários, paraciclos, fotos, vídeos, lugares para comer e estações) têm <strong>Rota da minha localização até aqui</strong> e <strong>Rota do fim do traçado até aqui</strong>.</p>
 
-          <h3>Rotas do Censo Hidrográfico</h3>
-          <p>A barra lateral lista as rotas em ordem decrescente de data. Use o filtro de data para mostrar só as rotas dentro de uma janela. Clique numa rota para abrir o post do Instagram + atalho para abrir no RideWithGPS, ou para entrar no editor (<em>Editar este traçado</em>) com aquela rota carregada.</p>
+          <h3>Passeios</h3>
+          <p>Cada linha da lista traz o nome, a data e a energia do passeio em <strong>quilojaules (kJ)</strong>, com a faixa de esforço em cor: De boa, Ok, Endorfinado, Frito ou Insano. Toque num passeio para ver a rota no mapa, a história, as fotos e os botões de baixar a rota (GPX), compartilhar e abrir no Traçar. O filtro de datas mostra só os passeios de um período.</p>
 
-          <h3>Editar um GPX existente</h3>
-          <p><strong><svg class="icon" data-icon="folder-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19l2.757 -7.351a1 1 0 0 1 .936 -.649h12.307a1 1 0 0 1 .986 1.164l-.996 5.211a2 2 0 0 1 -1.964 1.625h-14.026a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2h4l3 3h7a2 2 0 0 1 2 2v2"/></svg> Carregar</strong> abre uma rota cadastrada no servidor ou um <code>.gpx</code> local no editor. Se for um arquivo gerado por este app, parâmetros de simulação e waypoints originais voltam exatamente como estavam.</p>
-
-          <h3>Traçar um GPX novo</h3>
+          <h3>Traçar uma rota</h3>
           <ul>
-            <li><strong>Traçar GPX</strong> abre o modo de edição: clique no mapa para adicionar pontos, arraste-os para mover.</li>
-            <li>No celular: toque no mapa acrescenta um ponto; pra inserir um no meio, <strong>segure o dedo na linha</strong> (e arraste pra posicionar) — pan e pinça na linha só movem o mapa. O <strong>ⓘ</strong> da barra explica cada botão e mostra o detalhamento da simulação.</li>
-            <li>O seletor à direita escolhe como conectar pontos consecutivos: <em>Reta</em> (linha entre pontos, menor distância), <em>OSM ciclismo / a pé</em> (rota via OpenStreetMap) ou <em>Menor energia</em> (terreno ou viário). Ele vale pros trechos que você <strong>criar ou mexer dali em diante</strong>: trocar o modo não refaz o traçado, e arrastar um ponto refaz só os dois trechos dele, no modo escolhido. Pra refazer o traçado inteiro no modo escolhido, use o botão de setas em volta ao lado do seletor (<em>Refazer tudo neste modo</em>; o desfazer volta). Cada trecho lembra o seu modo — toque num ponto pra ver o do trecho que chega nele — no rascunho, na rota salva, no link e no GPX.</li>
-            <li><strong>Undo / Redo</strong> (também ⌘/Ctrl+Z e ⌘/Ctrl+Shift+Z), <strong>Cancelar</strong> (Esc) — fecha o editor <em>sem perder o traçado</em>: ele fica guardado no navegador e volta no próximo Traçar. Pra descartar de verdade, use o <strong><svg class="icon" data-icon="trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg></strong> da barra.</li>
-            <li><strong>Salvar</strong> pede um nome — que vira o endereço da rota no servidor. <strong>Exportar GPX</strong> baixa o <code>.gpx</code>, que inclui os parâmetros de simulação, a lista de waypoints e o modo de roteamento de cada trecho como extensões — invisíveis para Garmin/Strava/RWGPS, mas usados ao reabrir aqui. <strong><svg class="icon" data-icon="cloud-save" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4.6 4.4 0 0 1 0 -9a5 4.5 0 0 1 11 2h1a3.5 3.5 0 0 1 0 7h-1"/><path d="M9 15l3 -3l3 3"/><path d="M12 12l0 9"/></svg> Salvar no servidor</strong> grava/atualiza a rota; <strong>Copiar link</strong>/<strong>QR</strong> também salvam e compartilham o link por nome (<code>/route/&lt;nome&gt;</code>).</li>
+            <li>Toque no mapa para pôr os pontos; arraste um ponto para mover. No celular, para pôr um ponto no meio da linha, <strong>segure o dedo nela</strong> e arraste.</li>
+            <li>A barra mostra três números: a <strong>distância</strong>, a <strong>subida</strong> e a <strong>energia</strong> em kJ, com a faixa de esforço. Toque neles para ver o resto (tempo pedalando, velocidade média, comparação com um carro). Abaixo fica o <strong>perfil de elevação</strong>: passe o dedo nele para ver cada trecho no mapa.</li>
+            <li>O seletor escolhe como ligar os pontos: <em>Reta</em>, <em>OSM ciclismo</em> ou <em>a pé</em>, ou <em>Menor energia</em> (pelo terreno ou pelas ruas). Vale para os trechos que você <strong>criar ou mexer dali em diante</strong>; para refazer tudo no modo escolhido, use o botão ao lado do seletor.</li>
+            <li><strong>Desfazer</strong> e <strong>Refazer</strong> também atendem por ⌘/Ctrl+Z e ⌘/Ctrl+Shift+Z. <strong>Fechar</strong> (ou Esc) guarda o traçado neste aparelho, e ele volta no próximo Traçar. Para jogar fora de verdade, use a <strong><svg class="icon" data-icon="trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg> lixeira</strong>.</li>
+            <li><strong>Salvar</strong> pede um nome, grava a rota no amora e entrega o <strong>link</strong> e o <strong>QR</strong> para compartilhar; salvar de novo com o mesmo nome atualiza a rota. <strong>Baixar GPX</strong> gera o arquivo para o GPS ou o celular. <strong><svg class="icon" data-icon="folder-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19l2.757 -7.351a1 1 0 0 1 .936 -.649h12.307a1 1 0 0 1 .986 1.164l-.996 5.211a2 2 0 0 1 -1.964 1.625h-14.026a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2h4l3 3h7a2 2 0 0 1 2 2v2"/></svg> Carregar</strong> abre uma rota salva ou um arquivo <code>.gpx</code>.</li>
+            <li>Toque num ponto para dar um nome a ele e marcar como <strong>ponto de interesse</strong>: ele aparece como pino no GPS.</li>
+            <li>Em <strong><svg class="icon" data-icon="settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065"/><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/></svg> Você e sua bike</strong> você ajusta o peso e o ritmo, e os números da rota mudam na hora.</li>
+            <li>O <strong>ⓘ</strong> da barra explica cada botão.</li>
           </ul>
 
-          <h3>POIs / cues</h3>
-          <p>Clique em um ponto da edição → popup permite renomear, marcar como POI e escolher um símbolo Garmin. POIs viram <code>&lt;wpt&gt;</code> no GPX e aparecem como pinos no Edge.</p>
+          <h3>Fotos e vídeos</h3>
+          <p>Toque numa foto do mapa para ver quando foi, em qual passeio e de quem é. <strong>Ver grande</strong> abre na Galeria; <strong>Compartilhar</strong> manda o link. Em <strong>Gerenciar</strong> ficam organizar em listas, corrigir os dados e apagar. Para enviar as suas, use <strong>Novo › Enviar fotos e vídeos</strong>, ou o botão <strong>Enviar fotos</strong> da Galeria.</p>
 
-          <h3>Simulação de energia</h3>
-          <p>O cabeçalho do editor mostra distância, altimetria (↑/↓), tempo de movimento + tempo total, velocidade média e energia gasta pelo ciclista (kJ). Clique em <strong><svg class="icon" data-icon="settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065"/><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/></svg> Parâmetros</strong> para ajustar massa, Crr, CdA, ρ, potência por terreno (subida / plano / descida), ε (recuperação em descida), eficiência de movimento e limiar de plano. Os parâmetros podem ser salvos / carregados como JSON-LD com vocabulário QUDT (RDF).</p>
+          <h3>Localização ao vivo</h3>
+          <p>Durante um passeio, o mapa mostra quem escolheu aparecer. Você só aparece se quiser (Mais › Compartilhar localização), com um apelido, e o seu rastro some sozinho depois de algumas horas.</p>
 
           <h3>Limitações conhecidas</h3>
           <ul>
-            <li>O embed do Instagram não mostra comentários (limitação do próprio IG).</li>
-            <li>Roteamento usa o servidor público do OSRM, com limite de requisições. Pode falhar — nesse caso o segmento vira linha reta.</li>
-            <li>A elevação vem do Open-Meteo, com cache local. Pontos sem elevação são tratados como plano.</li>
+            <li>A publicação do Instagram mostrada no passeio não traz os comentários (é limitação do próprio Instagram).</li>
+            <li>Os modos <em>OSM ciclismo</em> e <em>a pé</em> usam um servidor público, que às vezes recusa pedidos. Quando isso acontece, o trecho vira uma linha reta: mexa no ponto para tentar de novo.</li>
+            <li>Fora da América do Sul não há ruas nem rios nas camadas do amora, e o Traçar segue só pelo relevo.</li>
           </ul>
 
-          <h3>Fontes de dados &amp; atribuição</h3>
+          <h3 id="help-credits">Créditos e licenças</h3>
+          <p>O mapa de fundo, as ruas, os rios, as ciclovias, a busca de endereços e o traçado pelas ruas usam dados do <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>, que são abertos sob a <a href="https://opendatacommons.org/licenses/odbl/" target="_blank" rel="noopener">Open Database License (ODbL)</a>. Os arquivos que o amora prepara a partir deles (ruas, rios e ciclovias da América do Sul, e a rede de ruas de São Paulo) seguem a mesma licença.</p>
           <ul>
-            <li>Tiles base: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> (ODbL).</li>
+            <li>Mapa de fundo: telhas do <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>.</li>
+            <li>Infraestrutura (energia, água, telecom, petróleo e gás): <a href="https://openinframap.org/copyright" target="_blank" rel="noopener">OpenInfraMap</a>, sobre o OpenStreetMap.</li>
+            <li>Metrô e trens, ônibus com bicicleta, bicicletários e paraciclos: <a href="https://busao.bicisampa.info/" target="_blank" rel="noopener">Bici Busão Sampa</a>, com dados do OpenStreetMap, do GeoSampa, da SPTrans e da EMTU.</li>
+            <li>Busca de endereços: <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a>, sobre o OpenStreetMap.</li>
             <li>Satélite: <a href="https://www.esri.com" target="_blank" rel="noopener">Esri World Imagery</a> — Maxar, Earthstar Geographics, GIS User Community.</li>
             <li>Topografia Colorida Grande Sampa: rasterização própria (Pedal Hidrográfico) sobre o MDT LiDAR de São Paulo — dados brutos pela <a href="https://geosampa.prefeitura.sp.gov.br" target="_blank" rel="noopener">PMSP/GeoSampa</a> (2017) e processamento em MDT pelo <a href="https://centrodametropole.fflch.usp.br" target="_blank" rel="noopener">CEM-USP</a> — e sobre o <a href="https://www.igc.sp.gov.br" target="_blank" rel="noopener">MDT do IGC-SP</a> 1:10.000 (2010, Instituto Geográfico e Cartográfico do Estado de São Paulo).</li>
             <li>SARA Brasil 1930: mosaico aerofotográfico do <a href="https://geosampa.prefeitura.sp.gov.br" target="_blank" rel="noopener">GeoSampa</a> (Prefeitura de São Paulo).</li>
             <li>Elevação: <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a> (FABDEM / Copernicus DEM).</li>
-            <li>Roteamento ciclismo/a-pé: <a href="https://project-osrm.org" target="_blank" rel="noopener">OSRM</a> sobre OSM.</li>
-            <li>Hidrografia, cristas e infra cicloviária: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (ODbL), via extrato da <a href="https://download.geofabrik.de" target="_blank" rel="noopener">Geofabrik</a> assado em FlatGeobuf.</li>
+            <li>Traçado de bicicleta e a pé: <a href="https://project-osrm.org" target="_blank" rel="noopener">OSRM</a>, sobre o OpenStreetMap.</li>
+            <li>Ruas, rios, cristas e ciclovias: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> (ODbL), via extrato da <a href="https://download.geofabrik.de" target="_blank" rel="noopener">Geofabrik</a> assado em FlatGeobuf.</li>
           </ul>
 
           <h3>Privacidade</h3>
           <p>Sem conta, sem anúncios, sem rastreadores. O que você envia vira acervo público, e a localização ao vivo é opcional e passageira — os detalhes estão na <a href="./privacidade.html" target="_blank" rel="noopener">política de privacidade</a>.</p>
+          <h3>Custos</h3>
+          <p><a href="./custos.html" target="_blank" rel="noopener"><svg class="icon" data-icon="coin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M14.8 9a2 2 0 0 0 -1.8 -1h-2a2 2 0 1 0 0 4h2a2 2 0 1 1 0 4h-2a2 2 0 0 1 -1.8 -1"/><path d="M12 7v10"/></svg> Quanto custa manter o amora no ar</a> — a conta do projeto, mês a mês.</p>
           <h3>Código-fonte</h3>
           <p>O amora é software livre, sob a <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener">GNU AGPL v3.0</a>: o código está em <a href="https://github.com/pedalhidro/amora" target="_blank" rel="noopener">github.com/pedalhidro/amora</a>. Quem rodar uma versão modificada pra outras pessoas pela rede tem que oferecer o código dela também.</p>
 
@@ -338,18 +356,20 @@
           <button class="close" id="save-close" type="button" aria-label="Fechar">&times;</button>
         </header>
         <div class="save-body">
-          <label class="save-row">
-            <span>Nome da rota</span>
-            <input type="text" id="save-name" maxlength="120" enterkeyhint="done" autocomplete="off" />
-          </label>
-          <p class="muted">O nome vira o endereço da rota no servidor (<code>/route/…</code>) — <strong>Salvar no servidor</strong>, <strong>Copiar link</strong> e <strong>QR</strong> salvam com esse nome (se já existir uma rota homônima, perguntamos se é pra atualizá-la). <strong>Exportar GPX</strong> baixa <code id="save-filename-preview">tracado.gpx</code>.</p>
-          <div class="save-actions">
-            <button type="button" id="save-cancel">Cancelar</button>
-            <button type="button" id="save-copy-link" title="Salvar no servidor e copiar o link por nome">Copiar link</button>
-            <button type="button" id="save-qr" title="Salvar no servidor e mostrar o QR do link">QR</button>
-            <button type="button" id="save-server" title="Salvar/atualizar a rota no servidor com esse nome"><svg class="icon" data-icon="cloud-save" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4.6 4.4 0 0 1 0 -9a5 4.5 0 0 1 11 2h1a3.5 3.5 0 0 1 0 7h-1"/><path d="M9 15l3 -3l3 3"/><path d="M12 12l0 9"/></svg> Salvar no servidor</button>
-            <button type="button" id="save-confirm" class="primary-btn" title="Baixar o arquivo .gpx" aria-label="Exportar GPX"><svg class="icon" data-icon="export" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M11.5 21h-4.5a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v5m-5 6h7m-3 -3l3 3l-3 3"/></svg> Exportar GPX</button>
+          <div id="save-form">
+            <label class="save-row">
+              <span>Nome da rota</span>
+              <input type="text" id="save-name" maxlength="120" enterkeyhint="done" autocomplete="off" />
+            </label>
+            <button type="button" id="save-suggest" class="link-btn">Sugerir um nome pelos lugares</button>
+            <div class="save-actions">
+              <button type="button" id="save-copy-link" class="primary-btn"><svg class="icon" data-icon="cloud-save" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4.6 4.4 0 0 1 0 -9a5 4.5 0 0 1 11 2h1a3.5 3.5 0 0 1 0 7h-1"/><path d="M9 15l3 -3l3 3"/><path d="M12 12l0 9"/></svg> Salvar e copiar link</button>
+              <button type="button" id="save-qr" class="secondary-btn">Mostrar QR</button>
+              <button type="button" id="save-confirm" class="secondary-btn"><svg class="icon" data-icon="export" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M11.5 21h-4.5a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v5m-5 6h7m-3 -3l3 3l-3 3"/></svg> Baixar GPX</button>
+            </div>
+            <p class="muted save-note">O link leva o nome da rota. Salvar de novo com o mesmo nome atualiza a rota. O arquivo sai como <code id="save-filename-preview">tracado.gpx</code>.</p>
           </div>
+          <div id="save-done" class="save-done" hidden></div>
         </div>
       </div>
     </div>
@@ -362,9 +382,9 @@
           <button class="close" id="saved-routes-close" type="button" aria-label="Fechar">&times;</button>
         </header>
         <div class="save-body">
-          <button type="button" id="saved-routes-local" class="secondary-btn" title="Carregar um arquivo .gpx deste aparelho"><svg class="icon" data-icon="folder-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19l2.757 -7.351a1 1 0 0 1 .936 -.649h12.307a1 1 0 0 1 .986 1.164l-.996 5.211a2 2 0 0 1 -1.964 1.625h-14.026a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2h4l3 3h7a2 2 0 0 1 2 2v2"/></svg> Carregar arquivo GPX…</button>
-          <p class="muted saved-routes-server-head">Rotas salvas no servidor</p>
-          <p class="muted" id="saved-routes-empty" hidden>Nenhuma rota salva no servidor ainda.</p>
+          <button type="button" id="saved-routes-local" class="secondary-btn" title="Carregar um arquivo .gpx deste aparelho"><svg class="icon" data-icon="folder-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19l2.757 -7.351a1 1 0 0 1 .936 -.649h12.307a1 1 0 0 1 .986 1.164l-.996 5.211a2 2 0 0 1 -1.964 1.625h-14.026a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2h4l3 3h7a2 2 0 0 1 2 2v2"/></svg> Abrir um arquivo GPX</button>
+          <p class="muted saved-routes-server-head">Rotas salvas no amora</p>
+          <p class="muted" id="saved-routes-empty" hidden>Ainda não há rotas salvas. Trace uma e toque em Salvar: ela aparece aqui.</p>
           <ul id="saved-routes-list" class="saved-routes-list"></ul>
         </div>
       </div>
@@ -404,7 +424,7 @@
           <button class="close" id="share-name-close" type="button" aria-label="Fechar">&times;</button>
         </header>
         <div class="share-name-body">
-          <p class="muted">Sua posição e a trajetória ficam visíveis para quem estiver no mapa — opt-in, pseudônimo e efêmero. Nada fica salvo permanentemente.</p>
+          <p class="muted">Quem estiver no mapa vê onde você está e por onde passou. Você escolhe quando aparecer, com um apelido. Nada fica guardado.</p>
           <label class="settings-row"><span>Apelido (aparece no marcador)</span>
             <input type="text" id="share-name-input" maxlength="40" placeholder="ex.: pedalante"></label>
           <label class="settings-row"><span>Guardar o rastro por</span>
@@ -438,19 +458,21 @@
           <div id="welcome-step-intent">
             <p class="welcome-lead">O que você quer fazer?</p>
             <div class="welcome-choices">
-              <button type="button" data-intent="trace"><svg class="icon icon-lg" data-icon="trace" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M19 7a2 2 0 1 0 0 -4a2 2 0 0 0 0 4"/><path d="M11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5"/></svg><span><b>Traçar uma rota de baixo custo energético</b><small>Abre o editor num traçado novo, pelo caminho de menor energia</small></span></button>
-              <button type="button" data-intent="tour"><svg class="icon icon-lg" data-icon="live" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.364 19.364a9 9 0 1 0 -12.728 0"/><path d="M15.536 16.536a5 5 0 1 0 -7.072 0"/><path d="M11 13a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/></svg><span><b>Ver o passeio vigente e pessoas ao vivo</b><small>Destaca a rota do passeio do Pedal Hidrográfico e mostra quem está transmitindo</small></span></button>
-              <button type="button" data-intent="parking"><svg class="icon icon-lg" data-icon="bike-parking" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 16v-8h3.334c.92 0 1.666 .895 1.666 2s-.746 2 -1.666 2h-3.334"/><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/></svg><span><b>Ver bicicletários e paraciclos</b><small>Onde deixar a bicicleta, o que está aberto agora — e onde comer por perto</small></span></button>
-              <button type="button" data-intent="none"><svg class="icon icon-lg" data-icon="map" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l6 -3l6 3l6 -3v13l-6 3l-6 -3l-6 3v-13"/><path d="M9 4v13"/><path d="M15 7v13"/></svg><span><b>Abrir sem intenção</b><small>O mapa como você deixou da última vez</small></span></button>
+              <button type="button" data-intent="trace"><svg class="icon icon-lg" data-icon="trace" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M19 7a2 2 0 1 0 0 -4a2 2 0 0 0 0 4"/><path d="M11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5"/></svg><span><b>Traçar uma rota</b><small>Pelo caminho que gasta menos energia</small></span></button>
+              <button type="button" data-intent="rides" id="welcome-ride"><svg class="icon icon-lg" data-icon="live" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.364 19.364a9 9 0 1 0 -12.728 0"/><path d="M15.536 16.536a5 5 0 1 0 -7.072 0"/><path d="M11 13a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/></svg><span><b id="welcome-ride-title">Passeios do coletivo</b><small id="welcome-ride-sub">A lista de todos os pedais</small></span></button>
+              <button type="button" data-intent="parking"><svg class="icon icon-lg" data-icon="bike-parking" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 16v-8h3.334c.92 0 1.666 .895 1.666 2s-.746 2 -1.666 2h-3.334"/><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/></svg><span><b>Achar onde deixar a bike</b><small>Bicicletários e paraciclos abertos agora — e onde comer por perto</small></span></button>
+              <button type="button" data-intent="none"><svg class="icon icon-lg" data-icon="map" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l6 -3l6 3l6 -3v13l-6 3l-6 -3l-6 3v-13"/><path d="M9 4v13"/><path d="M15 7v13"/></svg><span><b>Só abrir o mapa</b><small>Como você deixou da última vez</small></span></button>
             </div>
-            <label class="welcome-toggle"><input type="checkbox" id="welcome-goto"><span>Ir para minha localização <small>(não vale para o passeio vigente)</small></span></label>
-            <label class="welcome-toggle"><input type="checkbox" id="welcome-every" checked><span>Mostrar esta tela novamente</span></label>
-            <p class="muted welcome-note">Para voltar a esta tela, toque no logo do amora, na barra de cima.</p>
+            <p class="welcome-totals" id="welcome-totals" hidden></p>
+            <label class="welcome-toggle"><input type="checkbox" id="welcome-goto"><span>Levar o mapa até onde eu estou</span></label>
+            <label class="welcome-toggle"><input type="checkbox" id="welcome-every" checked><span>Mostrar esta tela ao abrir o amora</span></label>
+            <p class="muted welcome-note">Para voltar aqui: <strong>Mais › Tela de início</strong>.</p>
+            <p class="muted welcome-credit">Dados do mapa: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> e outras fontes. A lista está em <strong>Mais › Créditos e licenças</strong>.</p>
           </div>
           <!-- 2º passo, só do passeio vigente: transmitir a própria posição é opt-in. -->
           <div id="welcome-step-share" hidden>
             <p class="welcome-lead">Quer compartilhar sua localização também?</p>
-            <p class="muted">Quem estiver no mapa vê sua posição e o seu rastro — com apelido, por tempo limitado, e você para quando quiser.</p>
+            <p class="muted">Quem estiver no mapa vê onde você está e por onde passou. Você escolhe um apelido e para quando quiser.</p>
             <div class="welcome-choices">
               <button type="button" data-share="yes"><svg class="icon icon-lg" data-icon="location" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0"/></svg><span><b>Sim, compartilhar</b><small>Escolha o apelido e por quanto tempo guardar o rastro</small></span></button>
               <button type="button" data-share="no"><svg class="icon icon-lg" data-icon="view" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6"/></svg><span><b>Agora não</b><small>Só ver o passeio e quem está transmitindo</small></span></button>
@@ -464,13 +486,17 @@
     <div id="params-modal" class="modal" hidden>
       <div class="modal-content params-modal-content">
         <header>
-          <h2>Parâmetros da simulação</h2>
+          <h2>Você e sua bike</h2>
           <button class="close" id="params-close" type="button" aria-label="Fechar">&times;</button>
         </header>
         <div class="params-body">
-          <p class="muted">A velocidade é simulada por segmento a partir destes valores. A potência do ciclista varia por terreno (subida / plano / descida — o limiar é configurável abaixo). Em descidas o ciclista recupera apenas <em>ε</em>% da energia gravitacional como velocidade. O tempo total é o tempo de movimento dividido pela <em>eficiência de movimento</em> (paradas, semáforos, imagens). A <strong>energia (kJ)</strong> usa o modelo <strong>v2</strong> (<em>bicycling-energy-model</em>): arrasto cobrado só fora das subidas (à velocidade de plano <em>v_f</em>, derivada da potência de plano), recuperação na descida estimada do próprio perfil e um <em>deadband</em> de elevação — o <em>ε</em> acima afeta só a velocidade/tempo, não a energia.</p>
+          <p class="muted">Ajuste ao seu corpo e à sua bike. Os números da rota mudam na hora.</p>
+          <details class="params-explain">
+            <summary>Como a conta é feita</summary>
+            <p class="muted">A velocidade é simulada por segmento a partir destes valores. A potência do ciclista varia por terreno (subida / plano / descida — o limiar é configurável abaixo). Em descidas o ciclista recupera apenas <em>ε</em>% da energia gravitacional como velocidade. O tempo total é o tempo de movimento dividido pela <em>eficiência de movimento</em> (paradas, semáforos, imagens). A <strong>energia (kJ)</strong> usa o modelo <strong>v2</strong> (<em>bicycling-energy-model</em>): arrasto cobrado só fora das subidas (à velocidade de plano <em>v_f</em>, derivada da potência de plano), recuperação na descida estimada do próprio perfil e um <em>deadband</em> de elevação — o <em>ε</em> acima afeta só a velocidade/tempo, não a energia.</p>
+          </details>
           <label class="param-row">
-            <span class="param-label">Massa total (rider + bike)</span>
+            <span class="param-label">Peso total (você + bike)</span>
             <span class="param-input"><input type="number" id="param-mass" step="0.5" min="20" max="200"> kg</span>
           </label>
           <label class="param-row">
@@ -734,13 +760,17 @@
     <div id="route-modal" class="modal" hidden>
       <div class="modal-content route-modal-content">
         <header>
-          <h2 id="route-modal-title">Route</h2>
+          <h2 id="route-modal-title">Passeio</h2>
           <button class="close" id="route-modal-close" type="button" aria-label="Fechar">&times;</button>
         </header>
         <div class="route-modal-body">
-          <div class="route-modal-meta" id="route-modal-meta"></div>
-          <div class="route-modal-ig" id="route-modal-ig"></div>
+          <!-- A folha do passeio lê como o pôster: nome e data em palavras,
+               uma faixa de fatos, três ações, a arte, as fotos e a história. -->
+          <div class="ride-head" id="route-modal-head"></div>
+          <div class="route-modal-meta ride-actions" id="route-modal-meta"></div>
+          <div class="ride-hero" id="route-modal-hero"></div>
           <div class="route-modal-photos" id="route-modal-photos"></div>
+          <div class="route-modal-ig" id="route-modal-ig"></div>
         </div>
       </div>
     </div>
@@ -749,151 +779,50 @@
     <div id="settings-modal" class="modal" hidden>
       <div class="modal-content settings-modal-content">
         <header>
-          <h2>Configurações</h2>
+          <h2>Ajustes</h2>
           <button class="close" id="settings-close" type="button" aria-label="Fechar">&times;</button>
         </header>
         <div class="settings-grid">
-          <!-- Acervo de imagens -->
-          <section class="settings-section">
-            <h3>Acervo de imagens</h3>
-            <p class="muted">De onde o app puxa o arquivo TTL.</p>
-            <div class="photos-source-options">
-              <label><input type="radio" name="photos-source" value="server"> Servidor (mesma origem)</label>
-              <label><input type="radio" name="photos-source" value="local"> Local (importar kit .zip ou .ttl)</label>
-            </div>
-            <p class="muted" id="photos-source-status">—</p>
-            <div class="settings-actions">
-              <button type="button" id="photos-import-btn"><svg class="icon" data-icon="folder-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19l2.757 -7.351a1 1 0 0 1 .936 -.649h12.307a1 1 0 0 1 .986 1.164l-.996 5.211a2 2 0 0 1 -1.964 1.625h-14.026a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2h4l3 3h7a2 2 0 0 1 2 2v2"/></svg> Importar (.ttl / .zip)</button>
-              <button type="button" id="photos-export-ttl-btn"><svg class="icon" data-icon="download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 11l5 5l5 -5"/><path d="M12 4l0 12"/></svg> Baixar .ttl</button>
-              <button type="button" id="photos-export-kit-btn"><svg class="icon" data-icon="download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 11l5 5l5 -5"/><path d="M12 4l0 12"/></svg> Baixar kit (.zip)</button>
-              <button type="button" id="photos-reload-btn"><svg class="icon" data-icon="reload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg> Recarregar</button>
-            </div>
-          </section>
-
-          <!-- Animação dos marcadores -->
-          <section class="settings-section" data-section="spotlight">
-            <h3>Animação dos marcadores</h3>
-            <label class="settings-row"><input type="checkbox" data-setting="spotlight.enabled"> Ligar animação contínua</label>
-            <label class="settings-row">
-              <span>Multiplicador no pico (BOOST)</span>
-              <input type="range" data-setting="spotlight.boost" min="1" max="20" step="0.1">
-              <output></output>
-            </label>
-            <label class="settings-row">
-              <span>Duração do pico (s)</span>
-              <input type="range" data-setting="spotlight.peakSec" min="0.5" max="8" step="0.1">
-              <output></output>
-            </label>
-            <label class="settings-row">
-              <span>Quantos picos simultâneos</span>
-              <input type="range" data-setting="spotlight.peakCount" min="1" max="6" step="1">
-              <output></output>
-            </label>
-            <label class="settings-row">
-              <span>Forma do pulso (2=gauss, ∞=quadrado)</span>
-              <input type="range" data-setting="spotlight.pulseShape" min="1" max="20" step="1">
-              <output></output>
-            </label>
-            <label class="settings-row">
-              <span>Amplitude do echo</span>
-              <input type="range" data-setting="spotlight.echoAmp" min="0" max="1" step="0.05">
-              <output></output>
-            </label>
-            <label class="settings-row">
-              <span>Posição do echo (fração do ciclo)</span>
-              <input type="range" data-setting="spotlight.echoOffset" min="0.1" max="0.9" step="0.05">
-              <output></output>
-            </label>
-          </section>
-
-          <!-- Layout dos marcadores -->
-          <section class="settings-section" data-section="markerLayout">
-            <h3>Layout dos marcadores</h3>
-            <p class="muted">Tamanho relativo dos pontos em clusters, em função do zoom.</p>
-            <label class="settings-row">
-              <span>Piso da escala (zoom baixo)</span>
-              <input type="range" data-setting="markerLayout.minScaleFloor" min="0.1" max="1" step="0.05">
-              <output></output>
-            </label>
-            <label class="settings-row">
-              <span>Teto da escala (zoom alto)</span>
-              <input type="range" data-setting="markerLayout.minScaleCeil" min="0.1" max="1" step="0.05">
-              <output></output>
-            </label>
-            <label class="settings-row">
-              <span>Início da rampa (zoom)</span>
-              <input type="range" data-setting="markerLayout.rampStart" min="10" max="18" step="1">
-              <output></output>
-            </label>
-            <label class="settings-row">
-              <span>Fim da rampa (zoom)</span>
-              <input type="range" data-setting="markerLayout.rampEnd" min="10" max="20" step="1">
-              <output></output>
-            </label>
-            <label class="settings-row">
-              <span>Tamanho no hover (× base 40px)</span>
-              <input type="range" data-setting="markerLayout.hoverScale" min="1.5" max="5" step="0.1">
-              <output></output>
-            </label>
-          </section>
 
           <!-- Padrões do mapa -->
           <section class="settings-section" data-section="mapDefaults">
-            <h3>Padrões do mapa</h3>
-            <p class="muted">Aplicados no carregamento da página.</p>
+            <h3>Ao abrir o amora</h3>
+            <p class="muted">Vale a partir da próxima vez que você abrir.</p>
             <label class="settings-row">
               <span>Zoom inicial</span>
               <input type="range" data-setting="mapDefaults.startZoom" min="8" max="18" step="1">
               <output></output>
             </label>
             <label class="settings-row">
-              <span>Camada base padrão</span>
+              <span>Mapa de fundo</span>
               <select data-setting="mapDefaults.baseLayer">
                 <option value="osm">OpenStreetMap</option>
                 <option value="satellite">Satélite (Esri)</option>
               </select>
             </label>
             <label class="settings-row">
-              <span>Mostrar a tela de boas-vindas ao abrir</span>
+              <span>Mostrar a tela de início</span>
               <input type="checkbox" data-setting="welcome.everyVisit">
             </label>
             <div class="settings-actions">
-              <button type="button" id="welcome-again">Ver a tela de boas-vindas</button>
+              <button type="button" id="welcome-again">Ver a tela de início agora</button>
             </div>
-          </section>
-
-          <!-- Imagens — controla qualidade dos marcadores -->
-          <section class="settings-section" data-section="images">
-            <h3>Imagens</h3>
-            <p class="muted">Marcadores de foto usam variante 2× (grande) pra ficarem nítidos em telas HiDPI. Em celulares com pouca memória isso pode travar — manter desligado segura tudo no thumb (256 px). Não afeta o preview que abre ao clicar.</p>
-            <label class="settings-row">
-              <span>Usar 2× em marcadores (retina)</span>
-              <input type="checkbox" data-setting="images.useLarge">
-            </label>
-          </section>
-
-          <!-- Participantes / iniciantes — listagem nominal por passeio -->
-          <section class="settings-section" data-section="attendees">
-            <h3>Participantes</h3>
-            <p class="muted">Quando ligado, o modal de rota e o censo listam quem participou de cada passeio (schema:attendee) e quem foi iniciante (ph:hasNewcomer). O upload_tour passa a expor os campos pra edição. Os triples no TTL permanecem independente do toggle — isto só controla a renderização.</p>
-            <label class="settings-row">
-              <span>Listar participantes / iniciantes</span>
-              <input type="checkbox" data-setting="attendees.list">
-            </label>
           </section>
 
           <!-- Localização ao vivo — compartilha a própria posição com todos, efêmera -->
           <section class="settings-section" data-section="liveLocation">
             <h3>Localização ao vivo</h3>
-            <p class="muted">Veja onde estão (e por onde passaram nas últimas 3 h) as pessoas que estão compartilhando — e, se quiser, compartilhe a sua. Opt-in e pseudônimo. Nada fica salvo: as posições só vivem na memória do servidor e o rastro de cada pessoa some sozinho ~3 h depois do último ponto. No navegador a transmissão funciona com a tela ligada e o app aberto; com a tela apagada ela pausa (limite da plataforma — o app nativo cobre esse caso). Para só ver (sem transmitir), use a camada <strong>“Pessoas ao vivo”</strong> no painel de camadas <svg class="icon" data-icon="layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l-8 4l8 4l8 -4l-8 -4"/><path d="M4 12l8 4l8 -4"/><path d="M4 16l8 4l8 -4"/></svg>.</p>
+            <p class="muted">Veja no mapa quem está pedalando agora e por onde passou nas últimas horas. Se quiser, apareça também: você escolhe quando, com um apelido. Nada fica guardado — o seu rastro some sozinho depois de umas 3 horas. No navegador, você só aparece com a tela ligada e o amora aberto.</p>
             <label class="settings-row">
-              <span>Transmitir minha localização</span>
+              <span>Aparecer no mapa</span>
               <input type="checkbox" data-setting="liveLocation.enabled">
             </label>
             <label class="settings-row">
-              <span>Apelido (aparece no marcador)</span>
+              <span>Seu apelido no mapa</span>
               <input type="text" data-setting="liveLocation.displayName" maxlength="40" placeholder="ex.: pedalante">
             </label>
+            <details class="settings-more">
+              <summary>Avançado</summary>
             <label class="settings-row">
               <span>Intervalo de envio (ms)</span>
               <input type="range" data-setting="liveLocation.shareMs" min="2000" max="30000" step="1000">
@@ -904,119 +833,236 @@
               <input type="range" data-setting="liveLocation.pollMs" min="2000" max="20000" step="1000">
               <output></output>
             </label>
+            </details>
           </section>
 
-          <!-- Cone de visada (FOV) — leque translúcido apontando pra onde a foto foi feita -->
-          <section class="settings-section" data-section="fovCone">
-            <h3>Cone de visada</h3>
-            <p class="muted">Leque translúcido apontando para a direção em que a foto foi tirada (extraído do EXIF — bússola e distância focal).</p>
+          <!-- Animação dos marcadores -->
+          <section class="settings-section" data-section="spotlight">
+            <h3>Animação das fotos</h3>
             <label class="settings-row">
-              <span>Mostrar cones</span>
-              <input type="checkbox" data-setting="fovCone.enabled">
+              <span>Destacar as fotos em sequência no mapa</span>
+              <input type="checkbox" data-setting="spotlight.enabled">
             </label>
             <label class="settings-row">
-              <span>Tamanho relativo (×)</span>
-              <input type="range" data-setting="fovCone.sizeScale" min="0.25" max="2" step="0.05">
+              <span>Intensidade da animação</span>
+              <input type="range" data-setting="spotlight.boost" min="1" max="20" step="0.1">
+              <output></output>
+            </label>
+            <details class="settings-more">
+              <summary>Avançado</summary>
+            <label class="settings-row">
+              <span>Duração do destaque (s)</span>
+              <input type="range" data-setting="spotlight.peakSec" min="0.5" max="8" step="0.1">
               <output></output>
             </label>
             <label class="settings-row">
-              <span>Opacidade</span>
-              <input type="range" data-setting="fovCone.opacity" min="0" max="1" step="0.05">
+              <span>Quantas fotos destacadas por vez</span>
+              <input type="range" data-setting="spotlight.peakCount" min="1" max="6" step="1">
               <output></output>
             </label>
+            <label class="settings-row">
+              <span>Forma do destaque (2 = suave, 20 = seco)</span>
+              <input type="range" data-setting="spotlight.pulseShape" min="1" max="20" step="1">
+              <output></output>
+            </label>
+            <label class="settings-row">
+              <span>Força do segundo destaque</span>
+              <input type="range" data-setting="spotlight.echoAmp" min="0" max="1" step="0.05">
+              <output></output>
+            </label>
+            <label class="settings-row">
+              <span>Quando vem o segundo destaque</span>
+              <input type="range" data-setting="spotlight.echoOffset" min="0.1" max="0.9" step="0.05">
+              <output></output>
+            </label>
+            </details>
           </section>
-
-          <!-- Marker do clipe (anel branco que pulsa com a intensidade do áudio) -->
-          <section class="settings-section" data-section="clipMarker">
-            <h3>Marcador do clipe</h3>
-            <p class="muted">Anel branco que pulsa com o áudio do clipe que está tocando.</p>
-            <label class="settings-row">
-              <span>Tamanho base (px)</span>
-              <input type="range" data-setting="clipMarker.baseSizePx" min="8" max="48" step="1">
-              <output></output>
-            </label>
-            <label class="settings-row">
-              <span>Espessura da borda (px)</span>
-              <input type="range" data-setting="clipMarker.borderPx" min="1" max="8" step="1">
-              <output></output>
-            </label>
-            <label class="settings-row">
-              <span>Escala no silêncio (×)</span>
-              <input type="range" data-setting="clipMarker.minScale" min="0.05" max="1" step="0.05">
-              <output></output>
-            </label>
-            <label class="settings-row">
-              <span>Escala no pico (×)</span>
-              <input type="range" data-setting="clipMarker.maxScale" min="2" max="40" step="1">
-              <output></output>
-            </label>
-            <label class="settings-row">
-              <span>Ganho de intensidade</span>
-              <input type="range" data-setting="clipMarker.intensityGain" min="1" max="10" step="0.5">
-              <output></output>
-            </label>
-          </section>
-
-          <!-- Áudio em laço — toca só a trilha dos clipes em crossfade -->
-          <section class="settings-section" data-section="audioLoop">
-            <h3>Áudio em laço</h3>
-            <p class="muted">Loop ambiente só com áudio dos clipes (independente do vídeo de Animação).</p>
-            <label class="settings-row">
-              <span>Ligar loop</span>
-              <input type="checkbox" data-setting="audioLoop.enabled">
-            </label>
-            <label class="settings-row">
-              <span>Duração por trilha (s)</span>
-              <input type="range" data-setting="audioLoop.segmentSec" min="5" max="60" step="1">
-              <output></output>
-            </label>
-            <label class="settings-row">
-              <span>Crossfade (s)</span>
-              <input type="range" data-setting="audioLoop.crossfadeSec" min="0.5" max="10" step="0.5">
-              <output></output>
-            </label>
-          </section>
-
-          <!-- Vídeo animado — clipes em laço quando Animação está ligada -->
-          <section class="settings-section" data-section="clipsGhost">
-            <h3>Vídeo animado</h3>
-            <p class="muted">Comportamento dos clipes em laço sobre o mapa quando Animação está ligada.</p>
-            <label class="settings-row">
-              <span>Tocar vídeo</span>
-              <input type="checkbox" data-setting="clipsGhost.enabled">
-            </label>
-            <label class="settings-row">
-              <span>Duração do clipe (s)</span>
-              <input type="range" data-setting="clipsGhost.segmentSec" min="3" max="30" step="1">
-              <output></output>
-            </label>
-            <label class="settings-row">
-              <span>Fade in/out do vídeo (s)</span>
-              <input type="range" data-setting="clipsGhost.fadeSec" min="0" max="5" step="0.1">
-              <output></output>
-            </label>
-            <label class="settings-row">
-              <span>Fade in/out do áudio (s)</span>
-              <input type="range" data-setting="clipsGhost.audioFadeSec" min="0" max="10" step="0.1">
-              <output></output>
-            </label>
-            <label class="settings-row">
-              <span>Usar 720p (mais pesado)</span>
-              <input type="checkbox" data-setting="clipsGhost.useHd">
-            </label>
-          </section>
-
-          <!-- Importar / exportar -->
+          <!-- Acervo de imagens -->
           <section class="settings-section">
-            <h3>Configurações — exportar / importar</h3>
-            <p class="muted">JSON-LD com todos os parâmetros acima.</p>
+            <h3>Fotos e passeios</h3>
+            <p class="muted">De onde vêm as fotos e os passeios.</p>
+            <div class="photos-source-options">
+              <label><input type="radio" name="photos-source" value="server"> Do servidor do amora</label>
+              <label><input type="radio" name="photos-source" value="local"> De um arquivo neste aparelho</label>
+            </div>
+            <p class="muted" id="photos-source-status">—</p>
             <div class="settings-actions">
-              <button type="button" id="settings-export-btn"><svg class="icon" data-icon="download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 11l5 5l5 -5"/><path d="M12 4l0 12"/></svg> Exportar JSON-LD</button>
-              <button type="button" id="settings-import-btn"><svg class="icon" data-icon="folder-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19l2.757 -7.351a1 1 0 0 1 .936 -.649h12.307a1 1 0 0 1 .986 1.164l-.996 5.211a2 2 0 0 1 -1.964 1.625h-14.026a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2h4l3 3h7a2 2 0 0 1 2 2v2"/></svg> Importar JSON-LD</button>
-              <input type="file" id="settings-import-input" accept=".jsonld,.json,application/ld+json,application/json" hidden />
-              <button type="button" id="settings-reset-btn"><svg class="icon" data-icon="reset" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.95 11a8 8 0 1 0 -.5 4m.5 5v-5h-5"/></svg> Restaurar padrões</button>
+              <button type="button" id="photos-import-btn"><svg class="icon" data-icon="folder-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19l2.757 -7.351a1 1 0 0 1 .936 -.649h12.307a1 1 0 0 1 .986 1.164l-.996 5.211a2 2 0 0 1 -1.964 1.625h-14.026a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2h4l3 3h7a2 2 0 0 1 2 2v2"/></svg> Abrir um arquivo</button>
+              <button type="button" id="photos-export-ttl-btn"><svg class="icon" data-icon="download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 11l5 5l5 -5"/><path d="M12 4l0 12"/></svg> Baixar os dados</button>
+              <button type="button" id="photos-export-kit-btn"><svg class="icon" data-icon="download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 11l5 5l5 -5"/><path d="M12 4l0 12"/></svg> Baixar tudo para usar sem internet</button>
+              <button type="button" id="photos-reload-btn"><svg class="icon" data-icon="reload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg> Carregar de novo</button>
             </div>
           </section>
+
+          <!-- O que pouca gente mexe: fica a um toque, fora da primeira leitura. -->
+          <details class="settings-advanced">
+            <summary>Avançado</summary>
+            <div class="settings-grid settings-grid-nested">
+
+              <!-- Layout dos marcadores -->
+              <section class="settings-section" data-section="markerLayout">
+                <h3>Layout dos marcadores</h3>
+                <p class="muted">Tamanho relativo dos pontos em clusters, em função do zoom.</p>
+                <label class="settings-row">
+                  <span>Piso da escala (zoom baixo)</span>
+                  <input type="range" data-setting="markerLayout.minScaleFloor" min="0.1" max="1" step="0.05">
+                  <output></output>
+                </label>
+                <label class="settings-row">
+                  <span>Teto da escala (zoom alto)</span>
+                  <input type="range" data-setting="markerLayout.minScaleCeil" min="0.1" max="1" step="0.05">
+                  <output></output>
+                </label>
+                <label class="settings-row">
+                  <span>Início da rampa (zoom)</span>
+                  <input type="range" data-setting="markerLayout.rampStart" min="10" max="18" step="1">
+                  <output></output>
+                </label>
+                <label class="settings-row">
+                  <span>Fim da rampa (zoom)</span>
+                  <input type="range" data-setting="markerLayout.rampEnd" min="10" max="20" step="1">
+                  <output></output>
+                </label>
+                <label class="settings-row">
+                  <span>Tamanho no hover (× base 40px)</span>
+                  <input type="range" data-setting="markerLayout.hoverScale" min="1.5" max="5" step="0.1">
+                  <output></output>
+                </label>
+              </section>
+
+              <!-- Imagens — controla qualidade dos marcadores -->
+              <section class="settings-section" data-section="images">
+                <h3>Nitidez das fotos no mapa</h3>
+                <p class="muted">Fotos mais nítidas no mapa gastam mais memória. Em celular antigo, deixe desligado.</p>
+                <label class="settings-row">
+                  <span>Fotos mais nítidas no mapa</span>
+                  <input type="checkbox" data-setting="images.useLarge">
+                </label>
+              </section>
+
+              <!-- Participantes / iniciantes — listagem nominal por passeio -->
+              <section class="settings-section" data-section="attendees">
+                <h3>Participantes</h3>
+                <p class="muted">Mostra, em cada passeio e no censo, o nome de quem foi e de quem veio pela primeira vez. Os dados continuam os mesmos; isto só muda o que aparece na tela.</p>
+                <label class="settings-row">
+                  <span>Mostrar os nomes de quem foi</span>
+                  <input type="checkbox" data-setting="attendees.list">
+                </label>
+              </section>
+
+              <!-- Cone de visada (FOV) — leque translúcido apontando pra onde a foto foi feita -->
+              <section class="settings-section" data-section="fovCone">
+                <h3>Cone de visada</h3>
+                <p class="muted">Leque translúcido apontando para a direção em que a foto foi tirada (extraído do EXIF — bússola e distância focal).</p>
+                <label class="settings-row">
+                  <span>Mostrar cones</span>
+                  <input type="checkbox" data-setting="fovCone.enabled">
+                </label>
+                <label class="settings-row">
+                  <span>Tamanho relativo (×)</span>
+                  <input type="range" data-setting="fovCone.sizeScale" min="0.25" max="2" step="0.05">
+                  <output></output>
+                </label>
+                <label class="settings-row">
+                  <span>Opacidade</span>
+                  <input type="range" data-setting="fovCone.opacity" min="0" max="1" step="0.05">
+                  <output></output>
+                </label>
+              </section>
+
+              <!-- Marker do clipe (anel branco que pulsa com a intensidade do áudio) -->
+              <section class="settings-section" data-section="clipMarker">
+                <h3>Marcador do clipe</h3>
+                <p class="muted">Anel branco que pulsa com o áudio do clipe que está tocando.</p>
+                <label class="settings-row">
+                  <span>Tamanho base (px)</span>
+                  <input type="range" data-setting="clipMarker.baseSizePx" min="8" max="48" step="1">
+                  <output></output>
+                </label>
+                <label class="settings-row">
+                  <span>Espessura da borda (px)</span>
+                  <input type="range" data-setting="clipMarker.borderPx" min="1" max="8" step="1">
+                  <output></output>
+                </label>
+                <label class="settings-row">
+                  <span>Escala no silêncio (×)</span>
+                  <input type="range" data-setting="clipMarker.minScale" min="0.05" max="1" step="0.05">
+                  <output></output>
+                </label>
+                <label class="settings-row">
+                  <span>Escala no pico (×)</span>
+                  <input type="range" data-setting="clipMarker.maxScale" min="2" max="40" step="1">
+                  <output></output>
+                </label>
+                <label class="settings-row">
+                  <span>Ganho de intensidade</span>
+                  <input type="range" data-setting="clipMarker.intensityGain" min="1" max="10" step="0.5">
+                  <output></output>
+                </label>
+              </section>
+
+              <!-- Áudio em laço — toca só a trilha dos clipes em crossfade -->
+              <section class="settings-section" data-section="audioLoop">
+                <h3>Áudio em laço</h3>
+                <p class="muted">Loop ambiente só com áudio dos clipes (independente do vídeo de Animação).</p>
+                <label class="settings-row">
+                  <span>Ligar loop</span>
+                  <input type="checkbox" data-setting="audioLoop.enabled">
+                </label>
+                <label class="settings-row">
+                  <span>Duração por trilha (s)</span>
+                  <input type="range" data-setting="audioLoop.segmentSec" min="5" max="60" step="1">
+                  <output></output>
+                </label>
+                <label class="settings-row">
+                  <span>Crossfade (s)</span>
+                  <input type="range" data-setting="audioLoop.crossfadeSec" min="0.5" max="10" step="0.5">
+                  <output></output>
+                </label>
+              </section>
+
+              <!-- Vídeo animado — clipes em laço quando Animação está ligada -->
+              <section class="settings-section" data-section="clipsGhost">
+                <h3>Vídeo animado</h3>
+                <p class="muted">Comportamento dos clipes em laço sobre o mapa quando Animação está ligada.</p>
+                <label class="settings-row">
+                  <span>Tocar vídeo</span>
+                  <input type="checkbox" data-setting="clipsGhost.enabled">
+                </label>
+                <label class="settings-row">
+                  <span>Duração do clipe (s)</span>
+                  <input type="range" data-setting="clipsGhost.segmentSec" min="3" max="30" step="1">
+                  <output></output>
+                </label>
+                <label class="settings-row">
+                  <span>Fade in/out do vídeo (s)</span>
+                  <input type="range" data-setting="clipsGhost.fadeSec" min="0" max="5" step="0.1">
+                  <output></output>
+                </label>
+                <label class="settings-row">
+                  <span>Fade in/out do áudio (s)</span>
+                  <input type="range" data-setting="clipsGhost.audioFadeSec" min="0" max="10" step="0.1">
+                  <output></output>
+                </label>
+                <label class="settings-row">
+                  <span>Usar 720p (mais pesado)</span>
+                  <input type="checkbox" data-setting="clipsGhost.useHd">
+                </label>
+              </section>
+
+              <!-- Importar / exportar -->
+              <section class="settings-section">
+                <h3>Guardar ou trazer os ajustes</h3>
+                <p class="muted">Um arquivo com todos os ajustes desta tela, para levar a outro aparelho.</p>
+                <div class="settings-actions">
+                  <button type="button" id="settings-export-btn"><svg class="icon" data-icon="download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 11l5 5l5 -5"/><path d="M12 4l0 12"/></svg> Guardar num arquivo</button>
+                  <button type="button" id="settings-import-btn"><svg class="icon" data-icon="folder-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19l2.757 -7.351a1 1 0 0 1 .936 -.649h12.307a1 1 0 0 1 .986 1.164l-.996 5.211a2 2 0 0 1 -1.964 1.625h-14.026a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2h4l3 3h7a2 2 0 0 1 2 2v2"/></svg> Trazer de um arquivo</button>
+                  <input type="file" id="settings-import-input" accept=".jsonld,.json,application/ld+json,application/json" hidden />
+                  <button type="button" id="settings-reset-btn"><svg class="icon" data-icon="reset" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.95 11a8 8 0 1 0 -.5 4m.5 5v-5h-5"/></svg> Voltar tudo ao padrão</button>
+                </div>
+              </section>
+            </div>
+          </details>
         </div>
       </div>
     </div>
@@ -1025,20 +1071,33 @@
     <div id="subir-modal" class="modal" hidden>
       <div class="modal-content subir-modal-content">
         <header>
-          <h2><svg class="icon" data-icon="menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l16 0"/><path d="M4 12l16 0"/><path d="M4 18l16 0"/></svg> Ações</h2>
+          <h2>Mais</h2>
           <button class="close" id="subir-modal-close" type="button" aria-label="Fechar">&times;</button>
         </header>
         <div class="subir-modal-body">
-          <button type="button" id="subir-upload-media" class="subir-action"><svg class="icon" data-icon="files" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3v4a1 1 0 0 0 1 1h4"/><path d="M18 17h-7a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2h4l5 5v7a2 2 0 0 1 -2 2"/><path d="M16 17v2a2 2 0 0 1 -2 2h-7a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2h2"/></svg> Enviar imagens (formulário completo)</button>
-          <button type="button" id="subir-new-tour" class="subir-action"><svg class="icon" data-icon="bike" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 18a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M16 18a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M12 19v-4l-3 -3l5 -4l2 3h3"/><path d="M13.007 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/></svg> Cadastrar passeio</button>
-          <button type="button" id="subir-poster" class="subir-action"><svg class="icon" data-icon="palette" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21a9 9 0 0 1 0 -18c4.97 0 9 3.582 9 8c0 1.06 -.474 2.078 -1.318 2.828c-.844 .75 -1.989 1.172 -3.182 1.172h-2.5a2 2 0 0 0 -1 3.75a1.3 1.3 0 0 1 -1 2.25"/><path d="M7.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M11.5 7.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M15.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/></svg> Arte de anúncio</button>
-          <button type="button" id="subir-imagens-galeria" class="subir-action"><svg class="icon" data-icon="gallery" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 8h.01"/><path d="M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12"/><path d="M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5"/><path d="M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3"/></svg> Galeria de imagens</button>
-          <button type="button" id="subir-censo" class="subir-action"><svg class="icon" data-icon="chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -6"/><path d="M15 9a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -10"/><path d="M9 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v14a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -14"/><path d="M4 20h14"/></svg> Censo hidrográfico</button>
-          <button type="button" id="subir-custos" class="subir-action"><svg class="icon" data-icon="coin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M14.8 9a2 2 0 0 0 -1.8 -1h-2a2 2 0 1 0 0 4h2a2 2 0 1 1 0 4h-2a2 2 0 0 1 -1.8 -1"/><path d="M12 7v10"/></svg> Custos</button>
-          <button type="button" id="subir-download-gpx" class="subir-action"><svg class="icon" data-icon="gpx" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"/><path d="M12 17v-6"/><path d="M9.5 14.5l2.5 2.5l2.5 -2.5"/></svg> Baixar rotas (GPX)</button>
-          <button type="button" id="subir-share-loc" class="subir-action"><svg class="icon" data-icon="location" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0"/></svg> Compartilhar localização</button>
-          <button type="button" id="subir-settings" class="subir-action"><svg class="icon" data-icon="settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065"/><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/></svg> Ajustes</button>
-          <button type="button" id="subir-help" class="subir-action"><svg class="icon" data-icon="help" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 16v.01"/><path d="M12 13a2 2 0 0 0 .914 -3.782a1.98 1.98 0 0 0 -2.414 .483"/></svg> Ajuda</button>
+          <button type="button" id="subir-welcome" class="subir-action"><svg class="icon" data-icon="home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l-2 0l9 -9l9 9l-2 0"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7"/><path d="M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6"/></svg> <span>Tela de início<small>O que você quer fazer agora?</small></span></button>
+          <button type="button" id="subir-censo" class="subir-action"><svg class="icon" data-icon="chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -6"/><path d="M15 9a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -10"/><path d="M9 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v14a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -14"/><path d="M4 20h14"/></svg> <span>Censo hidrográfico<small>Os números de todos os passeios</small></span></button>
+          <button type="button" id="subir-share-loc" class="subir-action"><svg class="icon" data-icon="location" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0"/></svg> <span>Compartilhar localização<small>Apareça no mapa durante o passeio</small></span></button>
+          <button type="button" id="subir-download-gpx" class="subir-action"><svg class="icon" data-icon="gpx" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"/><path d="M12 17v-6"/><path d="M9.5 14.5l2.5 2.5l2.5 -2.5"/></svg> <span>Baixar rotas (GPX)<small>As rotas visíveis, num arquivo .zip</small></span></button>
+          <button type="button" id="subir-settings" class="subir-action"><svg class="icon" data-icon="settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065"/><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/></svg> <span>Ajustes</span></button>
+          <button type="button" id="subir-help" class="subir-action"><svg class="icon" data-icon="help" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 16v.01"/><path d="M12 13a2 2 0 0 0 .914 -3.782a1.98 1.98 0 0 0 -2.414 .483"/></svg> <span>Ajuda<small>Como usar, novidades e custos do projeto</small></span></button>
+          <button type="button" id="subir-credits" class="subir-action" data-open-credits><svg class="icon" data-icon="credits" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M14 9.75a3.016 3.016 0 0 0 -4.163 .173a2.993 2.993 0 0 0 0 4.154a3.016 3.016 0 0 0 4.163 .173"/></svg> <span>Créditos e licenças<small>De onde vêm os dados do mapa</small></span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- "+ Novo": tudo que CRIA alguma coisa (era metade do menu Ações). -->
+    <div id="novo-modal" class="modal" hidden>
+      <div class="modal-content subir-modal-content">
+        <header>
+          <h2>Novo</h2>
+          <button class="close" type="button" aria-label="Fechar">&times;</button>
+        </header>
+        <div class="subir-modal-body">
+          <button type="button" id="subir-imagens-btn" class="subir-action" aria-pressed="false"><svg class="icon" data-icon="upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 9l5 -5l5 5"/><path d="M12 4l0 12"/></svg> <span>Enviar fotos e vídeos<small>Escolha os arquivos e pronto</small></span></button>
+          <button type="button" id="subir-upload-media" class="subir-action"><svg class="icon" data-icon="files" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3v4a1 1 0 0 0 1 1h4"/><path d="M18 17h-7a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2h4l5 5v7a2 2 0 0 1 -2 2"/><path d="M16 17v2a2 2 0 0 1 -2 2h-7a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2h2"/></svg> <span>Enviar com o formulário completo<small>Recorte, autoria, data e lugar de cada arquivo</small></span></button>
+          <button type="button" id="subir-new-tour" class="subir-action"><svg class="icon" data-icon="bike" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 18a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M16 18a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M12 19v-4l-3 -3l5 -4l2 3h3"/><path d="M13.007 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/></svg> <span>Cadastrar passeio</span></button>
+          <button type="button" id="subir-poster" class="subir-action"><svg class="icon" data-icon="palette" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21a9 9 0 0 1 0 -18c4.97 0 9 3.582 9 8c0 1.06 -.474 2.078 -1.318 2.828c-.844 .75 -1.989 1.172 -3.182 1.172h-2.5a2 2 0 0 0 -1 3.75a1.3 1.3 0 0 1 -1 2.25"/><path d="M7.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M11.5 7.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M15.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/></svg> <span>Arte de anúncio<small>O pôster do passeio, feito sobre o mapa</small></span></button>
         </div>
       </div>
     </div>
@@ -1048,8 +1107,8 @@
          fecha pela bolinha, clique fora ou Esc (ver openUploadModal). -->
     <div id="upload-modal" class="modal" hidden>
       <div class="modal-content upload-modal-content">
-        <header><h2>Subir imagens</h2></header>
-        <iframe id="upload-iframe" src="" title="Upload de imagens"></iframe>
+        <header><h2>Enviar fotos e vídeos</h2></header>
+        <iframe id="upload-iframe" src="" title="Enviar fotos e vídeos"></iframe>
       </div>
     </div>
 
@@ -1058,7 +1117,7 @@
          some quando embutido); fecha pela bolinha, clique fora ou Esc. -->
     <div id="tour-modal" class="modal" hidden>
       <div class="modal-content upload-modal-content">
-        <header><h2 id="tour-modal-title">Subir passeio</h2></header>
+        <header><h2 id="tour-modal-title">Cadastrar passeio</h2></header>
         <iframe id="tour-iframe" src="" title="Cadastro de passeio"></iframe>
       </div>
     </div>
@@ -1078,8 +1137,8 @@
          bolinha, clique fora, Esc, ou o "← Mapa" interno (postMessage). -->
     <div id="imagens-modal" class="modal" hidden>
       <div class="modal-content upload-modal-content">
-        <header><h2>Galeria de imagens</h2></header>
-        <iframe id="imagens-iframe" src="" title="Galeria de imagens"></iframe>
+        <header><h2>Galeria</h2><button type="button" id="imagens-send" class="header-action"><svg class="icon" data-icon="upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 9l5 -5l5 5"/><path d="M12 4l0 12"/></svg> Enviar fotos</button></header>
+        <iframe id="imagens-iframe" src="" title="Galeria de fotos e vídeos"></iframe>
       </div>
     </div>
 

@@ -54,7 +54,8 @@ one optional hosted deploy target, not a dependency.
   form), `upload_tour.html` (per-tour upsert form),
   `backfill_tours.html` (mass-backfill applet for missing tour fields),
   `subir.html` (**envio simplificado**, servido em `/subir` e no modal do
-  botão **📤 enviar imgs** da barra — só autora opcional + imagens (fotos,
+  item **Novo › Enviar fotos e vídeos** da barra (e no botão "Enviar fotos" da
+  Galeria) — só autora opcional + imagens (fotos,
   vídeos, artes — **no iOS/iPadOS só fotos**, stopgap: o seletor de fotos do
   WebKit transcodifica cada vídeo escolhido antes de soltar os arquivos, sem
   progresso e com o seletor aberto, e parece travado), que sobem ao serem
@@ -775,19 +776,24 @@ Key flows:
   collapsible `<details>` sections, and a layer that is in no group does not
   appear (a boot-time `console.error` catches it). Groups are presentation
   only — stacking is still `layerOrder`; "↕ Ordenar camadas" swaps the groups
-  for the flat stack with the ▲/▼ arrows, moving the SAME row nodes. Per-row
-  action icons (☰ Rotas / 📍 Compartilhar / ✨ Animação / ⬆ Enviar / ✎ or ⚙
-  config / 🗑); per-layer visibility + opacity and each group's open state
-  (`phidro:layerGroups`) persist across sessions. The **Destacar rota ★** button in a
-  route's modal draws a ~1.5×-thicker copy and materializes the **Rota
-  destacada** layer (hidden until a highlight exists; its 🗑 clears it —
+  for the flat stack with the ▲/▼ arrows, moving the SAME row nodes. Since
+  v451 the panel opens CLOSED for whoever has no saved choice, starts with
+  four **scenes** (see "Interface v451" in Conventions), shows the opacity
+  slider only on the row being adjusted, and each row's extra actions
+  (rotas / compartilhar / animação / enviar / configurar / apagar) live in a
+  "⋯" menu (`.layer-more` → `openActionMenu`); per-layer visibility + opacity
+  and each group's open state (`phidro:layerGroups`) persist across sessions.
+  **Destacar no mapa** (in the ride sheet's "⋯" menu) draws a ~1.5×-thicker
+  copy and materializes the **Rota destacada** layer (hidden until a
+  highlight exists; its 🗑 clears it —
   `addRouteHighlight` / `clearRouteHighlight` / `setRouteHighlightRow`). In the
   trace-edit toolbar the old **Editar** is now **📂 Carregar** (`#trace-load`,
-  opens the load-route modal). The **Configurações** modal
-  (gear icon in the topbar) lets the user switch between Servidor
-  (same-origin; persisted source value `'server'`, legacy `'pi'` is migrated
-  on load), CDN, or Local (kit ZIP file picker — stored in memory, image
-  URLs become blob URLs). Import/export buttons live there.
+  opens the load-route modal). The **Ajustes** modal (Mais › Ajustes; never
+  call it "Configurações" in UI text) lets the user switch the photo source
+  between the server (same-origin; persisted value `'server'`, legacy `'pi'`
+  is migrated on load) and a local kit (ZIP file picker — stored in memory,
+  image URLs become blob URLs). Import/export buttons live there, under
+  "Avançado".
 - **Upload (unified — images AND videos in one page).**
   `web/upload_images.html` accepts `image/*,video/*` via a single picker;
   each card detects media type from the file MIME and renders the
@@ -1164,6 +1170,64 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   (`design/icons/vocabulary.json`, `npm run build:icons` → `web/lib/icons.js` +
   os `<svg>` escritos no `index.html`); no JS, `uiIcon('swap')`. Texto de botão
   com ícone se troca com `innerHTML`/`setTopbarLabel`, nunca `textContent`.
+- **Crédito ao OpenStreetMap (v454; diretriz de atribuição da OSMF).** O
+  controle de atribuição do Leaflet é o crédito do mapa — **nunca o esconda por
+  CSS** (até a v451 um `display: none` tirava o crédito do mapa inteiro). Quem
+  manda nele é `mapCredit` (app.js, "Créditos do mapa"): abre no boot e a cada
+  fonte NOVA na visita, recolhe com 5 s à vista (o relógio para enquanto uma
+  folha o cobre) ou no primeiro gesto no mapa — o que a diretriz permite — e,
+  recolhido, some. Exceção: com as telhas de `tile.openstreetmap.org` no mapa
+  fica "OpenStreetMap, ODbL" (a política de uso das telhas pede o crédito à
+  vista; `OSM_TILE_CREDIT_STAYS = false` troca pela leitura só-da-diretriz).
+  Regras:
+  - **No mapa o crédito do OSM é "OpenStreetMap, ODbL", em texto**
+    (`OSM_CREDIT`, com o "ODbL" num `<abbr>`): sem "©", sem link, em 10 px —
+    decisão do coletivo (12/2026), e a única exceção ao piso de 13 px. A
+    diretriz pede atribuição a "OpenStreetMap" e que fique claro que o dado
+    está sob a Open Database License; o link pra página de copyright é um
+    jeito, o nome da licença no próprio texto é o que se escolheu aqui (**não
+    tire o "ODbL" sem devolver o link**). O link segue em três lugares
+    (`OSM_CREDIT_LINK` e o `#help-credits`, abaixo). Não desça de 10 px (a
+    diretriz pede crédito legível). Camada do próprio coletivo (o relevo
+    colorido) não declara crédito no mapa; as fontes dela ficam no
+    `#help-credits`. Em IMAGEM a diretriz é explícita (o endereço
+    `openstreetmap.org/copyright` vai escrito), então card e arte seguem com
+    ele — trocar por "ODbL" ali atende à ODbL 4.3 mas sai do porto seguro da
+    OSMF; é decisão do coletivo, não acerto de código.
+  - Camada com dado do OSM declara `attribution` começando por `OSM_CREDIT`,
+    com as outras fontes juntadas por `CREDIT_SEP` (é por ele que `mapCredit`
+    separa e tira as repetidas). O que não é `L.Layer` com `attribution` (as
+    camadas de FGB, o editor de traçado, que roteia e busca sobre o OSM) entra
+    e sai por `mapCredit.add(html)` / `.remove(html)`.
+  - Nada de `ctl.setPosition()`: o `onAdd` do Leaflet refaz o contêiner e
+    reconta as camadas que já estão no mapa (o crédito nunca mais zerava). O nó
+    é movido entre os cantos (desktop: embaixo à esquerda; ≤ 760 px: em cima à
+    direita, sob o botão de camadas).
+  - Depois de recolhido, a licença tem que continuar achável: **Mais › Créditos
+    e licenças** (`#subir-credits`), o pé do painel de camadas e a linha da tela
+    de início — qualquer elemento com `data-open-credits` abre a Ajuda em
+    `#help-credits` (`openCredits`; o foco cai no título porque ele ganha
+    `autofocus` por um instante — o controlador de a11y é quem foca). Fonte nova
+    entra na lista do `#help-credits` no `index.html`.
+  - **Imagem não tem link: o endereço vai escrito.** O card de rota
+    (`_render_route_og`) desenha `_OSM_IMAGE_CREDIT` quando desenhou a
+    hidrografia; o PNG leva a marca `_ROUTE_OG_MARK` num tEXt e um blob guardado
+    sem ela é tratado como velho e refeito no próximo GET (mudou o desenho do
+    card → suba a marca). Na Arte de anúncio (`attributionText` em
+    `lib/poster.js`, das partes de `mapCredit.parts()`; a parte do OSM é a que
+    é igual a `ctx.osmCredit`) o crédito do OSM sai
+    SEMPRE que há dado dele no mapa; a caixa do passo 3 só tira os das outras
+    fontes. `mapCredit` dispara `creditchange` no mapa quando as partes mudam (a
+    arte redesenha a linha).
+  - Páginas embutidas com mapa próprio (`georef.html`, o seletor de posição do
+    `upload_images.html`): `setPrefix(false)` + `attribution` com o link.
+  - **Os arquivos publicados são banco de dados derivado (ODbL).**
+    `build-viario.py` escreve `ignore/LICENSE.txt` (o `build-fgb.yml` sobe pra
+    `viario/LICENSE.txt` no GCS e nos dois R2, sem derrubar o job se falhar) e,
+    com GDAL ≥ 3.9, grava crédito + licença no cabeçalho de cada FGB
+    (`_licence_lco`; o runner do CI traz o 3.8, onde isso é vazio). Os dois
+    leitores (o flatgeobuf do navegador e o do backend) leem o arquivo com
+    cabeçalho — conferido. `/camadas`, `llms.txt` e o README dizem a licença.
 - **Água é `WATER_COLOR` (`#867627`), não azul.** Decisão do coletivo: rio
   do interior carregado de sedimento é amarelo/marrom/preto; azul lê como
   oceano. Toda camada de água nova (preenchimento, linha, ponto) usa
@@ -1226,8 +1290,17 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   enquadramento inicial no meio do pedal. Restaurada no boot só SEM deep
   link (`_bootHasDeepLink`: `/passeio/`, `?tour=`, `#st=`, `#rt=`,
   `#midia=`); a localização volta com `locateControl.start()` sem recentrar.
-- **Tela de boas-vindas (`#welcome-modal`, v448–v450).** Pergunta a intenção, como
-  o busão: `trace` (editor num traçado NOVO, em `energy_road`), `tour`
+- **Tela de início (`#welcome-modal`, v448–v451).** Pergunta a intenção, como
+  o busão. **O 2º cartão segue o calendário** (v451, `welcomeRide` →
+  `renderWelcomeRide`): com passeio VIGENTE ele é a intenção `tour` ("PH 122
+  está rolando agora" / "é hoje, 20h"); fora da janela vira `ride` — abre a
+  folha do PRÓXIMO passeio marcado ou, sem nenhum à frente, do último (isso é
+  só o cartão: a intenção `tour` continua sem cair no próximo/último); sem
+  rotas carregadas é `rides` (abre a lista). Embaixo, a conta do coletivo numa
+  linha (`renderWelcomeTotals`, do evento `phidro:ride-stats`). Depois de uma
+  escolha, um chip sobre o mapa (`#scene-chip`, `beginScene`/`endScene`) diz o
+  que foi ligado e, tocado, DEVOLVE as camadas de antes (`snapshotLayers`; o
+  retrato vai pra sessão da aba). As intenções: `trace` (editor num traçado NOVO, em `energy_road`), `tour`
   (liga "Pessoas ao vivo", destaca e enquadra o passeio vigente, e um 2º passo
   pergunta se a pessoa quer transmitir a posição, pelo modal de sempre),
   `parking` (Bicicletários + Paraciclos + Onde comer) e `none` (não mexe em
@@ -1258,9 +1331,83 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   no reload da mesma aba (`welcomed` na sessão) nem com `?welcome=0`
   (automação); reabre pelo logo da barra de cima (`#title-home`, um `<button>`
   dentro do `<h1>`) e por Ajustes; as duas chaves moram em `settings.welcome`
-  (espelho em Ajustes › Padrões do mapa). Avisos dela vão em faixa (`welcomeNotice`), não no toast
+  (espelho em Ajustes › Ao abrir o amora). Avisos dela vão em faixa (`welcomeNotice`), não no toast
   comum — ligar o Viário dispara os toasts de carga dele, que cobririam o
   aviso.
+- **Interface v451 (revisão de usabilidade de 12/2026; regras em
+  `docs/DESIGN-VISUAL.md`, seção "A interface").** O que quem mexe na interface
+  precisa saber:
+  - **Barra por destino:** Passeios · Traçar · Galeria · Memória · **Novo**
+    (`#novo-modal`: enviar fotos, formulário completo, cadastrar passeio, arte
+    de anúncio) · **Mais** (`#subir-modal`: tela de início, Censo, localização,
+    GPX, Ajustes, Ajuda). Os ids antigos ficaram (`subir-btn` é o "Mais") — são
+    referenciados por código e testes.
+  - **Passeio em foco** (`setRideFocus` → `styleRoute`): com a folha aberta a
+    rota dele sai grossa na cor de destaque e as outras caem pra `ROUTE_DIM`;
+    sem foco, passeio de mais de 1 ano esmaece até `ROUTE_AGE_FLOOR` aos 3.
+    No desktop a folha do passeio ANCORA à direita (`dockRideSheet`,
+    `body.ride-docked`, `--ride-dock-cover`) e o mapa segue vivo: ela não é um
+    diálogo modal ali (o controlador de a11y a pula).
+  - **Cenas** (`SCENE_LAYERS` = os presets da tela de início + `rides` e
+    `relief`): os quatro botões no alto do painel de camadas chamam
+    `applyScene`; tocar na cena ativa a desfaz. Camada nova num preset entra em
+    `WELCOME_PRESETS`/`SCENE_LAYERS`, nunca num `setLayerOn` solto.
+  - **kJ sempre com a faixa:** `bandChipHtml(kj)` (lista, folha do passeio,
+    Traçar, cards de rota salva, cartão de rota salva). Limites em
+    `intensityForKj`. Número de kJ sem chip é bug.
+  - **Uma família de datas:** `fmtDateShort` / `fmtTimeShort`; nada de ISO na
+    tela.
+  - **Traçar:** a barra tem `#trace-metrics` (três números: km, subida, kJ com
+    chip — `renderTraceHero`; o resto abre em `#trace-info` no modo `detail`),
+    `#trace-status` (linha de estado: os avisos `working` do `showToast` vão
+    pra ela enquanto `body.drawing`) e `#trace-profile` (perfil de elevação em
+    canvas, colorido pela inclinação com `tokens.map.profile.*`; arrastar nele
+    move um marcador no mapa — `scrubProfile`). `simulateRide` devolve
+    `profile: {s, h}` pra isso. A legenda (`traceLegendHtml`) usa os ícones da
+    barra e NÃO abre sozinha. Salvar: "Salvar e copiar link" é o primário; o
+    cartão `#save-done` traz o card OG, link, QR e compartilhar. O nome
+    sugerido vem de `suggestedRouteName()`; "Sugerir um nome pelos lugares"
+    consulta o Photon (`reverseGeocodeLabel`) SÓ no toque — nunca mande as
+    pontas de uma rota pra fora sem a pessoa pedir.
+  - **Popup de foto/vídeo:** "Ver grande" + "Compartilhar" na frente, ficha
+    humana, `<details class="photo-tech">` pro resto, e "Gerenciar"
+    (`.media-manage` → `openActionMenu`: listas, editar, apagar). Apagar passa
+    por `deleteMediaFlow`.
+  - **Confirmar = `confirmSheet({title, text, confirmLabel, danger})`**
+    (Promise<boolean>), nunca `confirm()`/`alert()`: o título diz o que
+    acontece, o botão leva o verbo. Sobraram só os dois `window.confirm` de
+    `confirmFormClose`/`confirmFormNavigate`, síncronos por contrato com os
+    closers. Erro que a pessoa precisa ver é `showToast(msg, ms, 'problem')`.
+  - **Avisos:** `showToast(msg, ms, kind)` com `done`/`working`/`problem`
+    (`toastKind` adivinha pelo texto quando não vem). Falha de carga é
+    `failToast('o que', err)` e falha de ação é `problemToast('apagar a
+    foto', err)`: frase com o que fazer na tela, erro técnico no console —
+    nunca `err.message` num aviso (só a consulta do Avançado mostra o erro cru). Camada de FGB que carregou inteira NÃO avisa (a contagem de
+    "feições" saiu); só fala quando há o que fazer (aproximar, tentar de novo).
+  - **Folhas fecham puxando** (`setupSheetDrag`): os 44 px de cima de
+    `.modal-content`, `#sidebar` e `.layer-panel`, no celular. Os listeners
+    ficam na CAPTURA — o painel de camadas é um controle do Leaflet, que
+    segura o `touchstart` (`disableClickPropagation`). Fechar é clicar na
+    bolinha da folha, então form ocupado ainda pergunta.
+  - **Letra e toque:** três papéis (`--ui-font-display` Fredoka, `-text` Open
+    Sans, `-data` IBM Plex Mono), escala `--ui-text-*` com piso de 13 px, alvo
+    de toque `--ui-target-min` (44 px) em `pointer: coarse`, movimento
+    `--ui-motion-*`. As três famílias estão no `SHELL_ASSETS`. Var de CSS
+    escrita por JS entra em `RUNTIME_VARS` (`test/design.test.mjs`).
+  - **Palavras:** passeio, rota, foto, camada, pessoa; "Ajustes", "enviar",
+    "apagar". Sigla de dado (TTL, slug, pHash, bbox, feição) só dentro de
+    "Avançado"/"Detalhes técnicos" — vale pras páginas embutidas
+    (`upload_tour.html` começa pelo nome e guarda o identificador em
+    `<details id="adv-id">`; um listener de `invalid` o abre, senão o envio
+    morre calado com o campo escondido).
+  - **Seletor de arquivo:** `localizeFilePicker(input, {label, empty})`
+    (`lib/utils.js`) põe um botão em português na frente do `<input
+    type=file>`, que fica NO LUGAR (quem usa `nextSibling`/id não muda) e
+    aceita arquivo solto em cima. Usam: `upload_tour.html` (`?api=2`) e
+    `upload_images.html` (`?api=3`).
+  - **Colagem do lote** no `upload_images.html` (`showBatchDone` →
+    `buildBatchCollage`, 1080×1920, área segura do story): aparece quando
+    todos os cards subiram; um botão só, via `saveFile`.
 - **"Traçar até aqui" (`routeToRowHtml`).** Popups de ponto clicável (pino da
   busca, bicicletários, paraciclos, fotos, vídeos, Onde comer, estações) levam
   uma fila `.route-to` com `data-lat/lng/name` e dois botões, tratados por
@@ -1550,7 +1697,7 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   Leaflet: `bubblingMouseEvents:false` só vale em layer que ESCUTA o evento —
   por isso a linha do rascunho tem um listener de click vazio (sem ele o
   clique na linha vazava pro mapa e criava ponto no fim).
-- **Arte de anúncio (`lib/poster.js`, ☰ ações → 🎨).** Passo a passo pensado
+- **Arte de anúncio (`lib/poster.js`, Novo › Arte de anúncio).** Passo a passo pensado
   pro celular (`STEPS`: 1 rota · 2 informações · 3 mapa · 4 rótulos · 5 texto
   do post · 6 publicar; Voltar/Próximo no pé, folha mais baixa nos passos de
   mexer na arte, que sobe junto com o teclado via `visualViewport`). Usa o

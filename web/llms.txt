@@ -67,6 +67,21 @@ Fatos rápidos:
 - [routes.json](https://amora.pedalhidrografi.co/routes.json): geometria das
   rotas (polylines lat/lng) + POIs, pré-processada para o mapa.
 
+## Dados geográficos derivados do OpenStreetMap
+
+- O mapa lê, por range request, extratos do OpenStreetMap em FlatGeobuf:
+  `https://fabdem.pedalhidrografi.co/viario/<nome>.fgb`, com `<nome>` =
+  `south-america-viario` (vias), `south-america-hidro` (cursos d'água e
+  cristas), `south-america-cicloinfra` (infraestrutura cicloviária),
+  `south-america-water-areas` e `south-america-water-rivers` (água) e
+  `world-sea` (oceano). A malha viária da Grande São Paulo, com altitudes,
+  fica em `https://telhas.pedalhidrografi.co/viario/sampa-viario-graph.bin`.
+- Licença: © OpenStreetMap contributors, Open Database License (ODbL) 1.0 —
+  https://www.openstreetmap.org/copyright. São bancos de dados derivados e
+  seguem sob a mesma licença (crédito ao OpenStreetMap; o que for alterado é
+  distribuído sob a ODbL). O aviso que acompanha os arquivos:
+  `https://fabdem.pedalhidrografi.co/viario/LICENSE.txt`.
+
 ## Conteúdo
 
 - [Página principal](https://amora.pedalhidrografi.co/): o mapa — com

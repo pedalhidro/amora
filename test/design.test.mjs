@@ -17,7 +17,7 @@ const roles = [...all.values()].filter((t) => t.path[0] !== 'ref');
 const meta = (t) => t.$extensions?.[NS] ?? {};
 
 // Variáveis definidas em tempo de execução, fora dos tokens.
-const RUNTIME_VARS = ['--band', '--clip-intensity', '--clip-marker-border', '--clip-marker-size', '--clip-max-scale', '--clip-min-scale', '--fill', '--kind', '--live-color', '--photo-cone-opacity', '--photo-density-scale', '--photo-dx', '--photo-dy', '--photo-hover-scale', '--photo-scale', '--poster-kb', '--txt', '--visible-size'];
+const RUNTIME_VARS = ['--band', '--clip-intensity', '--clip-marker-border', '--clip-marker-size', '--clip-max-scale', '--clip-min-scale', '--fill', '--kind', '--live-color', '--photo-cone-opacity', '--photo-density-scale', '--photo-dx', '--photo-dy', '--photo-hover-scale', '--photo-scale', '--poster-kb', '--ride-dock-cover', '--profile-x', '--txt', '--visible-size'];
 
 // Os arquivos já migrados. As páginas embutidas e o poster.js ainda não: DESIGN-VISUAL.md, "O que falta".
 const SOURCES = ['web/style.css', 'web/index.html', 'web/app.js'];
@@ -37,7 +37,7 @@ test('ref é a paleta: sem aliases', () => {
   }
 });
 
-const USAGE = ['text', 'icon', 'background', 'border', 'outline', 'line', 'fill', 'shadow', 'text-shadow', 'font', 'theme-color', 'z-index'];
+const USAGE = ['text', 'icon', 'background', 'border', 'outline', 'line', 'fill', 'shadow', 'text-shadow', 'font', 'font-size', 'radius', 'size', 'duration', 'easing', 'theme-color', 'z-index'];
 
 test('todo papel tem descrição e usage da lista', () => {
   for (const t of roles) {
@@ -155,6 +155,8 @@ test('todo ícone usado está no vocabulário, e todo ícone do vocabulário é 
     ...[...js.matchAll(/uiIcon\('([\w-]+)'/g)].map((m) => m[1]),
     ...[...js.matchAll(/setTopbarLabel\(\w+, '([\w-]+)'/g)].map((m) => m[1]),
     ...[...js.matchAll(/uiIcon\(\w+ \? '([\w-]+)' : '([\w-]+)'\)/g)].flatMap((m) => [m[1], m[2]]),
+    // Itens de menu e listas declarativas: { icon: 'nome', label: … }.
+    ...[...js.matchAll(/\bicon: '([\w-]+)'/g)].map((m) => m[1]),
   ]);
   for (const name of used) assert.ok(vocabulary.icons[name], `"${name}" não está no vocabulário`);
   for (const name of Object.keys(vocabulary.icons)) assert.ok(used.has(name), `"${name}" está no vocabulário e ninguém usa`);
