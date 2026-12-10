@@ -249,20 +249,22 @@ if (window.ResizeObserver) {
 //   • RECOLHIDO: nada no mapa. A exceção são as telhas de tile.openstreetmap.org:
 //     a política de uso delas (operations.osmfoundation.org/policies/tiles) é
 //     mais dura que a diretriz — crédito no mapa, nunca atrás de um botão.
-//     Enquanto essa camada está à vista fica só o nome "OpenStreetMap".
+//     Enquanto essa camada está à vista fica só "OpenStreetMap, ODbL".
 // Cada camada declara o crédito em partes separadas por CREDIT_SEP; a mesma
 // parte vinda de várias camadas aparece uma vez. Camada com dado do OSM usa
 // OSM_CREDIT TAL QUAL (é por igualdade que ele vai pra frente e fica).
 //
-// NO MAPA o crédito do OSM é só o nome, em texto, na menor letra que ainda se
-// lê (decisão do coletivo, 12/2026: o mapa é pra ser mapa). A diretriz pede a
-// atribuição a "OpenStreetMap" e UM CAMINHO até a licença quando ela não está
-// no próprio texto: aqui o caminho é Mais › Créditos e licenças, o pé do
-// painel de camadas e a tela de início, que levam o link (OSM_CREDIT_LINK).
-// Tirar esses três deixaria o nome no mapa sem licença nenhuma por perto.
+// NO MAPA o crédito do OSM é o nome e a licença, em texto, na menor letra que
+// ainda se lê (decisão do coletivo, 12/2026: o mapa é pra ser mapa): sem "©" e
+// sem link. A diretriz pede a atribuição a "OpenStreetMap" e que fique claro
+// que o dado está sob a Open Database License; o link pra página de copyright
+// é UM jeito de dizer isso, escrever "ODbL" no próprio crédito é outro (é o
+// que a ODbL 4.3 pede: saber de onde veio e sob qual licença). O link segue em
+// Mais › Créditos e licenças, no pé do painel de camadas e na tela de início
+// (OSM_CREDIT_LINK), pra quem quer ler a licença.
 // Camada do próprio coletivo (o relevo colorido) não declara crédito no mapa.
 const OSM_COPYRIGHT_URL = 'https://www.openstreetmap.org/copyright';
-const OSM_CREDIT = 'OpenStreetMap';
+const OSM_CREDIT = 'OpenStreetMap, <abbr title="Open Database License">ODbL</abbr>';
 const OSM_CREDIT_LINK = `<a href="${OSM_COPYRIGHT_URL}" target="_blank" rel="noopener">© OpenStreetMap</a>`;
 const CREDIT_SEP = ' · ';
 // false = recolhe também com as telhas do OSM à vista (a leitura frouxa: a

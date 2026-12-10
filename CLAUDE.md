@@ -1170,25 +1170,30 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   (`design/icons/vocabulary.json`, `npm run build:icons` → `web/lib/icons.js` +
   os `<svg>` escritos no `index.html`); no JS, `uiIcon('swap')`. Texto de botão
   com ícone se troca com `innerHTML`/`setTopbarLabel`, nunca `textContent`.
-- **Crédito ao OpenStreetMap (v453; diretriz de atribuição da OSMF).** O
+- **Crédito ao OpenStreetMap (v454; diretriz de atribuição da OSMF).** O
   controle de atribuição do Leaflet é o crédito do mapa — **nunca o esconda por
   CSS** (até a v451 um `display: none` tirava o crédito do mapa inteiro). Quem
   manda nele é `mapCredit` (app.js, "Créditos do mapa"): abre no boot e a cada
   fonte NOVA na visita, recolhe com 5 s à vista (o relógio para enquanto uma
   folha o cobre) ou no primeiro gesto no mapa — o que a diretriz permite — e,
   recolhido, some. Exceção: com as telhas de `tile.openstreetmap.org` no mapa
-  fica o nome "OpenStreetMap" (a política de uso das telhas pede o crédito à
+  fica "OpenStreetMap, ODbL" (a política de uso das telhas pede o crédito à
   vista; `OSM_TILE_CREDIT_STAYS = false` troca pela leitura só-da-diretriz).
   Regras:
-  - **No mapa o crédito do OSM é só a palavra, em texto** (`OSM_CREDIT =
-    'OpenStreetMap'`): sem "©", sem link, em 10 px — decisão do coletivo
-    (12/2026), e a única exceção ao piso de 13 px. A diretriz pede atribuição a
-    "OpenStreetMap" e um caminho até a licença quando ela não está no texto;
-    esse caminho são os três lugares com o link (`OSM_CREDIT_LINK` e o
-    `#help-credits`, abaixo). **Não tire os três**, e não desça de 10 px (a
+  - **No mapa o crédito do OSM é "OpenStreetMap, ODbL", em texto**
+    (`OSM_CREDIT`, com o "ODbL" num `<abbr>`): sem "©", sem link, em 10 px —
+    decisão do coletivo (12/2026), e a única exceção ao piso de 13 px. A
+    diretriz pede atribuição a "OpenStreetMap" e que fique claro que o dado
+    está sob a Open Database License; o link pra página de copyright é um
+    jeito, o nome da licença no próprio texto é o que se escolheu aqui (**não
+    tire o "ODbL" sem devolver o link**). O link segue em três lugares
+    (`OSM_CREDIT_LINK` e o `#help-credits`, abaixo). Não desça de 10 px (a
     diretriz pede crédito legível). Camada do próprio coletivo (o relevo
     colorido) não declara crédito no mapa; as fontes dela ficam no
-    `#help-credits`.
+    `#help-credits`. Em IMAGEM a diretriz é explícita (o endereço
+    `openstreetmap.org/copyright` vai escrito), então card e arte seguem com
+    ele — trocar por "ODbL" ali atende à ODbL 4.3 mas sai do porto seguro da
+    OSMF; é decisão do coletivo, não acerto de código.
   - Camada com dado do OSM declara `attribution` começando por `OSM_CREDIT`,
     com as outras fontes juntadas por `CREDIT_SEP` (é por ele que `mapCredit`
     separa e tira as repetidas). O que não é `L.Layer` com `attribution` (as

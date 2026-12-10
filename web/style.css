@@ -214,9 +214,9 @@ body.header-hidden .leaflet-top {
 .map-ctl-btn:hover { background: var(--ui-surface-map-button-hover); }
 .map-ctl-btn[aria-pressed="true"] { color: var(--ui-accent-default); }
 
-/* Crédito do mapa ("OpenStreetMap" e as outras fontes à vista). Aparece aberto
-   quando o mapa carrega e recolhe no primeiro gesto ou em cinco segundos; com
-   as telhas do OSM à vista sobra só o nome. A regra — e por que ele NÃO pode
+/* Crédito do mapa ("OpenStreetMap, ODbL" e as outras fontes à vista). Aparece
+   aberto quando o mapa carrega e recolhe no primeiro gesto ou em cinco segundos;
+   com as telhas do OSM à vista sobra só o do OSM. A regra — e por que ele NÃO pode
    ficar escondido — está em "Créditos do mapa" no app.js.
    10 px é exceção consciente ao piso de 13 px da interface (decisão do
    coletivo: o menor que ainda se lê; é o tamanho do crédito do Google Maps).
@@ -236,6 +236,7 @@ body.header-hidden .leaflet-top {
 }
 .map-credit[hidden] { display: none; }
 .map-credit a { color: inherit; text-decoration: none; }
+.map-credit abbr { text-decoration: none; }   /* "ODbL": sem o pontilhado do navegador */
 @media (hover: hover) {
   .map-credit a:hover { text-decoration: underline; }
 }
