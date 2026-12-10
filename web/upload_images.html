@@ -190,6 +190,16 @@
   /* Quando TODAS as imagens foram enviadas com sucesso, o fundo do modal
      inteiro (o corpo desta página no iframe) fica levemente azulado. */
   body.all-uploaded { background: #e2f5e9; }
+  /* Fecho do lote: colagem + ações. */
+  .batch-done { display: flex; gap: .9rem; align-items: flex-start; margin: .75rem 0; padding: .75rem;
+    border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+  .batch-done[hidden] { display: none; }
+  .batch-done img { width: 34%; max-width: 170px; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 8px; background: var(--bg); }
+  .batch-done-side { flex: 1; min-width: 0; display: grid; gap: .5rem; }
+  .batch-done-side strong { font-size: 1.1rem; }
+  .batch-done-side p { margin: 0; color: var(--muted); }
+  .batch-done-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .batch-done-actions button { min-height: 44px; }
   body { transition: background .2s; }
   .card-header { display: flex; gap: .5rem; align-items: center; }
   .card-thumb {
@@ -379,6 +389,19 @@
     <small id="uploadAllStatusTop" class="upload-all-status" style="margin-left:.5rem"></small>
   </div>
 
+  <!-- Lote inteiro enviado: o mesmo fecho do envio simples (/subir) — uma
+       colagem pronta pra compartilhar. Aparece quando todos os cards subiram. -->
+  <section id="batch-done" class="batch-done" hidden aria-live="polite">
+    <img id="batch-collage" alt="Colagem das imagens enviadas">
+    <div class="batch-done-side">
+      <strong id="batch-done-title"></strong>
+      <p>Já estão no mapa e na galeria. Leve uma lembrança para o grupo:</p>
+      <div class="batch-done-actions">
+        <button type="button" id="batch-share" class="upload-all-btn">Baixar a colagem</button>
+      </div>
+    </div>
+  </section>
+
   <!-- Visão geral: grade de miniaturas de tudo que foi adicionado. Clicar
        numa miniatura rola a faixa de cards até o card correspondente. -->
   <div id="thumb-grid" aria-label="Miniaturas dos arquivos adicionados"></div>
@@ -441,8 +464,8 @@ import {
 // Helpers comuns das páginas (?api=N: idem).
 import {
   escapeHtml, turtleEscape, TTL_PREFIXES, slugifyList, randPersonSlug, IS_IOS,
-  setupEmbeddedPage, loadN3, loadTomSelect, heic2anyReady,
-} from './lib/utils.js?api=1';
+  setupEmbeddedPage, loadN3, loadTomSelect, heic2anyReady, saveFile,
+} from './lib/utils.js?api=2';
 const $  = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
@@ -1591,6 +1614,7 @@ function addThumbToGrid(card) {
   escalateZoneState(1);   // adicionou imagem → grupo fica verde (se ainda não amarelo/vermelho)
   if (!card.uploaded) setCardBg(card, 'pending');   // card novo = pendente (amarelo)
   document.body.classList.remove('all-uploaded');   // novo card → não é mais "tudo enviado"
+  hideBatchDone();
   scheduleFormState();
 }
 // Atualiza a src da miniatura (usado quando o thumb do vídeo fica pronto).
@@ -2578,6 +2602,7 @@ function clearAllCards() {
   updateCarouselNav();
   resetZoneState();                            // volta o grupo pra cor neutra
   document.body.classList.remove('all-uploaded');  // limpa o azul de "tudo enviado"
+  hideBatchDone();
   scheduleFormState();
 }
 
@@ -3123,6 +3148,7 @@ async function uploadAll() {
       // Todas enviadas sem erro (e nenhum card pendente restante) → modal azul.
       const allDone = fail === 0 && cards.every(c => c.uploaded);
       document.body.classList.toggle('all-uploaded', allDone);
+      if (allDone) showBatchDone(); else hideBatchDone();
     });
   } finally {
     _batchRunning = false;
@@ -3131,6 +3157,82 @@ async function uploadAll() {
     refreshGenerateButtons();
   }
 }
+// ── Fecho do lote: colagem 9:16 das miniaturas enviadas ─────────────────────
+// O mesmo gesto do /subir: quem mandou as fotos sai com uma imagem pronta pro
+// grupo. Aqui a colagem é montada com as miniaturas dos cards (já decodificadas
+// na página — nada é baixado de novo), no máximo 12, dentro da área segura do
+// story (y entre 270 e 1570 num quadro 1080×1920).
+let _batchCollage = null;   // { blob, url }
+function hideBatchDone() {
+  const box = $('#batch-done');
+  if (box) box.hidden = true;
+  if (_batchCollage) { URL.revokeObjectURL(_batchCollage.url); _batchCollage = null; }
+}
+async function buildBatchCollage() {
+  const imgs = cards.filter((c) => c.uploaded && !c.removed)
+    .map((c) => $('.card-thumb', c.elem))
+    .filter((im) => im && im.complete && im.naturalWidth > 0)
+    .slice(0, 12);
+  if (!imgs.length) return null;
+  const W = 1080, H = 1920, TOP = 270, BOTTOM = 1570, PAD = 48, GAP = 14, HEAD = 120;
+  const css = getComputedStyle(document.documentElement);
+  const tone = (name, fallback) => (css.getPropertyValue(name) || '').trim() || fallback;
+  const cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = tone('--bg', 'white');
+  ctx.fillRect(0, 0, W, H);
+  const n = imgs.length;
+  const cols = n === 1 ? 1 : (n <= 4 ? 2 : 3);
+  const rows = Math.ceil(n / cols);
+  const areaW = W - 2 * PAD, areaH = BOTTOM - TOP - HEAD;
+  const cell = Math.floor(Math.min((areaW - GAP * (cols - 1)) / cols, (areaH - GAP * (rows - 1)) / rows));
+  const gridW = cols * cell + (cols - 1) * GAP, gridH = rows * cell + (rows - 1) * GAP;
+  const x0 = Math.round((W - gridW) / 2), y0 = TOP + HEAD + Math.round((areaH - gridH) / 2);
+  ctx.fillStyle = tone('--text', 'black');
+  ctx.textAlign = 'center';
+  ctx.font = '700 54px system-ui, sans-serif';
+  ctx.fillText('Pedal Hidrográfico', W / 2, TOP + 56);
+  ctx.font = '400 34px system-ui, sans-serif';
+  ctx.fillStyle = tone('--muted', 'gray');
+  ctx.fillText(`${n} ${n === 1 ? 'imagem' : 'imagens'} no acervo · amora.pedalhidrografi.co`, W / 2, TOP + 104);
+  imgs.forEach((im, i) => {
+    const x = x0 + (i % cols) * (cell + GAP), y = y0 + Math.floor(i / cols) * (cell + GAP);
+    const side = Math.min(im.naturalWidth, im.naturalHeight);
+    const sx = (im.naturalWidth - side) / 2, sy = (im.naturalHeight - side) / 2;
+    try { ctx.drawImage(im, sx, sy, side, side, x, y, cell, cell); } catch (_) { /* miniatura ilegível: célula vazia */ }
+  });
+  return new Promise((resolve) => cv.toBlob((b) => resolve(b), 'image/jpeg', 0.86));
+}
+async function showBatchDone() {
+  const box = $('#batch-done');
+  if (!box) return;
+  const sent = cards.filter((c) => c.uploaded && !c.removed).length;
+  if (!sent) return;
+  hideBatchDone();
+  $('#batch-done-title').textContent = sent === 1 ? 'Imagem enviada.' : `${sent} imagens enviadas.`;
+  let blob = null;
+  try { blob = await buildBatchCollage(); } catch (_) { blob = null; }
+  const img = $('#batch-collage');
+  const canShare = !!blob && !!navigator.canShare && navigator.canShare({ files: [new File([blob], 'colagem.jpg', { type: 'image/jpeg' })] });
+  if (blob) {
+    _batchCollage = { blob, url: URL.createObjectURL(blob) };
+    img.src = _batchCollage.url;
+  }
+  img.hidden = !blob;
+  // Um botão só: o saveFile abre a folha de compartilhar no toque e baixa no
+  // desktop — o rótulo diz qual dos dois vai acontecer.
+  const btn = $('#batch-share');
+  btn.hidden = !blob;
+  btn.textContent = (IS_TOUCH_DEVICE && canShare) ? 'Compartilhar a colagem' : 'Baixar a colagem';
+  box.hidden = false;
+  box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+// saveFile escolhe o caminho: no toque abre a folha de compartilhar (é por ela
+// que a imagem chega nas Fotos ou no WhatsApp no iPhone); senão, baixa.
+const saveBatchCollage = () => { if (_batchCollage) saveFile(_batchCollage.blob, 'colagem-pedal-hidrografico.jpg', { type: 'image/jpeg' }); };
+$('#batch-share')?.addEventListener('click', saveBatchCollage);
+
 // A folha fechou com o lote rodando: para de puxar cards (ver o listener de
 // phidro-upload-modal-closed). O lote não some — "Enviar todas" continua.
 function stopUploadAll() {

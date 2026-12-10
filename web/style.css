@@ -2881,10 +2881,10 @@ body.trace-preview .tp-label { display: none !important; }
   border: 1px solid var(--ui-border-neutral-soft);
 }
 .photo-popup .photo-dl:hover { background: var(--ui-surface-neutral-hover); }
-/* Fallback neutro pros botões de ação sem estilo próprio (Listas, Editar,
-   Ver grande, Compartilhar) — mesmo visual do .photo-dl, sem precisar
-   listar cada classe nova aqui. :not() exclui Excluir (que fica vermelho). */
-.photo-popup .photo-actions button:not(.photo-del):not(.video-del) {
+/* Botões de ação do popup (Ver grande, Compartilhar, ⋯ Gerenciar): neutros
+   por padrão; o primário leva a cor de destaque. Excluir não mora mais aqui —
+   está no menu do "⋯ Gerenciar", como texto vermelho. */
+.photo-popup .photo-actions button {
   font-family: inherit;
   font-size: var(--ui-text-small);
   padding: 4px 8px;
@@ -2894,26 +2894,46 @@ body.trace-preview .tp-label { display: none !important; }
   border: 1px solid var(--ui-border-neutral-soft);
   cursor: pointer;
 }
-.photo-popup .photo-actions button:not(.photo-del):not(.video-del):hover {
-  background: var(--ui-surface-neutral-hover);
+.photo-popup .photo-actions button:hover { background: var(--ui-surface-neutral-hover); }
+.photo-popup .photo-actions .icon { width: 16px; height: 16px; flex: none; }
+.photo-popup .photo-actions-lead { padding: 10px 10px 2px; gap: 8px; }
+.photo-popup:not(.video-popup) > .photo-actions-lead { padding-top: 28px; }
+.photo-popup:not(.video-popup) > .photo-actions-lead + .photo-details { padding-top: 8px; }
+.photo-popup .photo-actions-lead button {
+  flex: 1 1 0;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: var(--ui-text-label);
+  font-weight: 600;
+  border-radius: var(--ui-radius-control);
+  white-space: nowrap;
 }
-/* Excluir: red-orange pra destacar a ação destrutiva (e bate com a borda
-   dos markers de vídeo). Aplica tanto a `.photo-del` (imagem) quanto a
-   `.video-del` (clipe). */
-.photo-popup .photo-del,
-.photo-popup .video-del {
-  font-size: var(--ui-text-small);
-  padding: 4px 10px;
-  border-radius: 4px;
-  background: var(--ui-action-delete);
+.photo-popup .photo-actions-lead button.is-primary {
+  background: var(--ui-accent-default);
+  border-color: var(--ui-accent-default);
   color: var(--ui-content-on-color);
-  border: 1px solid var(--ui-action-delete);
-  cursor: pointer;
 }
-.photo-popup .photo-del:hover,
-.photo-popup .video-del:hover { background: var(--ui-action-delete-hover); border-color: var(--ui-action-delete-hover); }
-.photo-popup .photo-del:disabled,
-.photo-popup .video-del:disabled { opacity: .55; cursor: not-allowed; }
+.photo-popup .photo-actions-lead button.is-primary:hover { background: var(--ui-accent-hover); }
+.photo-popup .photo-actions-quiet { padding-top: 2px; }
+.photo-popup .photo-actions-quiet .photo-dl,
+.photo-popup .photo-actions-quiet button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+}
+.photo-popup .photo-tech { padding: 0 10px 4px; font-size: var(--ui-text-small); }
+.photo-popup .photo-tech summary { cursor: pointer; color: var(--ui-content-muted); padding: 6px 0; }
+.photo-popup .photo-tech .photo-details { padding: 2px 0 4px; }
+@media (pointer: coarse) {
+  .photo-popup .photo-actions-lead button { min-height: var(--ui-target-min); }
+  .photo-popup .photo-actions-quiet .photo-dl,
+  .photo-popup .photo-actions-quiet button { min-height: var(--ui-target-min); padding: 4px 12px; }
+  .photo-popup .photo-tech summary { padding: 12px 0; }
+}
 
 /* Video popup: layout em coluna única, vídeo ocupando toda a largura
    (override do grid de 2 colunas usado pra fotos). Sem ele, o <video>
@@ -4311,3 +4331,99 @@ body .trace-controls .trace-metrics:hover { background: var(--ui-state-hover); b
 .params-explain { margin: 0 0 8px; }
 .params-explain summary { cursor: pointer; color: var(--ui-accent-default); font-size: var(--ui-text-label); padding: 6px 0; }
 .params-explain p { margin-top: 6px; }
+
+/* ═══ v451 — confirmação dentro do app ══════════════════════════════════════ */
+.confirm-modal .confirm-content {
+  width: min(92vw, 400px);
+  padding: 20px;
+  display: grid;
+  gap: 10px;
+}
+.confirm-title { margin: 0; font-family: var(--ui-font-display); font-size: var(--ui-text-lead); line-height: 1.25; }
+.confirm-text { margin: 0; color: var(--ui-content-muted); font-size: var(--ui-text-body); line-height: 1.45; }
+.confirm-text[hidden] { display: none; }
+.confirm-actions { display: flex; gap: 8px; margin-top: 8px; }
+.confirm-actions button { flex: 1 1 0; min-height: var(--ui-target-min); margin: 0; font-size: var(--ui-text-body); }
+.confirm-actions .confirm-ok.is-danger { background: var(--ui-action-delete); }
+.confirm-actions .confirm-ok.is-danger:hover { background: var(--ui-action-delete-hover); }
+@media (max-width: 760px) {
+  .confirm-modal .confirm-content { width: 100%; padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* ── v451 — Ajustes: o que se usa na frente, o resto a um toque ───────── */
+.settings-advanced {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--ui-border-default);
+  padding-top: 4px;
+}
+.settings-advanced > summary,
+.settings-more > summary {
+  cursor: pointer;
+  color: var(--ui-accent-default);
+  font-size: var(--ui-text-label);
+  padding: 10px 0;
+  min-height: var(--ui-target-min);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  list-style: none;
+}
+.settings-advanced > summary::-webkit-details-marker,
+.settings-more > summary::-webkit-details-marker { display: none; }
+.settings-advanced > summary::before,
+.settings-more > summary::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform var(--ui-motion-fast) var(--ui-motion-ease);
+  flex: none;
+}
+.settings-advanced[open] > summary::before,
+.settings-more[open] > summary::before { transform: rotate(45deg); }
+.settings-more { display: flex; flex-direction: column; gap: 8px; }
+.settings-more[open] > summary { margin-bottom: 2px; }
+.settings-more > summary { min-height: 0; padding: 4px 0; font-size: var(--ui-text-small); }
+.settings-grid-nested { padding: 4px 0 0; }
+.settings-row > input[type="text"] {
+  grid-column: 1 / 3;
+  width: 100%;
+  background: var(--ui-surface-control);
+  color: var(--ui-content-primary);
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-small);
+  padding: 6px 8px;
+  font: inherit;
+}
+@media (pointer: coarse) {
+  .settings-more > summary { min-height: var(--ui-target-min); }
+  .settings-row > input[type="text"] { font-size: 16px; min-height: var(--ui-target-min); }
+}
+
+/* ── v451 — ação na faixa do título de uma folha (Galeria › Enviar fotos) ─ */
+.modal-content header .header-action {
+  pointer-events: auto;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: none;
+  border: 0;
+  border-radius: var(--ui-radius-control);
+  padding: 3px 8px;
+  color: var(--ui-accent-default);
+  font: 600 var(--ui-text-small)/1 var(--ui-font-text);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.modal-content header .header-action .icon { width: 14px; height: 14px; }
+@media (hover: hover) {
+  .modal-content header .header-action:hover { background: var(--ui-state-hover); }
+}
+@media (max-width: 760px) {
+  .modal-content header .header-action { min-height: 36px; padding: 6px 10px; font-size: var(--ui-text-label); }
+  .modal-content header .header-action .icon { width: 18px; height: 18px; }
+}
+.saved-route-band { margin-left: 2px; vertical-align: baseline; }

@@ -417,7 +417,7 @@
           <button class="close" id="share-name-close" type="button" aria-label="Fechar">&times;</button>
         </header>
         <div class="share-name-body">
-          <p class="muted">Sua posição e a trajetória ficam visíveis para quem estiver no mapa — opt-in, pseudônimo e efêmero. Nada fica salvo permanentemente.</p>
+          <p class="muted">Quem estiver no mapa vê onde você está e por onde passou. Você escolhe quando aparecer, com um apelido. Nada fica guardado.</p>
           <label class="settings-row"><span>Apelido (aparece no marcador)</span>
             <input type="text" id="share-name-input" maxlength="40" placeholder="ex.: pedalante"></label>
           <label class="settings-row"><span>Guardar o rastro por</span>
@@ -771,151 +771,50 @@
     <div id="settings-modal" class="modal" hidden>
       <div class="modal-content settings-modal-content">
         <header>
-          <h2>Configurações</h2>
+          <h2>Ajustes</h2>
           <button class="close" id="settings-close" type="button" aria-label="Fechar">&times;</button>
         </header>
         <div class="settings-grid">
-          <!-- Acervo de imagens -->
-          <section class="settings-section">
-            <h3>Acervo de imagens</h3>
-            <p class="muted">De onde o app puxa o arquivo TTL.</p>
-            <div class="photos-source-options">
-              <label><input type="radio" name="photos-source" value="server"> Servidor (mesma origem)</label>
-              <label><input type="radio" name="photos-source" value="local"> Local (importar kit .zip ou .ttl)</label>
-            </div>
-            <p class="muted" id="photos-source-status">—</p>
-            <div class="settings-actions">
-              <button type="button" id="photos-import-btn"><svg class="icon" data-icon="folder-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19l2.757 -7.351a1 1 0 0 1 .936 -.649h12.307a1 1 0 0 1 .986 1.164l-.996 5.211a2 2 0 0 1 -1.964 1.625h-14.026a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2h4l3 3h7a2 2 0 0 1 2 2v2"/></svg> Importar (.ttl / .zip)</button>
-              <button type="button" id="photos-export-ttl-btn"><svg class="icon" data-icon="download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 11l5 5l5 -5"/><path d="M12 4l0 12"/></svg> Baixar .ttl</button>
-              <button type="button" id="photos-export-kit-btn"><svg class="icon" data-icon="download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 11l5 5l5 -5"/><path d="M12 4l0 12"/></svg> Baixar kit (.zip)</button>
-              <button type="button" id="photos-reload-btn"><svg class="icon" data-icon="reload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg> Recarregar</button>
-            </div>
-          </section>
-
-          <!-- Animação dos marcadores -->
-          <section class="settings-section" data-section="spotlight">
-            <h3>Animação dos marcadores</h3>
-            <label class="settings-row"><input type="checkbox" data-setting="spotlight.enabled"> Ligar animação contínua</label>
-            <label class="settings-row">
-              <span>Multiplicador no pico (BOOST)</span>
-              <input type="range" data-setting="spotlight.boost" min="1" max="20" step="0.1">
-              <output></output>
-            </label>
-            <label class="settings-row">
-              <span>Duração do pico (s)</span>
-              <input type="range" data-setting="spotlight.peakSec" min="0.5" max="8" step="0.1">
-              <output></output>
-            </label>
-            <label class="settings-row">
-              <span>Quantos picos simultâneos</span>
-              <input type="range" data-setting="spotlight.peakCount" min="1" max="6" step="1">
-              <output></output>
-            </label>
-            <label class="settings-row">
-              <span>Forma do pulso (2=gauss, ∞=quadrado)</span>
-              <input type="range" data-setting="spotlight.pulseShape" min="1" max="20" step="1">
-              <output></output>
-            </label>
-            <label class="settings-row">
-              <span>Amplitude do echo</span>
-              <input type="range" data-setting="spotlight.echoAmp" min="0" max="1" step="0.05">
-              <output></output>
-            </label>
-            <label class="settings-row">
-              <span>Posição do echo (fração do ciclo)</span>
-              <input type="range" data-setting="spotlight.echoOffset" min="0.1" max="0.9" step="0.05">
-              <output></output>
-            </label>
-          </section>
-
-          <!-- Layout dos marcadores -->
-          <section class="settings-section" data-section="markerLayout">
-            <h3>Layout dos marcadores</h3>
-            <p class="muted">Tamanho relativo dos pontos em clusters, em função do zoom.</p>
-            <label class="settings-row">
-              <span>Piso da escala (zoom baixo)</span>
-              <input type="range" data-setting="markerLayout.minScaleFloor" min="0.1" max="1" step="0.05">
-              <output></output>
-            </label>
-            <label class="settings-row">
-              <span>Teto da escala (zoom alto)</span>
-              <input type="range" data-setting="markerLayout.minScaleCeil" min="0.1" max="1" step="0.05">
-              <output></output>
-            </label>
-            <label class="settings-row">
-              <span>Início da rampa (zoom)</span>
-              <input type="range" data-setting="markerLayout.rampStart" min="10" max="18" step="1">
-              <output></output>
-            </label>
-            <label class="settings-row">
-              <span>Fim da rampa (zoom)</span>
-              <input type="range" data-setting="markerLayout.rampEnd" min="10" max="20" step="1">
-              <output></output>
-            </label>
-            <label class="settings-row">
-              <span>Tamanho no hover (× base 40px)</span>
-              <input type="range" data-setting="markerLayout.hoverScale" min="1.5" max="5" step="0.1">
-              <output></output>
-            </label>
-          </section>
 
           <!-- Padrões do mapa -->
           <section class="settings-section" data-section="mapDefaults">
-            <h3>Padrões do mapa</h3>
-            <p class="muted">Aplicados no carregamento da página.</p>
+            <h3>Ao abrir o amora</h3>
+            <p class="muted">Vale a partir da próxima vez que você abrir.</p>
             <label class="settings-row">
               <span>Zoom inicial</span>
               <input type="range" data-setting="mapDefaults.startZoom" min="8" max="18" step="1">
               <output></output>
             </label>
             <label class="settings-row">
-              <span>Camada base padrão</span>
+              <span>Mapa de fundo</span>
               <select data-setting="mapDefaults.baseLayer">
                 <option value="osm">OpenStreetMap</option>
                 <option value="satellite">Satélite (Esri)</option>
               </select>
             </label>
             <label class="settings-row">
-              <span>Mostrar a tela de boas-vindas ao abrir</span>
+              <span>Mostrar a tela de início</span>
               <input type="checkbox" data-setting="welcome.everyVisit">
             </label>
             <div class="settings-actions">
-              <button type="button" id="welcome-again">Ver a tela de boas-vindas</button>
+              <button type="button" id="welcome-again">Ver a tela de início agora</button>
             </div>
-          </section>
-
-          <!-- Imagens — controla qualidade dos marcadores -->
-          <section class="settings-section" data-section="images">
-            <h3>Imagens</h3>
-            <p class="muted">Marcadores de foto usam variante 2× (grande) pra ficarem nítidos em telas HiDPI. Em celulares com pouca memória isso pode travar — manter desligado segura tudo no thumb (256 px). Não afeta o preview que abre ao clicar.</p>
-            <label class="settings-row">
-              <span>Usar 2× em marcadores (retina)</span>
-              <input type="checkbox" data-setting="images.useLarge">
-            </label>
-          </section>
-
-          <!-- Participantes / iniciantes — listagem nominal por passeio -->
-          <section class="settings-section" data-section="attendees">
-            <h3>Participantes</h3>
-            <p class="muted">Quando ligado, o modal de rota e o censo listam quem participou de cada passeio (schema:attendee) e quem foi iniciante (ph:hasNewcomer). O upload_tour passa a expor os campos pra edição. Os triples no TTL permanecem independente do toggle — isto só controla a renderização.</p>
-            <label class="settings-row">
-              <span>Listar participantes / iniciantes</span>
-              <input type="checkbox" data-setting="attendees.list">
-            </label>
           </section>
 
           <!-- Localização ao vivo — compartilha a própria posição com todos, efêmera -->
           <section class="settings-section" data-section="liveLocation">
             <h3>Localização ao vivo</h3>
-            <p class="muted">Veja onde estão (e por onde passaram nas últimas 3 h) as pessoas que estão compartilhando — e, se quiser, compartilhe a sua. Opt-in e pseudônimo. Nada fica salvo: as posições só vivem na memória do servidor e o rastro de cada pessoa some sozinho ~3 h depois do último ponto. No navegador a transmissão funciona com a tela ligada e o app aberto; com a tela apagada ela pausa (limite da plataforma — o app nativo cobre esse caso). Para só ver (sem transmitir), use a camada <strong>“Pessoas ao vivo”</strong> no painel de camadas <svg class="icon" data-icon="layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l-8 4l8 4l8 -4l-8 -4"/><path d="M4 12l8 4l8 -4"/><path d="M4 16l8 4l8 -4"/></svg>.</p>
+            <p class="muted">Veja no mapa quem está pedalando agora e por onde passou nas últimas horas. Se quiser, apareça também: você escolhe quando, com um apelido. Nada fica guardado — o seu rastro some sozinho depois de umas 3 horas. No navegador, você só aparece com a tela ligada e o amora aberto.</p>
             <label class="settings-row">
-              <span>Transmitir minha localização</span>
+              <span>Aparecer no mapa</span>
               <input type="checkbox" data-setting="liveLocation.enabled">
             </label>
             <label class="settings-row">
-              <span>Apelido (aparece no marcador)</span>
+              <span>Seu apelido no mapa</span>
               <input type="text" data-setting="liveLocation.displayName" maxlength="40" placeholder="ex.: pedalante">
             </label>
+            <details class="settings-more">
+              <summary>Avançado</summary>
             <label class="settings-row">
               <span>Intervalo de envio (ms)</span>
               <input type="range" data-setting="liveLocation.shareMs" min="2000" max="30000" step="1000">
@@ -926,119 +825,236 @@
               <input type="range" data-setting="liveLocation.pollMs" min="2000" max="20000" step="1000">
               <output></output>
             </label>
+            </details>
           </section>
 
-          <!-- Cone de visada (FOV) — leque translúcido apontando pra onde a foto foi feita -->
-          <section class="settings-section" data-section="fovCone">
-            <h3>Cone de visada</h3>
-            <p class="muted">Leque translúcido apontando para a direção em que a foto foi tirada (extraído do EXIF — bússola e distância focal).</p>
+          <!-- Animação dos marcadores -->
+          <section class="settings-section" data-section="spotlight">
+            <h3>Animação das fotos</h3>
             <label class="settings-row">
-              <span>Mostrar cones</span>
-              <input type="checkbox" data-setting="fovCone.enabled">
+              <span>Destacar as fotos em sequência no mapa</span>
+              <input type="checkbox" data-setting="spotlight.enabled">
             </label>
             <label class="settings-row">
-              <span>Tamanho relativo (×)</span>
-              <input type="range" data-setting="fovCone.sizeScale" min="0.25" max="2" step="0.05">
+              <span>Intensidade da animação</span>
+              <input type="range" data-setting="spotlight.boost" min="1" max="20" step="0.1">
+              <output></output>
+            </label>
+            <details class="settings-more">
+              <summary>Avançado</summary>
+            <label class="settings-row">
+              <span>Duração do destaque (s)</span>
+              <input type="range" data-setting="spotlight.peakSec" min="0.5" max="8" step="0.1">
               <output></output>
             </label>
             <label class="settings-row">
-              <span>Opacidade</span>
-              <input type="range" data-setting="fovCone.opacity" min="0" max="1" step="0.05">
+              <span>Quantas fotos destacadas por vez</span>
+              <input type="range" data-setting="spotlight.peakCount" min="1" max="6" step="1">
               <output></output>
             </label>
+            <label class="settings-row">
+              <span>Forma do destaque (2 = suave, 20 = seco)</span>
+              <input type="range" data-setting="spotlight.pulseShape" min="1" max="20" step="1">
+              <output></output>
+            </label>
+            <label class="settings-row">
+              <span>Força do segundo destaque</span>
+              <input type="range" data-setting="spotlight.echoAmp" min="0" max="1" step="0.05">
+              <output></output>
+            </label>
+            <label class="settings-row">
+              <span>Quando vem o segundo destaque</span>
+              <input type="range" data-setting="spotlight.echoOffset" min="0.1" max="0.9" step="0.05">
+              <output></output>
+            </label>
+            </details>
           </section>
-
-          <!-- Marker do clipe (anel branco que pulsa com a intensidade do áudio) -->
-          <section class="settings-section" data-section="clipMarker">
-            <h3>Marcador do clipe</h3>
-            <p class="muted">Anel branco que pulsa com o áudio do clipe que está tocando.</p>
-            <label class="settings-row">
-              <span>Tamanho base (px)</span>
-              <input type="range" data-setting="clipMarker.baseSizePx" min="8" max="48" step="1">
-              <output></output>
-            </label>
-            <label class="settings-row">
-              <span>Espessura da borda (px)</span>
-              <input type="range" data-setting="clipMarker.borderPx" min="1" max="8" step="1">
-              <output></output>
-            </label>
-            <label class="settings-row">
-              <span>Escala no silêncio (×)</span>
-              <input type="range" data-setting="clipMarker.minScale" min="0.05" max="1" step="0.05">
-              <output></output>
-            </label>
-            <label class="settings-row">
-              <span>Escala no pico (×)</span>
-              <input type="range" data-setting="clipMarker.maxScale" min="2" max="40" step="1">
-              <output></output>
-            </label>
-            <label class="settings-row">
-              <span>Ganho de intensidade</span>
-              <input type="range" data-setting="clipMarker.intensityGain" min="1" max="10" step="0.5">
-              <output></output>
-            </label>
-          </section>
-
-          <!-- Áudio em laço — toca só a trilha dos clipes em crossfade -->
-          <section class="settings-section" data-section="audioLoop">
-            <h3>Áudio em laço</h3>
-            <p class="muted">Loop ambiente só com áudio dos clipes (independente do vídeo de Animação).</p>
-            <label class="settings-row">
-              <span>Ligar loop</span>
-              <input type="checkbox" data-setting="audioLoop.enabled">
-            </label>
-            <label class="settings-row">
-              <span>Duração por trilha (s)</span>
-              <input type="range" data-setting="audioLoop.segmentSec" min="5" max="60" step="1">
-              <output></output>
-            </label>
-            <label class="settings-row">
-              <span>Crossfade (s)</span>
-              <input type="range" data-setting="audioLoop.crossfadeSec" min="0.5" max="10" step="0.5">
-              <output></output>
-            </label>
-          </section>
-
-          <!-- Vídeo animado — clipes em laço quando Animação está ligada -->
-          <section class="settings-section" data-section="clipsGhost">
-            <h3>Vídeo animado</h3>
-            <p class="muted">Comportamento dos clipes em laço sobre o mapa quando Animação está ligada.</p>
-            <label class="settings-row">
-              <span>Tocar vídeo</span>
-              <input type="checkbox" data-setting="clipsGhost.enabled">
-            </label>
-            <label class="settings-row">
-              <span>Duração do clipe (s)</span>
-              <input type="range" data-setting="clipsGhost.segmentSec" min="3" max="30" step="1">
-              <output></output>
-            </label>
-            <label class="settings-row">
-              <span>Fade in/out do vídeo (s)</span>
-              <input type="range" data-setting="clipsGhost.fadeSec" min="0" max="5" step="0.1">
-              <output></output>
-            </label>
-            <label class="settings-row">
-              <span>Fade in/out do áudio (s)</span>
-              <input type="range" data-setting="clipsGhost.audioFadeSec" min="0" max="10" step="0.1">
-              <output></output>
-            </label>
-            <label class="settings-row">
-              <span>Usar 720p (mais pesado)</span>
-              <input type="checkbox" data-setting="clipsGhost.useHd">
-            </label>
-          </section>
-
-          <!-- Importar / exportar -->
+          <!-- Acervo de imagens -->
           <section class="settings-section">
-            <h3>Configurações — exportar / importar</h3>
-            <p class="muted">JSON-LD com todos os parâmetros acima.</p>
+            <h3>Fotos e passeios</h3>
+            <p class="muted">De onde vêm as fotos e os passeios.</p>
+            <div class="photos-source-options">
+              <label><input type="radio" name="photos-source" value="server"> Do servidor do amora</label>
+              <label><input type="radio" name="photos-source" value="local"> De um arquivo neste aparelho</label>
+            </div>
+            <p class="muted" id="photos-source-status">—</p>
             <div class="settings-actions">
-              <button type="button" id="settings-export-btn"><svg class="icon" data-icon="download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 11l5 5l5 -5"/><path d="M12 4l0 12"/></svg> Exportar JSON-LD</button>
-              <button type="button" id="settings-import-btn"><svg class="icon" data-icon="folder-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19l2.757 -7.351a1 1 0 0 1 .936 -.649h12.307a1 1 0 0 1 .986 1.164l-.996 5.211a2 2 0 0 1 -1.964 1.625h-14.026a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2h4l3 3h7a2 2 0 0 1 2 2v2"/></svg> Importar JSON-LD</button>
-              <input type="file" id="settings-import-input" accept=".jsonld,.json,application/ld+json,application/json" hidden />
-              <button type="button" id="settings-reset-btn"><svg class="icon" data-icon="reset" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.95 11a8 8 0 1 0 -.5 4m.5 5v-5h-5"/></svg> Restaurar padrões</button>
+              <button type="button" id="photos-import-btn"><svg class="icon" data-icon="folder-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19l2.757 -7.351a1 1 0 0 1 .936 -.649h12.307a1 1 0 0 1 .986 1.164l-.996 5.211a2 2 0 0 1 -1.964 1.625h-14.026a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2h4l3 3h7a2 2 0 0 1 2 2v2"/></svg> Abrir um arquivo</button>
+              <button type="button" id="photos-export-ttl-btn"><svg class="icon" data-icon="download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 11l5 5l5 -5"/><path d="M12 4l0 12"/></svg> Baixar os dados</button>
+              <button type="button" id="photos-export-kit-btn"><svg class="icon" data-icon="download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 11l5 5l5 -5"/><path d="M12 4l0 12"/></svg> Baixar tudo para usar sem internet</button>
+              <button type="button" id="photos-reload-btn"><svg class="icon" data-icon="reload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg> Carregar de novo</button>
             </div>
           </section>
+
+          <!-- O que pouca gente mexe: fica a um toque, fora da primeira leitura. -->
+          <details class="settings-advanced">
+            <summary>Avançado</summary>
+            <div class="settings-grid settings-grid-nested">
+
+              <!-- Layout dos marcadores -->
+              <section class="settings-section" data-section="markerLayout">
+                <h3>Layout dos marcadores</h3>
+                <p class="muted">Tamanho relativo dos pontos em clusters, em função do zoom.</p>
+                <label class="settings-row">
+                  <span>Piso da escala (zoom baixo)</span>
+                  <input type="range" data-setting="markerLayout.minScaleFloor" min="0.1" max="1" step="0.05">
+                  <output></output>
+                </label>
+                <label class="settings-row">
+                  <span>Teto da escala (zoom alto)</span>
+                  <input type="range" data-setting="markerLayout.minScaleCeil" min="0.1" max="1" step="0.05">
+                  <output></output>
+                </label>
+                <label class="settings-row">
+                  <span>Início da rampa (zoom)</span>
+                  <input type="range" data-setting="markerLayout.rampStart" min="10" max="18" step="1">
+                  <output></output>
+                </label>
+                <label class="settings-row">
+                  <span>Fim da rampa (zoom)</span>
+                  <input type="range" data-setting="markerLayout.rampEnd" min="10" max="20" step="1">
+                  <output></output>
+                </label>
+                <label class="settings-row">
+                  <span>Tamanho no hover (× base 40px)</span>
+                  <input type="range" data-setting="markerLayout.hoverScale" min="1.5" max="5" step="0.1">
+                  <output></output>
+                </label>
+              </section>
+
+              <!-- Imagens — controla qualidade dos marcadores -->
+              <section class="settings-section" data-section="images">
+                <h3>Nitidez das fotos no mapa</h3>
+                <p class="muted">Fotos mais nítidas no mapa gastam mais memória. Em celular antigo, deixe desligado.</p>
+                <label class="settings-row">
+                  <span>Fotos mais nítidas no mapa</span>
+                  <input type="checkbox" data-setting="images.useLarge">
+                </label>
+              </section>
+
+              <!-- Participantes / iniciantes — listagem nominal por passeio -->
+              <section class="settings-section" data-section="attendees">
+                <h3>Participantes</h3>
+                <p class="muted">Mostra, em cada passeio e no censo, o nome de quem foi e de quem veio pela primeira vez. Os dados continuam os mesmos; isto só muda o que aparece na tela.</p>
+                <label class="settings-row">
+                  <span>Mostrar os nomes de quem foi</span>
+                  <input type="checkbox" data-setting="attendees.list">
+                </label>
+              </section>
+
+              <!-- Cone de visada (FOV) — leque translúcido apontando pra onde a foto foi feita -->
+              <section class="settings-section" data-section="fovCone">
+                <h3>Cone de visada</h3>
+                <p class="muted">Leque translúcido apontando para a direção em que a foto foi tirada (extraído do EXIF — bússola e distância focal).</p>
+                <label class="settings-row">
+                  <span>Mostrar cones</span>
+                  <input type="checkbox" data-setting="fovCone.enabled">
+                </label>
+                <label class="settings-row">
+                  <span>Tamanho relativo (×)</span>
+                  <input type="range" data-setting="fovCone.sizeScale" min="0.25" max="2" step="0.05">
+                  <output></output>
+                </label>
+                <label class="settings-row">
+                  <span>Opacidade</span>
+                  <input type="range" data-setting="fovCone.opacity" min="0" max="1" step="0.05">
+                  <output></output>
+                </label>
+              </section>
+
+              <!-- Marker do clipe (anel branco que pulsa com a intensidade do áudio) -->
+              <section class="settings-section" data-section="clipMarker">
+                <h3>Marcador do clipe</h3>
+                <p class="muted">Anel branco que pulsa com o áudio do clipe que está tocando.</p>
+                <label class="settings-row">
+                  <span>Tamanho base (px)</span>
+                  <input type="range" data-setting="clipMarker.baseSizePx" min="8" max="48" step="1">
+                  <output></output>
+                </label>
+                <label class="settings-row">
+                  <span>Espessura da borda (px)</span>
+                  <input type="range" data-setting="clipMarker.borderPx" min="1" max="8" step="1">
+                  <output></output>
+                </label>
+                <label class="settings-row">
+                  <span>Escala no silêncio (×)</span>
+                  <input type="range" data-setting="clipMarker.minScale" min="0.05" max="1" step="0.05">
+                  <output></output>
+                </label>
+                <label class="settings-row">
+                  <span>Escala no pico (×)</span>
+                  <input type="range" data-setting="clipMarker.maxScale" min="2" max="40" step="1">
+                  <output></output>
+                </label>
+                <label class="settings-row">
+                  <span>Ganho de intensidade</span>
+                  <input type="range" data-setting="clipMarker.intensityGain" min="1" max="10" step="0.5">
+                  <output></output>
+                </label>
+              </section>
+
+              <!-- Áudio em laço — toca só a trilha dos clipes em crossfade -->
+              <section class="settings-section" data-section="audioLoop">
+                <h3>Áudio em laço</h3>
+                <p class="muted">Loop ambiente só com áudio dos clipes (independente do vídeo de Animação).</p>
+                <label class="settings-row">
+                  <span>Ligar loop</span>
+                  <input type="checkbox" data-setting="audioLoop.enabled">
+                </label>
+                <label class="settings-row">
+                  <span>Duração por trilha (s)</span>
+                  <input type="range" data-setting="audioLoop.segmentSec" min="5" max="60" step="1">
+                  <output></output>
+                </label>
+                <label class="settings-row">
+                  <span>Crossfade (s)</span>
+                  <input type="range" data-setting="audioLoop.crossfadeSec" min="0.5" max="10" step="0.5">
+                  <output></output>
+                </label>
+              </section>
+
+              <!-- Vídeo animado — clipes em laço quando Animação está ligada -->
+              <section class="settings-section" data-section="clipsGhost">
+                <h3>Vídeo animado</h3>
+                <p class="muted">Comportamento dos clipes em laço sobre o mapa quando Animação está ligada.</p>
+                <label class="settings-row">
+                  <span>Tocar vídeo</span>
+                  <input type="checkbox" data-setting="clipsGhost.enabled">
+                </label>
+                <label class="settings-row">
+                  <span>Duração do clipe (s)</span>
+                  <input type="range" data-setting="clipsGhost.segmentSec" min="3" max="30" step="1">
+                  <output></output>
+                </label>
+                <label class="settings-row">
+                  <span>Fade in/out do vídeo (s)</span>
+                  <input type="range" data-setting="clipsGhost.fadeSec" min="0" max="5" step="0.1">
+                  <output></output>
+                </label>
+                <label class="settings-row">
+                  <span>Fade in/out do áudio (s)</span>
+                  <input type="range" data-setting="clipsGhost.audioFadeSec" min="0" max="10" step="0.1">
+                  <output></output>
+                </label>
+                <label class="settings-row">
+                  <span>Usar 720p (mais pesado)</span>
+                  <input type="checkbox" data-setting="clipsGhost.useHd">
+                </label>
+              </section>
+
+              <!-- Importar / exportar -->
+              <section class="settings-section">
+                <h3>Guardar ou trazer os ajustes</h3>
+                <p class="muted">Um arquivo com todos os ajustes desta tela, para levar a outro aparelho.</p>
+                <div class="settings-actions">
+                  <button type="button" id="settings-export-btn"><svg class="icon" data-icon="download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 11l5 5l5 -5"/><path d="M12 4l0 12"/></svg> Guardar num arquivo</button>
+                  <button type="button" id="settings-import-btn"><svg class="icon" data-icon="folder-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19l2.757 -7.351a1 1 0 0 1 .936 -.649h12.307a1 1 0 0 1 .986 1.164l-.996 5.211a2 2 0 0 1 -1.964 1.625h-14.026a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2h4l3 3h7a2 2 0 0 1 2 2v2"/></svg> Trazer de um arquivo</button>
+                  <input type="file" id="settings-import-input" accept=".jsonld,.json,application/ld+json,application/json" hidden />
+                  <button type="button" id="settings-reset-btn"><svg class="icon" data-icon="reset" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.95 11a8 8 0 1 0 -.5 4m.5 5v-5h-5"/></svg> Voltar tudo ao padrão</button>
+                </div>
+              </section>
+            </div>
+          </details>
         </div>
       </div>
     </div>
@@ -1112,8 +1128,8 @@
          bolinha, clique fora, Esc, ou o "← Mapa" interno (postMessage). -->
     <div id="imagens-modal" class="modal" hidden>
       <div class="modal-content upload-modal-content">
-        <header><h2>Galeria de imagens</h2></header>
-        <iframe id="imagens-iframe" src="" title="Galeria de imagens"></iframe>
+        <header><h2>Galeria</h2><button type="button" id="imagens-send" class="header-action"><svg class="icon" data-icon="upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 9l5 -5l5 5"/><path d="M12 4l0 12"/></svg> Enviar fotos</button></header>
+        <iframe id="imagens-iframe" src="" title="Galeria de fotos e vídeos"></iframe>
       </div>
     </div>
 

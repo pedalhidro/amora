@@ -1242,7 +1242,7 @@ enchente1929.on('add', () => {
     .catch((err) => {
       _enchenteLoad = null;   // deixa o próximo liga/desliga tentar de novo
       console.warn('[enchente-1929]', err);
-      showToast(`Falha ao carregar a enchente de 1929: ${err.message}`);
+      failToast('a enchente de 1929', err);
     });
 });
 
@@ -1337,7 +1337,7 @@ function loadRail() {
   }).catch((err) => {
     _railLoad = null;             // o próximo liga/desliga tenta de novo
     console.warn('[metro-trens]', err);
-    showToast(`Falha ao carregar metrô e trens: ${err.message}`);
+    failToast('metrô e trens', err);
   });
   return _railLoad;
 }
@@ -1398,7 +1398,7 @@ function loadBusBike() {
   }).catch((err) => {
     _busBikeLoad = null;          // o próximo liga/desliga tenta de novo
     console.warn('[onibus-bici]', err);
-    showToast(`Falha ao carregar os ônibus com bicicleta: ${err.message}`);
+    failToast('os ônibus com bicicleta', err);
   });
   return _busBikeLoad;
 }
@@ -1459,7 +1459,7 @@ function loadSavedRoutesLayer() {
     if (gen !== _savedRoutesLayerGen) return;
     _savedRoutesLoad = null;      // o próximo liga/desliga tenta de novo
     console.warn('[saved-routes]', err);
-    showToast(`Falha ao carregar as rotas salvas: ${err.message}`);
+    failToast('as rotas salvas', err);
   });
   return _savedRoutesLoad;
 }
@@ -1565,7 +1565,7 @@ function loadComer() {
     .catch((err) => {
       _comerLoad = null;            // o próximo liga/desliga tenta de novo
       console.warn('[onde-comer]', err);
-      showToast(`Falha ao carregar Onde comer: ${err.message}`);
+      failToast('os lugares para comer', err);
     });
   return _comerLoad;
 }
@@ -1710,7 +1710,7 @@ function loadParking() {
   }).catch((err) => {
     _parkingLoad = null;          // o próximo liga/desliga tenta de novo
     console.warn('[bike-parking]', err);
-    showToast(`Falha ao carregar bicicletários e paraciclos: ${err.message}`);
+    failToast('bicicletários e paraciclos', err);
   });
   return _parkingLoad;
 }
@@ -2373,9 +2373,11 @@ function makeOsmFgbLayer({ id, label, sources,
       if (!total) {
         clear();
         loaded = { bb, detail, complete: !failed };
-        showToast(failed === sources.length
-          ? `${label}: fonte indisponível`
-          : `${label}: nada nesta área`, 1800);
+        if (failed === sources.length) {
+          showToast(`${label}: não deu para carregar agora. Tente de novo daqui a pouco.`, 4000, 'problem');
+        } else {
+          showToast(`${label}: nada mapeado nesta área.`, 2200);
+        }
         return;
       }
       const capped = render(perSource, detail, maxF);
@@ -2385,16 +2387,15 @@ function makeOsmFgbLayer({ id, label, sources,
       // de várias sources, uma que respondeu mantém `total > 0` com outra fora
       // do ar — sem o aviso, o toast triunfante fazia o usuário concluir que a
       // área não tem nada mapeado.
-      const notes = [];
-      if (failed) notes.push('parte das fontes indisponível');
-      if (capped) notes.push('aproxime para ver o resto');
-      else if (detail === DETAIL_MAIN) notes.push('só o principal — aproxime para o resto');
-      showToast(`${label}: ${nDrawn} feições`
-        + (notes.length ? ` (${notes.join('; ')})` : ''), 1800);
+      // Carregou e está tudo na tela: o mapa já diz isso, sem aviso. Só fala
+      // quando a pessoa pode fazer algo (aproximar, tentar de novo).
+      if (failed) showToast(`${label}: uma parte não carregou. Tente de novo daqui a pouco.`, 4000, 'problem');
+      else if (capped) showToast(`${label}: tem mais do que cabe na tela. Aproxime para ver o resto.`, 3200);
+      else if (detail === DETAIL_MAIN) showToast(`${label}: mostrando só o principal. Aproxime para ver tudo.`, 3200);
     } catch (err) {
       if (mySeq !== seq) return;
       console.warn(`[${id}] falhou:`, err);
-      showToast(`Falha em ${label}: ${err.message}`);
+      showToast(`${label}: não deu para carregar agora. Tente de novo daqui a pouco.`, 4000, 'problem');
     }
   }
 
@@ -2650,33 +2651,21 @@ document.addEventListener('click', (ev) => {
     if (id && typeof openRouteModal === 'function') openRouteModal(id);
     return;
   }
-  // Botão "📁 Listas" no popup: abre o editor de listas da mídia.
-  const le = ev.target.closest?.('.photo-popup button.media-lists-edit[data-hash]');
-  if (le) {
+  // "⋯ Gerenciar" no popup: listas, edição e exclusão num menu com nome — o
+  // que pouca gente usa sai da fila da frente, e Excluir deixa de ser o botão
+  // mais chamativo do popup.
+  const mg = ev.target.closest?.('.photo-popup button.media-manage[data-hash]');
+  if (mg) {
     ev.preventDefault();
-    const kind = le.getAttribute('data-kind');
-    const hash = le.getAttribute('data-hash');
-    let cur = [];
-    if (kind === 'image') {
-      cur = photoMarkers.find((m) => m._photo && m._photo.phash === hash)?._photo.lists || [];
-    } else {
-      const e = clipsMarkers.find((x) => x && x.clip && x.clip.vhash === hash);
-      cur = e ? (e.clip.lists || []) : [];
-    }
-    openMediaListsEditor(kind, hash, cur);
-    return;
-  }
-  // Botão "✎ Editar" no popup: abre upload_images.html?edit=<iri> no modal.
-  const me = ev.target.closest?.('.photo-popup button.media-edit[data-hash]');
-  if (me) {
-    ev.preventDefault();
-    const hash = me.getAttribute('data-hash');
-    const iri = MED_NS + hash;   // IRI opaco (tipo é a classe, não o prefixo)
-    // openUploadModal navega o iframe pro editor — e PERGUNTA antes se o form
-    // que está lá (ex.: um lote do /subir ainda enviando) avisou pendência.
-    if (typeof openUploadModal === 'function') {
-      openUploadModal('upload_images.html?edit=' + encodeURIComponent(iri));
-    }
+    const kind = mg.getAttribute('data-kind') === 'video' ? 'video' : 'image';
+    const hash = mg.getAttribute('data-hash');
+    const isVideo = kind === 'video';
+    openActionMenu(mg, [
+      { icon: 'list', label: 'Organizar em listas', onSelect: () => openMediaLists(kind, hash) },
+      isVideo ? null : { icon: 'edit', label: 'Editar os dados', hint: 'data, lugar, autoria, passeio', onSelect: () => openMediaEditor(hash) },
+      null,
+      { icon: 'trash', label: isVideo ? 'Apagar este vídeo' : 'Apagar esta foto', danger: true, onSelect: () => deleteMediaFlow(kind, hash) },
+    ].filter((it, i, arr) => it !== null || (i > 0 && arr[i - 1] !== null)));
     return;
   }
   // Botão "🔍 Ver grande" no popup: fecha o popup e abre a MESMA mídia na
@@ -2701,57 +2690,108 @@ document.addEventListener('click', (ev) => {
     );
     return;
   }
-  // Botão "Excluir" no popup: chama o backend e recarrega a camada.
-  const del = ev.target.closest?.('.photo-popup button.photo-del[data-phash]');
-  if (del) {
-    ev.preventDefault();
-    const phash = del.getAttribute('data-phash');
-    if (!phash) return;
-    if (!confirm('Excluir esta imagem? Remove arquivos + triples no servidor.')) return;
-    del.disabled = true; del.textContent = 'Excluindo…';
-    fetch(`./delete-image/${encodeURIComponent(phash)}`, { method: 'POST' })
-      .then(async (r) => {
-        if (!r.ok) {
-          const body = await r.text().catch(() => '');
-          throw new Error(`HTTP ${r.status}${body ? ` — ${body.slice(0, 200)}` : ''}`);
-        }
-        showToast('Imagem excluída.');
-        closePhotoPreview();
-        reloadPhotos();
-      })
-      .catch((err) => {
-        del.disabled = false; del.textContent = 'Excluir ✕';
-        alert(`Falha ao excluir: ${err.message}`);
-      });
-    return;
-  }
-  // Botão "Excluir" no popup de vídeo: POST /delete-video/<vhash>.
-  const delV = ev.target.closest?.('.photo-popup button.video-del[data-vhash]');
-  if (delV) {
-    ev.preventDefault();
-    const vhash = delV.getAttribute('data-vhash');
-    if (!vhash) return;
-    if (!confirm('Excluir este vídeo? Remove arquivos webm/mp4/audio/thumb + triples no servidor.')) return;
-    delV.disabled = true; delV.textContent = 'Excluindo…';
-    fetch(`./delete-video/${encodeURIComponent(vhash)}`, { method: 'POST' })
-      .then(async (r) => {
-        if (!r.ok) {
-          const body = await r.text().catch(() => '');
-          throw new Error(`HTTP ${r.status}${body ? ` — ${body.slice(0, 200)}` : ''}`);
-        }
-        showToast('Vídeo excluído.');
-        closePhotoPreview();
-        // Recarrega o catálogo do zero pra refletir (setClipsFromModel
-        // recria os marcadores).
-        clipsCatalog = null;
-        loadClipsCatalog();
-      })
-      .catch((err) => {
-        delV.disabled = false; delV.textContent = 'Excluir ✕';
-        alert(`Falha ao excluir: ${err.message}`);
-      });
-  }
 });
+
+function openMediaLists(kind, hash) {
+  let cur = [];
+  if (kind === 'image') {
+    cur = photoMarkers.find((m) => m._photo && m._photo.phash === hash)?._photo.lists || [];
+  } else {
+    const e = clipsMarkers.find((x) => x && x.clip && x.clip.vhash === hash);
+    cur = e ? (e.clip.lists || []) : [];
+  }
+  openMediaListsEditor(kind, hash, cur);
+}
+// Abre upload_images.html?edit=<iri> no modal. openUploadModal navega o iframe
+// pro editor — e PERGUNTA antes se o form que está lá (ex.: um lote do /subir
+// ainda enviando) avisou pendência.
+function openMediaEditor(hash) {
+  const iri = MED_NS + hash;   // IRI opaco (tipo é a classe, não o prefixo)
+  if (typeof openUploadModal === 'function') {
+    openUploadModal('upload_images.html?edit=' + encodeURIComponent(iri));
+  }
+}
+// Apagar foto/vídeo: pergunta numa folha do app (em palavras — o que acontece
+// e pra quem), chama o backend e recarrega a camada.
+async function deleteMediaFlow(kind, hash) {
+  if (!hash) return;
+  const isVideo = kind === 'video';
+  const ok = await confirmSheet({
+    title: isVideo ? 'Apagar este vídeo para todo mundo?' : 'Apagar esta foto para todo mundo?',
+    text: 'Não dá para desfazer.',
+    confirmLabel: 'Apagar',
+    danger: true,
+  });
+  if (!ok) return;
+  showToast('Apagando…');
+  try {
+    const r = await fetch(`./delete-${isVideo ? 'video' : 'image'}/${encodeURIComponent(hash)}`, { method: 'POST' });
+    if (!r.ok) {
+      const body = await r.text().catch(() => '');
+      throw new Error(`HTTP ${r.status}${body ? ` — ${body.slice(0, 200)}` : ''}`);
+    }
+    showToast(isVideo ? 'Vídeo apagado.' : 'Foto apagada.', 3500, 'done');
+    closePhotoPreview();
+    if (isVideo) {
+      // Recarrega o catálogo do zero (setClipsFromModel recria os marcadores).
+      clipsCatalog = null;
+      loadClipsCatalog();
+    } else {
+      reloadPhotos();
+    }
+  } catch (err) {
+    showToast(`Não deu para apagar: ${err.message}`, 7000, 'problem');
+  }
+}
+
+// ─── Confirmação dentro do app ───────────────────────────────────────────────
+// No lugar do confirm() do navegador (que mostra o endereço do site, tem
+// botões "OK/Cancelar" sem contexto e, no iPhone, pode ser silenciado): uma
+// folha do app, com o que vai acontecer no título e o verbo no botão.
+// Devolve uma Promise<boolean>. Esc, ✕ e toque fora = não.
+let _confirmDone = null;
+function confirmSheet({ title, text = '', confirmLabel = 'Confirmar', cancelLabel = 'Cancelar', danger = false } = {}) {
+  let modal = document.getElementById('confirm-modal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'confirm-modal';
+    modal.className = 'modal confirm-modal';
+    modal.hidden = true;
+    modal.innerHTML =
+      '<div class="modal-content confirm-content">' +
+        '<h2 class="confirm-title"></h2>' +
+        '<p class="confirm-text"></p>' +
+        '<div class="confirm-actions">' +
+          '<button type="button" class="secondary-btn confirm-cancel"></button>' +
+          '<button type="button" class="primary-btn confirm-ok"></button>' +
+        '</div>' +
+      '</div>';
+    const finish = (v) => {
+      modal.hidden = true;
+      const done = _confirmDone;
+      _confirmDone = null;
+      done?.(v);
+    };
+    modal.querySelector('.confirm-cancel').addEventListener('click', () => finish(false));
+    modal.querySelector('.confirm-ok').addEventListener('click', () => finish(true));
+    modal.addEventListener('click', (e) => { if (e.target === modal) finish(false); });
+    _modalClosers.set(modal, () => finish(false));
+    document.body.appendChild(modal);
+  }
+  _confirmDone?.(false);   // uma pergunta por vez: a anterior fica com "não"
+  modal.querySelector('.confirm-title').textContent = title || 'Tem certeza?';
+  const p = modal.querySelector('.confirm-text');
+  p.textContent = text;
+  p.hidden = !text;
+  modal.querySelector('.confirm-cancel').textContent = cancelLabel;
+  const okBtn = modal.querySelector('.confirm-ok');
+  okBtn.textContent = confirmLabel;
+  okBtn.classList.toggle('is-danger', !!danger);
+  return new Promise((resolve) => {
+    _confirmDone = resolve;
+    modal.hidden = false;
+  });
+}
 
 // Marcadores de foto de um pedal específico (data ISO AAAA-MM-DD).
 function ridePhotos(date) {
@@ -3540,19 +3580,14 @@ function renderClipPopupHtml(c) {
   const license = c.license
     ? `<a href="${escapeHtml(c.license)}" target="_blank" rel="noopener">${escapeHtml(licShort)}</a>`
     : '—';
-  const delBtn = c.vhash
-    ? `<button type="button" class="photo-del video-del" data-vhash="${escapeHtml(c.vhash)}">Excluir ✕</button>`
+  // Mesma fila do popup de foto: ver grande e compartilhar na frente; listas
+  // e exclusão no "⋯ Gerenciar".
+  const lead = c.vhash
+    ? `<button type="button" class="media-view-full is-primary" data-hash="${escapeHtml(c.vhash)}">${uiIcon('expand')} Ver grande</button>` +
+      `<button type="button" class="media-share" data-hash="${escapeHtml(c.vhash)}">${uiIcon('share')} Compartilhar</button>`
     : '';
-  const listsBtn = c.vhash
-    ? `<button type="button" class="media-lists-edit" data-kind="video" data-hash="${escapeHtml(c.vhash)}">📁 Listas</button>`
-    : '';
-  // "Ver grande" com rótulo, na fila de ações (era uma bolinha verde sem
-  // texto ao lado do ×: 13 px, glifo só no hover — invisível no toque).
-  const viewBtn = c.vhash
-    ? `<button type="button" class="media-view-full" data-hash="${escapeHtml(c.vhash)}">🔍 Ver grande</button>`
-    : '';
-  const shareBtn = c.vhash
-    ? `<button type="button" class="media-share" data-hash="${escapeHtml(c.vhash)}">🔗 Compartilhar</button>`
+  const manageBtn = c.vhash
+    ? `<button type="button" class="media-manage" data-kind="video" data-hash="${escapeHtml(c.vhash)}">${uiIcon('more')} Gerenciar</button>`
     : '';
   const listNames = (c.lists && c.lists.length)
     ? c.lists.map((l) => escapeHtml(listCatalog.get(l)?.name || l.split(/[/#]/).pop())).join(', ')
@@ -3569,13 +3604,14 @@ function renderClipPopupHtml(c) {
     : (videoSrc ? `<video controls playsinline webkit-playsinline preload="metadata" src="${videoSrc}"></video>` : '');
   // dlLinkAttrs: no shell nativo sai sem `download` (ver lá o porquê).
   const dlChips = [];
-  if (videoSrc) dlChips.push(`<a class="photo-dl" href="${videoSrc}" ${dlLinkAttrs(c.file)}>Vídeo 360p ↓</a>`);
-  if (v720Src)  dlChips.push(`<a class="photo-dl" href="${v720Src}" ${dlLinkAttrs(c.file720)}>Vídeo 720p ↓</a>`);
-  if (audioSrc) dlChips.push(`<a class="photo-dl" href="${audioSrc}" ${dlLinkAttrs((c.audio || '').split('/').pop())}>Áudio ↓</a>`);
-  const actions = [viewBtn, shareBtn, ...dlChips, listsBtn, delBtn].filter(Boolean).join('');
+  if (videoSrc) dlChips.push(`<a class="photo-dl" href="${videoSrc}" ${dlLinkAttrs(c.file)}>${uiIcon('download')} Vídeo</a>`);
+  if (v720Src)  dlChips.push(`<a class="photo-dl" href="${v720Src}" ${dlLinkAttrs(c.file720)}>${uiIcon('download')} Vídeo em HD</a>`);
+  if (audioSrc) dlChips.push(`<a class="photo-dl" href="${audioSrc}" ${dlLinkAttrs((c.audio || '').split('/').pop())}>${uiIcon('download')} Só o áudio</a>`);
+  const quiet = [...dlChips, manageBtn].filter(Boolean).join('');
   return (
     `<div class="photo-popup video-popup">` +
       playerHtml +
+      (lead ? `<div class="photo-actions photo-actions-lead">${lead}</div>` : '') +
       `<dl class="photo-details">` +
         `<dt>Quando</dt><dd>${whenHuman}</dd>` +
         (c.geoSource ? `<dt>Posição</dt><dd>${escapeHtml(geoSourceLabel(c.geoSource))}</dd>` : '') +
@@ -3583,9 +3619,13 @@ function renderClipPopupHtml(c) {
         `<dt>Passeio</dt><dd>${tourHtml}</dd>` +
         (listNames ? `<dt>Listas</dt><dd>${listNames}</dd>` : '') +
         `<dt>Licença</dt><dd>${license}</dd>` +
-        (c.vhash ? `<dt>vHash</dt><dd><code>${escapeHtml(c.vhash)}</code></dd>` : '') +
       `</dl>` +
-      (actions ? `<div class="photo-actions">${actions}</div>` : '') +
+      (c.vhash
+        ? `<details class="photo-tech"><summary>Detalhes técnicos</summary><dl class="photo-details">` +
+          `<dt>Coordenadas</dt><dd>${Number.isFinite(c.lat) ? `${c.lat.toFixed(5)}, ${c.lng.toFixed(5)}` : '—'}</dd>` +
+          `<dt>vHash</dt><dd><code>${escapeHtml(c.vhash)}</code></dd></dl></details>`
+        : '') +
+      (quiet ? `<div class="photo-actions photo-actions-quiet">${quiet}</div>` : '') +
       routeToRowHtml(c.lat, c.lng, '') +
     `</div>`
   );
@@ -4466,7 +4506,7 @@ async function loadPhotos() {
       // obsoleto sem tocar em nenhum estado.
       if (seq !== photosFetchSeq) return;
       lastTtlText  = r.text;
-      lastTtlOrigin = `${r.origin} · ${r.sources.length} grafo(s)`;
+      lastTtlOrigin = `${r.origin} · ${r.sources.length} conjunto(s) de dados`;
       lastTourQuads = r.tourQuads || null;
       refreshRideStats();
       _tourStore = null;
@@ -4474,12 +4514,12 @@ async function loadPhotos() {
       buildPhotoMarkers(photos);
       setClipsFromModel();
       photosLoaded = true;
-      updatePhotoSourceStatus(`${photos.length} foto(s), ${r.sources.length} grafo(s).`);
+      updatePhotoSourceStatus(`${mediaCountText(photos.length, lastModelClips.length)} no mapa. Tudo certo, carregado ${photoSource === 'local' ? 'do arquivo' : 'do servidor'}.`);
     } catch (err) {
       if (seq !== photosFetchSeq) return;
       console.warn('[photos] falha:', err);
-      showToast(`Falha ao carregar imagens: ${err.message}`);
-      updatePhotoSourceStatus(`Erro: ${err.message}`);
+      failToast('as fotos', err);
+      updatePhotoSourceStatus('Não deu para carregar as fotos. Confira a conexão e toque em "Carregar de novo".');
       photosLoading = null;  // permite que a próxima chamada tente de novo
     }
   })();
@@ -4515,7 +4555,7 @@ function _photoDetailRows(ph) {
     `${ph.lat.toFixed(5)}, ${ph.lng.toFixed(5)}` +
     (Number.isFinite(ph.alt) ? ` · ${Math.round(ph.alt)} m` : '') +
     (Number.isFinite(ph.bearing) ? ` · ${Math.round(ph.bearing)}° ${cardinal(ph.bearing)}` : '');
-  rows.push(['Coordenadas', escapeHtml(coords)]);
+  rows.push(['Coordenadas', escapeHtml(coords), 'tech']);
   const personLinks = (names, iris) => names.map((name, i) => {
     const iri = iris[i];
     return iri
@@ -4543,10 +4583,10 @@ function _photoDetailRows(ph) {
   if (ph.upload && ph.upload.startedAt) {
     const dt = new Date(ph.upload.startedAt);
     const when = !isNaN(dt) ? dt.toLocaleString('pt-BR') : ph.upload.startedAt;
-    rows.push(['Envio', escapeHtml(when)]);
+    rows.push(['Envio', escapeHtml(when), 'tech']);
   }
   if (ph.phash) {
-    rows.push(['pHash', `<code>${escapeHtml(ph.phash)}</code>`]);
+    rows.push(['pHash', `<code>${escapeHtml(ph.phash)}</code>`, 'tech']);
   }
   return rows;
 }
@@ -4576,45 +4616,39 @@ function buildPhotoMarkers(photos) {
     // O Leaflet faz do ícone um role=button SEM nome — o VoiceOver lia "botão"
     // ~65 vezes. O elemento é recriado a cada add (filtros), daí o 'add'.
     m.on('add', () => m.getElement()?.setAttribute('aria-label', mediaA11yLabel('photo', ph)));
-    const rows = _photoDetailRows(ph)
-      .map(([k, v]) => `<dt>${escapeHtml(k)}</dt><dd>${v}</dd>`).join('');
+    const allRows = _photoDetailRows(ph);
+    const dl = (list) => list.map(([k, v]) => `<dt>${escapeHtml(k)}</dt><dd>${v}</dd>`).join('');
+    const rows = dl(allRows.filter((r) => r[2] !== 'tech'));
+    const techRows = dl(allRows.filter((r) => r[2] === 'tech'));
     // Baixar original: usa `download` no <a> — o backend é same-origin então
     // o browser respeita o atributo e abre o save-as direto. O nome do
     // arquivo herda o `orig` (título dcterms) quando disponível. No shell
     // nativo o link sai sem `download` (ver dlLinkAttrs).
     const dlName = (ph.orig || (ph.phash ? `image_${ph.phash}` : 'image')).replace(/[\s/]+/g, '_');
     const dlBtn = ph.full
-      ? `<a class="photo-dl" href="${escapeHtml(ph.full)}" ${dlLinkAttrs(dlName)}>Baixar original ↓</a>`
+      ? `<a class="photo-dl" href="${escapeHtml(ph.full)}" ${dlLinkAttrs(dlName)}>${uiIcon('download')} Baixar original</a>`
       : '';
-    // Botão de excluir: bate em POST /delete-image/<phash> (backend).
-    // Requer phash e fonte same-origin; em modo local só mostra "Baixar".
-    const delBtn = (ph.phash && photoSource === 'server')
-      ? `<button type="button" class="photo-del" data-phash="${escapeHtml(ph.phash)}">Excluir ✕</button>`
+    const onServer = !!ph.phash && photoSource === 'server';
+    // A fila da frente: o que quase todo mundo quer — ver grande e mandar pra
+    // alguém. "Ver grande" abre a MESMA foto na galeria (que já é maximizável
+    // e tem painel de metadados) em vez de tentar caber um popup do Leaflet na
+    // tela inteira. Listas, edição e exclusão ficam no "⋯ Gerenciar"
+    // (precisa do backend: em modo local só sobra "Baixar").
+    const lead = onServer
+      ? `<button type="button" class="media-view-full is-primary" data-hash="${escapeHtml(ph.phash)}">${uiIcon('expand')} Ver grande</button>` +
+        `<button type="button" class="media-share" data-hash="${escapeHtml(ph.phash)}">${uiIcon('share')} Compartilhar</button>`
       : '';
-    const listsBtn = (ph.phash && photoSource === 'server')
-      ? `<button type="button" class="media-lists-edit" data-kind="image" data-hash="${escapeHtml(ph.phash)}">📁 Listas</button>`
+    const manageBtn = onServer
+      ? `<button type="button" class="media-manage" data-kind="image" data-hash="${escapeHtml(ph.phash)}">${uiIcon('more')} Gerenciar</button>`
       : '';
-    const editBtn = (ph.phash && photoSource === 'server')
-      ? `<button type="button" class="media-edit" data-kind="image" data-hash="${escapeHtml(ph.phash)}">✎ Editar</button>`
-      : '';
-    // "Ver grande": abre a MESMA foto na galeria (iframe já maximizável, com
-    // painel de metadados) — mais robusto que tentar caber um popup do
-    // Leaflet na tela inteira (a árvore de panes usa transform, o que
-    // quebraria um position:fixed ingênuo). Botão com rótulo, 1º da fila de
-    // ações (era uma bolinha verde sem texto ao lado do ×: 13 px, glifo só
-    // no hover — invisível no toque).
-    const viewBtn = (ph.phash && photoSource === 'server')
-      ? `<button type="button" class="media-view-full" data-hash="${escapeHtml(ph.phash)}">🔍 Ver grande</button>`
-      : '';
-    const shareBtn = (ph.phash && photoSource === 'server')
-      ? `<button type="button" class="media-share" data-hash="${escapeHtml(ph.phash)}">🔗 Compartilhar</button>`
-      : '';
-    const actions = [viewBtn, shareBtn, dlBtn, listsBtn, editBtn, delBtn].filter(Boolean).join('');
+    const quiet = dlBtn + manageBtn;
     m.bindPopup(
       `<div class="photo-popup">` +
         `<img src="${escapeHtml(ph.file)}" loading="lazy" alt="${escapeHtml(mediaA11yLabel('photo', ph))}" />` +
+        (lead ? `<div class="photo-actions photo-actions-lead">${lead}</div>` : '') +
         `<dl class="photo-details">${rows}</dl>` +
-        (actions ? `<div class="photo-actions">${actions}</div>` : '') +
+        (techRows ? `<details class="photo-tech"><summary>Detalhes técnicos</summary><dl class="photo-details">${techRows}</dl></details>` : '') +
+        (quiet ? `<div class="photo-actions photo-actions-quiet">${quiet}</div>` : '') +
         // Popup estático (montado uma vez): o estado do botão "do fim do
         // traçado" é acertado a cada abertura (syncRouteToRows).
         routeToRowHtml(ph.lat, ph.lng, '', { fixed: true }) +
@@ -4654,7 +4688,7 @@ function setPhotoSource(src) {
     // Sem kit: não troca (ficaria sem fotos) — abre o seletor; a troca
     // acontece quando o kit chega (importPhotosLocal).
     syncPhotoSourceRadios();
-    updatePhotoSourceStatus('Escolha um kit .zip pra usar a fonte Local.');
+    updatePhotoSourceStatus('Escolha o arquivo .zip que você baixou do amora.');
     document.getElementById('photos-import-input')?.click();
     return;
   }
@@ -4669,7 +4703,7 @@ function setPhotoSource(src) {
   settings.photoSource = 'server';
   saveSettings();
   syncPhotoSourceRadios();
-  updatePhotoSourceStatus(`Fonte: ${src}.`);
+  updatePhotoSourceStatus('Carregando…');
   reloadPhotos();
 }
 function syncPhotoSourceRadios() {
@@ -4678,9 +4712,30 @@ function syncPhotoSourceRadios() {
   }
 }
 
+// A frase é pra quem usa; de onde os dados vieram (servidor, arquivo, quantos
+// conjuntos) fica no `title`, pra quem for diagnosticar.
+let _photoStatusText = '';
 function updatePhotoSourceStatus(msg) {
+  _photoStatusText = msg;
   const el = document.getElementById('photos-source-status');
-  if (el) el.textContent = `${msg} (origem: ${lastTtlOrigin || photoSource})`;
+  if (!el) return;
+  el.textContent = msg;
+  el.title = lastTtlOrigin ? `origem: ${lastTtlOrigin}` : '';
+}
+// Contagem em palavras: "1 foto", "3.084 fotos e vídeos".
+function mediaCountText(nPhotos, nClips = 0) {
+  const n = nPhotos + nClips;
+  const num = n.toLocaleString('pt-BR');
+  if (!nClips) return `${num} ${n === 1 ? 'foto' : 'fotos'}`;
+  return `${num} fotos e vídeos`;
+}
+// Aviso de falha em palavras de gente: o que não carregou e o que fazer. O
+// detalhe técnico (status HTTP, mensagem do erro) vai pro console.
+function failToast(what, err, hint) {
+  console.warn(`[amora] não carregou ${what}:`, err);
+  const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+  showToast(`Não deu para carregar ${what}. `
+    + (offline ? 'Você está sem conexão.' : (hint || 'Tente de novo daqui a pouco.')), 5000, 'problem');
 }
 
 async function importPhotosLocal(file) {
@@ -4695,7 +4750,7 @@ async function importPhotosLocal(file) {
     setClipsFromModel();
     photosLoaded = true;
     applyPhotoVisibility();
-    updatePhotoSourceStatus(`Importado ${photos.length} foto(s) de ${file.name}.`);
+    updatePhotoSourceStatus(`${mediaCountText(photos.length, lastModelClips.length)} no mapa, do arquivo ${file.name}.`);
     return;
   }
   if (name.endsWith('.zip') || file.type === 'application/zip') {
@@ -4729,10 +4784,10 @@ async function importPhotosLocal(file) {
     setClipsFromModel();
     photosLoaded = true;
     applyPhotoVisibility();
-    updatePhotoSourceStatus(`Importado kit com ${photos.length} foto(s).`);
+    updatePhotoSourceStatus(`${mediaCountText(photos.length, lastModelClips.length)} no mapa, do arquivo neste aparelho.`);
     return;
   }
-  throw new Error('arquivo precisa ser .ttl ou kit .zip');
+  throw new Error('o arquivo precisa ser um .zip baixado do amora (ou um .ttl)');
 }
 
 function downloadTtl() {
@@ -5446,7 +5501,7 @@ async function bulkDownloadPhotos(photos, variant, label, btn) {
         fail++;
       }
     }
-    if (!ok) { showToast(`Falha ao baixar (${fail} erros)`); return; }
+    if (!ok) { showToast('Não deu para baixar nenhum arquivo. Confira a conexão e tente de novo.', 5000, 'problem'); return; }
     setLabel('Montando .zip…');
     const out = buildStoreZip(entries);
     const safe = (label || 'pedal').replace(/[\\/:*?"<>|\s]+/g, '_');
@@ -5473,7 +5528,7 @@ async function bulkDownloadPhotos(photos, variant, label, btn) {
     showToast(summary);
   } catch (e) {
     if (e.name === 'AbortError') showToast('Download cancelado.');
-    else showToast(`Falha no download: ${e.message}`);
+    else { console.warn('[bulk-dl] falhou:', e); showToast('Não deu para terminar o download. Tente de novo.', 5000, 'problem'); }
   } finally {
     _bulkDl = null;
     if (btn) { btn.textContent = origLabel; btn.title = ''; }
@@ -6066,6 +6121,11 @@ document.getElementById('rides-btn')?.addEventListener('click', (e) => {
   toggleRoutesSidebar();
 });
 document.getElementById('galeria-btn')?.addEventListener('click', () => openImagensModal());
+// "Enviar fotos" mora onde as fotos estão: na faixa da própria Galeria.
+document.getElementById('imagens-send')?.addEventListener('click', () => {
+  closeImagensModal();
+  openUploadModal('subir');
+});
 document.getElementById('subir-welcome')?.addEventListener('click', () => {
   closeSubirModal();
   openWelcome();
@@ -6662,7 +6722,7 @@ function openSettings() {
   for (const r of settingsModal.querySelectorAll('input[name="photos-source"]')) {
     r.checked = (r.value === photoSource);
   }
-  updatePhotoSourceStatus(lastTtlOrigin ? 'OK' : 'sem TTL carregado');
+  updatePhotoSourceStatus(_photoStatusText || 'Carregando…');
   for (const el of settingsModal.querySelectorAll('[data-setting]')) {
     syncSettingsControl(el);
   }
@@ -6684,12 +6744,12 @@ photosImportInput?.addEventListener('change', async () => {
   const f = photosImportInput.files && photosImportInput.files[0];
   if (!f) return;
   try { await importPhotosLocal(f); }
-  catch (err) { showToast(`Falha no import: ${err.message}`); }
+  catch (err) { console.warn('[fotos] arquivo recusado:', err); showToast(`Não deu para abrir esse arquivo: ${err.message}.`, 5000, 'problem'); }
   photosImportInput.value = '';
 });
 photosExportTtlBtn?.addEventListener('click', downloadTtl);
 photosExportKitBtn?.addEventListener('click', () => {
-  downloadKit().catch(err => showToast(`Falha no kit: ${err.message}`));
+  downloadKit().catch((err) => { console.warn('[kit] falhou:', err); showToast('Não deu para montar o arquivo. Tente de novo.', 5000, 'problem'); });
 });
 photosReloadBtn?.addEventListener('click', () => reloadPhotos());
 wireSettingsControls();
@@ -6782,7 +6842,7 @@ function downloadSettingsJsonLd() {
     { type: 'application/ld+json' });
   const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
   saveFile(blob, `phidro-settings-${stamp}.jsonld`).then((r) => {
-    if (r === 'shared' || r === 'downloaded') showToast('Configurações exportadas.');
+    if (r === 'shared' || r === 'downloaded') showToast('Ajustes guardados num arquivo.', 3500, 'done');
   });
 }
 async function importSettingsJsonLd(file) {
@@ -6813,7 +6873,7 @@ async function importSettingsJsonLd(file) {
   // Aplica estados das camadas DEPOIS — os controles podem ter sido
   // recriados pela inicialização de camadas customizáveis acima.
   applyLayerStates(layersState);
-  showToast('Configurações importadas.');
+  showToast('Ajustes trazidos do arquivo.', 3500, 'done');
 }
 document.getElementById('settings-export-btn')?.addEventListener(
   'click', downloadSettingsJsonLd);
@@ -6824,7 +6884,7 @@ settingsImportInput?.addEventListener('change', async () => {
   const f = settingsImportInput.files && settingsImportInput.files[0];
   if (!f) return;
   try { await importSettingsJsonLd(f); }
-  catch (err) { showToast(`Falha no import: ${err.message}`); }
+  catch (err) { console.warn('[ajustes] arquivo recusado:', err); showToast('Não deu para ler esse arquivo de ajustes.', 5000, 'problem'); }
   settingsImportInput.value = '';
 });
 document.getElementById('settings-reset-btn')?.addEventListener('click', () => {
@@ -8711,7 +8771,6 @@ const layersBtn = document.getElementById('layers-btn');
   }
 }
 const LAYERS_HIDDEN_KEY = 'phidro:layersHidden';
-const LAYERS_AUTO_HIDE_AREA_FRAC = 0.2; // se o painel cobriria >20% da tela, oculta no boot
 function applyLayersVisibility(hidden) {
   document.body.classList.toggle('layers-hidden', hidden);
   if (layersBtn) layersBtn.setAttribute('aria-pressed', String(!hidden));
@@ -8728,21 +8787,12 @@ function syncSheetsInert() {
   const sb = document.getElementById('sidebar');
   if (sb) sb.inert = mobile && !document.body.classList.contains('sidebar-open');
 }
-function defaultLayersHiddenByArea() {
-  const el = document.querySelector('.layer-panel');
-  if (!el) return false;
-  const rect = el.getBoundingClientRect();
-  if (!rect.width || !rect.height) return false;
-  const panelArea = rect.width * rect.height;
-  const viewportArea = window.innerWidth * window.innerHeight;
-  return panelArea > LAYERS_AUTO_HIDE_AREA_FRAC * viewportArea;
-}
+// Sem escolha guardada o painel começa FECHADO: quem chega vê o mapa, e o
+// botão de camadas está ali em cima dele. Quem já abriu ou fechou alguma vez
+// encontra como deixou.
 {
   const persisted = storage.get(LAYERS_HIDDEN_KEY);
-  const shouldHide = persisted !== null
-    ? persisted === '1'
-    : defaultLayersHiddenByArea();
-  applyLayersVisibility(shouldHide);
+  applyLayersVisibility(persisted !== null ? persisted === '1' : true);
 }
 layersBtn?.addEventListener('click', () => {
   const nowHidden = !document.body.classList.contains('layers-hidden');
@@ -11639,7 +11689,7 @@ function openTpPopup(id) {
     </label>
     <label class="tp-row tp-checkbox">
       <input type="checkbox" class="tp-poi" />
-      <span>POI Garmin (vira &lt;wpt&gt; no GPX)</span>
+      <span>Mostrar como ponto de interesse no GPS</span>
     </label>
     <label class="tp-row tp-sym-row">
       <span>Símbolo</span>
@@ -13865,7 +13915,7 @@ async function energyRouteInner(fromLatLng, toLatLng, mode, signal) {
   let networkMask = null;
   if (mode === 'road' && roadLines) {
     if (!roadLines.length) {
-      showToast('Sem viário no bbox — caindo para menor energia livre.');
+      showToast('Sem ruas mapeadas aqui. Traçando pelo relevo.', 4000);
     } else {
       networkMask = rasterizeRoads(roadLines, bb, dem.H, dem.W, A);
     }
@@ -16728,7 +16778,7 @@ if (dsModal && dsOpenBtn) {
       recomputeAfterDemChange();
     } catch (err) {
       console.warn('[custom-dem] falhou:', err);
-      showToast(`Falha ao ler o DEM: ${err.message}`);
+      showToast('Não deu para ler esse arquivo de relevo.', 5000, 'problem');
     }
   });
   customDemClear?.addEventListener('click', () => {
@@ -16757,7 +16807,7 @@ if (dsModal && dsOpenBtn) {
       }
     } catch (err) {
       console.warn('[custom-net] falhou:', err);
-      showToast(`Falha ao ler a rede: ${err.message}`);
+      showToast('Não deu para ler esse arquivo de ruas.', 5000, 'problem');
     }
   });
   customNetClear?.addEventListener('click', () => {
@@ -16869,7 +16919,8 @@ if (ctopoModal) {
         showToast('Sem dados de elevação na extensão atual.');
       }
     } catch (e) {
-      showToast('Falha ao estimar: ' + e.message);
+      console.warn('[camera] estimar falhou:', e);
+      showToast('Não deu para estimar pelo relevo. Tente de novo.', 5000, 'problem');
     } finally {
       btn.disabled = false; btn.textContent = prev;
     }
@@ -17472,9 +17523,15 @@ function restorePrevDraft() {
 
 // 🗑 Descartar: joga fora o traçado atual E o rascunho persistido — o único
 // caminho que apaga de verdade. Continua no modo de desenho, com tela limpa.
-function discardTrace() {
+async function discardTrace() {
   if (!trackpoints.length || previewMode) return;
-  if (!confirm('Descartar o traçado atual? Isso apaga o rascunho guardado neste navegador (rotas salvas no servidor não são afetadas).')) return;
+  const ok = await confirmSheet({
+    title: 'Descartar este traçado?',
+    text: 'O rascunho guardado neste aparelho some. As rotas que você já salvou continuam lá.',
+    confirmLabel: 'Descartar',
+    danger: true,
+  });
+  if (!ok || !trackpoints.length) return;
   clearTraceDraft();
   pendingRouteSeq++;   // invalida roteamentos em voo do traçado descartado
   for (const t of trackpoints) map.removeLayer(t.marker);
@@ -19204,15 +19261,15 @@ function renderSavedRoutes(routes) {
     const asc = r.stats?.ascentM;
     if (Number.isFinite(asc)) bits.push(`↑${Math.round(asc)} m`);
     const mod = r.updated || r.created;
-    if (mod) bits.push(String(mod).slice(0, 10));
+    if (mod) bits.push(fmtDateShort(mod, { weekday: false, time: false }) || String(mod).slice(0, 10));
     const statsEl = document.createElement('div');
     statsEl.className = 'saved-route-stats';
-    statsEl.textContent = bits.join(' · ') || `${r.points || 0} pts`;
-    // Tooltip: quilojaules + faixa de intensidade (quando o save gravou).
+    statsEl.textContent = bits.join(' · ') || `${r.points || 0} pontos`;
+    // kJ com a faixa do Censo, no mesmo chip da lista de passeios (quando o
+    // save gravou a energia).
     const kj = r.stats?.energyKj;
-    if (Number.isFinite(kj)) {
-      statsEl.title = `${Math.round(kj)} kJ · ${intensityForKj(kj)}`;
-    }
+    const chip = Number.isFinite(kj) ? bandChipHtml(kj, { cls: 'saved-route-band' }) : '';
+    if (chip) statsEl.insertAdjacentHTML('beforeend', ` ${chip}`);
 
     const actions = document.createElement('div');
     actions.className = 'saved-route-actions';
@@ -19228,29 +19285,29 @@ function renderSavedRoutes(routes) {
     loadBtn.addEventListener('click', () => loadSavedRoute(r.id, r.name));
     const linkBtn = document.createElement('button');
     linkBtn.type = 'button';
-    linkBtn.textContent = '🔗';
-    linkBtn.setAttribute('aria-label', `Copiar link compartilhável de ${r.name || r.id}`);
+    linkBtn.innerHTML = uiIcon('share');
+    linkBtn.setAttribute('aria-label', `Copiar o link de ${r.name || r.id}`);
     // O link é POR NOME (/route/<slug>) — rota legada sem nome não tem link;
     // carregá-la e salvá-la com um nome resolve.
     if (r.slug) {
-      linkBtn.title = 'Copiar link compartilhável';
+      linkBtn.title = 'Copiar o link';
       linkBtn.addEventListener('click', () => copySavedRouteLink(r.slug));
     } else {
       linkBtn.disabled = true;
-      linkBtn.title = 'Sem nome — salve a rota com um nome pra ela ter link';
+      linkBtn.title = 'Sem nome. Salve a rota com um nome para ela ter link.';
     }
     const delBtn = document.createElement('button');
     delBtn.type = 'button';
     delBtn.className = 'danger';
-    delBtn.textContent = '🗑';
-    delBtn.title = 'Excluir do servidor';
-    delBtn.setAttribute('aria-label', `Excluir ${r.name || r.id} do servidor`);
+    delBtn.innerHTML = uiIcon('trash');
+    delBtn.title = 'Apagar esta rota';
+    delBtn.setAttribute('aria-label', `Apagar a rota ${r.name || r.id}`);
     delBtn.addEventListener('click', () => deleteSavedRoute(r.id, r.name));
     actions.append(loadBtn, linkBtn);
     if (r.slug) {
       const garminBtn = document.createElement('button');
       garminBtn.type = 'button';
-      garminBtn.textContent = '⌚';
+      garminBtn.innerHTML = uiIcon('watch');
       garminBtn.title = 'Garmin: baixar o percurso em .fit, ou mandar pro app Amora do aparelho';
       garminBtn.setAttribute('aria-label', `Percurso de ${r.name || r.slug} pro Garmin`);
       garminBtn.addEventListener('click', () => garminAction('r', r.slug));
@@ -19313,7 +19370,13 @@ async function loadSavedRoute(id, name) {
 }
 
 async function deleteSavedRoute(id, name) {
-  if (!confirm(`Excluir a rota "${name || id}" do servidor?`)) return;
+  const ok = await confirmSheet({
+    title: `Apagar a rota "${name || id}" para todo mundo?`,
+    text: 'O link dela para de funcionar. Não dá para desfazer.',
+    confirmLabel: 'Apagar',
+    danger: true,
+  });
+  if (!ok) return;
   try {
     const res = await fetch(`./delete-route/${encodeURIComponent(id)}`, { method: 'POST' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -19321,7 +19384,7 @@ async function deleteSavedRoute(id, name) {
     openSavedRoutesModal(); // refresh a lista
     refreshSavedRoutesLayer();
   } catch (err) {
-    alert(`Falha ao excluir: ${err.message}`);
+    showToast(`Não deu para apagar a rota: ${err.message}`, 7000, 'problem');
   }
 }
 
@@ -19698,6 +19761,70 @@ async function loadGpxIntoEditor(gpxText, fileName = '') {
 // com <iframe> (Enviar/Cadastrar/Censo) não recebem focus trap — o foco entra no
 // documento filho e não dá pra gerenciar daqui.
 let _syncModalBackdrop = null;   // setupModalA11y expõe o seu syncBackdrop aqui
+// ─── Folhas do celular: puxar a alça pra baixo fecha ────────────────────────
+// Toda folha do toque (modais, Passeios, Camadas) tem uma alça no topo — e
+// alça que não se puxa é mentira. O gesto começa na faixa do topo da folha
+// (fora de botões) com o conteúdo rolado até o início; soltar depois de
+// SHEET_CLOSE_DY (ou num puxão rápido) fecha pelo MESMO caminho do ✕ (a
+// bolinha .close-dot — os formulários seguem perguntando antes de fechar).
+// Eventos de toque, não de ponteiro: com o pan nativo o navegador cancela os
+// pointermove; aqui o touchmove é não-passivo e segura o gesto.
+(function setupSheetDrag() {
+  const HANDLE_ZONE_PX = 44;
+  const SHEET_CLOSE_DY = 96;
+  let drag = null;
+  const sheetOf = (t) => t?.closest?.('.modal > .modal-content:not(.maximized), #sidebar, .layer-panel');
+  document.addEventListener('touchstart', (e) => {
+    drag = null;
+    if (e.touches.length !== 1 || !isMobileViewport()) return;
+    const sheet = sheetOf(e.target);
+    if (!sheet || sheet.scrollTop > 0) return;
+    const y = e.touches[0].clientY;
+    if (y - sheet.getBoundingClientRect().top > HANDLE_ZONE_PX) return;
+    if (e.target.closest('button, a, input, select, textarea, summary, [role="button"]')) return;
+    drag = { sheet, y0: y, t0: performance.now(), dy: 0, moved: false };
+  // Na captura: o painel de Camadas é um controle do Leaflet, que segura o
+  // touchstart ali (disableClickPropagation) — borbulhando ele nunca chega.
+  }, { passive: true, capture: true });
+  document.addEventListener('touchmove', (e) => {
+    if (!drag) return;
+    if (e.touches.length !== 1) { settle(false); return; }
+    drag.dy = e.touches[0].clientY - drag.y0;
+    if (drag.dy <= 0) { if (drag.moved) drag.sheet.style.transform = 'translateY(0px)'; return; }
+    if (e.cancelable) e.preventDefault();
+    drag.moved = true;
+    drag.sheet.style.transition = 'none';
+    drag.sheet.style.transform = `translateY(${drag.dy}px)`;
+  }, { passive: false, capture: true });
+  function settle(close) {
+    const d = drag;
+    drag = null;
+    if (!d || !d.moved) return;
+    const { sheet } = d;
+    const clear = () => { sheet.style.transition = ''; sheet.style.transform = ''; };
+    if (!close) {
+      sheet.style.transition = 'transform 160ms ease-out';
+      sheet.style.transform = 'translateY(0px)';
+      setTimeout(clear, 180);
+      return;
+    }
+    const dot = sheet.querySelector(':scope > .close-dot');
+    const modal = sheet.closest('.modal');
+    if (dot) dot.click();
+    else if (modal) { const fn = _modalClosers.get(modal); if (fn) fn(); else modal.click(); }
+    // Fechou: solta o estilo (a classe da folha fechada assume). Um formulário
+    // que perguntou e ficou aberto volta pro lugar.
+    setTimeout(clear, 0);
+  }
+  const onEnd = () => {
+    if (!drag) return;
+    const dt = Math.max(1, performance.now() - drag.t0);
+    settle(drag.dy > SHEET_CLOSE_DY || (drag.dy > 36 && drag.dy / dt > 0.6));
+  };
+  document.addEventListener('touchend', onEnd, { passive: true, capture: true });
+  document.addEventListener('touchcancel', () => settle(false), { passive: true, capture: true });
+})();
+
 (function setupModalA11y() {
   const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), ' +
     'select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
