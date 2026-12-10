@@ -8435,6 +8435,32 @@ layerPanel.onAdd = function () {
   // A lista plana do modo Ordenar: as MESMAS linhas, movidas pra cá.
   const stackBox = L.DomUtil.create('div', 'layer-stack', rowsBox);
 
+  // Cenas: quatro mapas prontos no alto do painel — o que a maioria quer, sem
+  // montar camada por camada. São os presets da tela de início (SCENE_LAYERS);
+  // a cena ativa aparece marcada aqui e no chip do mapa, que a desfaz.
+  const scenes = document.createElement('div');
+  scenes.className = 'layer-scenes';
+  scenes.setAttribute('role', 'group');
+  scenes.setAttribute('aria-label', 'Mapas prontos');
+  scenes.innerHTML =
+    `<button type="button" data-scene="rides">${uiIcon('rides')}<span>Passeios</span></button>` +
+    `<button type="button" data-scene="trace">${uiIcon('trace')}<span>Traçar</span></button>` +
+    `<button type="button" data-scene="parking">${uiIcon('bike-parking')}<span>Estacionar</span></button>` +
+    `<button type="button" data-scene="relief">${uiIcon('relief')}<span>Relevo</span></button>`;
+  div.insertBefore(scenes, rowsBox);
+  scenes.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-scene]');
+    if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    applyScene(b.dataset.scene);
+  });
+  const syncScenes = () => {
+    for (const b of scenes.querySelectorAll('button')) {
+      b.setAttribute('aria-pressed', String(_sceneActive?.key === b.dataset.scene));
+    }
+  };
+  document.addEventListener('phidro:scene', syncScenes);
+
   // Reordena o empilhamento movendo `id` em layerOrder (+1 = pro topo/frente).
   function moveLayer(id, delta) {
     const i = layerOrder.indexOf(id);
@@ -8501,13 +8527,25 @@ layerPanel.onAdd = function () {
     else if (l.trash)
       btns.push(`<button type="button" class="layer-action layer-action-trash btn-action" title="Remover destaque" aria-label="Remover destaque">${uiIcon('trash')}</button>`);
     const buttons = `<span class="layer-btns">${btns.join('')}</span>`;
+    // A opacidade mora num botão discreto ("70%") — o slider só aparece na
+    // linha que a pessoa está ajustando (eram 20 sliders laranja disputando a
+    // atenção com os nomes das camadas). O slider segue no DOM de todas: o
+    // resto do app (presets, restauração) conversa com ele.
     const opacity = l.noOpacity ? ''
-      : `<input type="range" class="opacity-slider" data-id="${l.id}" min="0" max="100" value="${l.defaultPct}" aria-label="Opacidade — ${l.label}" />`
-        + `<span class="opacity-value" data-id="${l.id}">${l.defaultPct}%</span>`;
+      : `<button type="button" class="opacity-value" data-id="${l.id}" aria-expanded="false" title="Ajustar a opacidade" aria-label="Opacidade de ${escapeHtml(l.label)} — ajustar">${l.defaultPct}%</button>`;
+    const slider0 = l.noOpacity ? ''
+      : `<input type="range" class="opacity-slider" data-id="${l.id}" min="0" max="100" value="${l.defaultPct}" aria-label="Opacidade — ${l.label}" />`;
+    // As ações da linha (filtro, lista, animação, configurar…) num menu ⋯ com
+    // NOME — eram ícones de 18 px sem rótulo. Os botões antigos seguem no DOM,
+    // escondidos: são eles que guardam o estado (aria-pressed) que o app lê.
+    const hasMenu = btns.some((b) => b.includes('layer-action'));
+    const more = hasMenu
+      ? `<button type="button" class="layer-more" aria-label="Mais ações — ${escapeHtml(l.label)}" title="Mais ações">${uiIcon('more')}</button>`
+      : '';
     row.innerHTML = buttons
       + `<label><input type="checkbox" data-id="${l.id}" ${l.defaultVisible ? 'checked' : ''} />`
       + `<span>${l.label}</span></label>`
-      + opacity;
+      + opacity + more + slider0;
 
     row.querySelector('input[type="checkbox"]').addEventListener('change', (e) => {
       const o = byId(l.id); if (!o) return;
@@ -8527,6 +8565,42 @@ layerPanel.onAdd = function () {
       row.querySelector('.opacity-value').textContent = `${pct}%`;
       persistLayerState();
     });
+    // Toque no "70%" abre o slider DESTA linha (e fecha o de qualquer outra).
+    const pctBtn = row.querySelector('button.opacity-value');
+    pctBtn?.addEventListener('click', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const open = !row.classList.contains('is-adjusting');
+      for (const r of div.querySelectorAll('.layer-row.is-adjusting')) {
+        r.classList.remove('is-adjusting');
+        r.querySelector('button.opacity-value')?.setAttribute('aria-expanded', 'false');
+      }
+      row.classList.toggle('is-adjusting', open);
+      pctBtn.setAttribute('aria-expanded', String(open));
+      if (open) slider?.focus({ preventScroll: true });
+    });
+    const moreBtn = row.querySelector('.layer-more');
+    if (moreBtn) {
+      const pressed = (sel) => row.querySelector(sel)?.getAttribute('aria-pressed') === 'true';
+      moreBtn.addEventListener('click', (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const items = [];
+        if (l.id === 'photos') items.push({ icon: 'filter', label: 'Filtrar fotos e vídeos', hint: 'Por álbum ou por consulta', onSelect: toggleMediaFilterPopover });
+        if (l.id === 'routes') items.push({ icon: 'list', label: 'Ver a lista de passeios', onSelect: openRoutesSidebar });
+        if (l.id === 'live-people') items.push({ icon: 'location', label: pressed('#share-loc-btn') ? 'Você está aparecendo no mapa' : 'Aparecer no mapa', hint: pressed('#share-loc-btn') ? 'Toque pra ajustar ou parar' : 'Compartilhar onde você está, com um apelido', onSelect: onShareLocClick });
+        if (l.id === 'photos' || l.id === 'clips-ghost') items.push({ icon: 'sparkles', label: pressed('.layer-anim-toggle') ? 'Desligar a animação' : 'Ligar a animação', hint: 'As fotos piscam e um vídeo toca sobre o mapa', onSelect: toggleAnimation });
+        if (l.editable) items.push({ icon: 'edit', label: 'Trocar o endereço da camada', onSelect: () => { if (l.edit) l.edit(); } });
+        else if (l.gear) items.push({ icon: 'settings', label: 'Configurar', onSelect: () => { if (l.edit) l.edit(); } });
+        if (l.trash) items.push({ icon: 'trash', label: 'Remover o destaque', danger: true, onSelect: () => { if (l.trashAction) l.trashAction(); } });
+        openActionMenu(moreBtn, items);
+      });
+      // Pontinho no ⋯ quando alguma ação da linha está ligada (transmitindo,
+      // animação, filtro) — o estado mora nos botões escondidos.
+      const syncMore = () => moreBtn.classList.toggle('is-active',
+        !!row.querySelector('.layer-action[aria-pressed="true"]:not(#routes-panel-toggle), .layer-filter-toggle.is-custom'));
+      new MutationObserver(syncMore).observe(row.querySelector('.layer-btns'),
+        { subtree: true, attributes: true, attributeFilter: ['aria-pressed', 'class'] });
+      syncMore();
+    }
     // Cada ícone de ação (a linha tem os que se aplicam; querySelector devolve
     // null pros ausentes). stopPropagation evita o fecha-sidebar no clique-fora.
     const onAct = (sel, fn) => row.querySelector(sel)?.addEventListener('click', (e) => {
@@ -8583,19 +8657,6 @@ layerPanel.onAdd = function () {
   // desloca as linhas).
   const panelTitle = L.DomUtil.create('div', 'layer-panel-title', div);
   panelTitle.textContent = 'Camadas';
-
-  // "☰ Rotas" de tamanho de dedo na faixa do título (só no toque — CSS): no
-  // celular o ☰ de 18 px da linha "Rotas do Censo Hidrográfico" era o ÚNICO jeito de abrir
-  // a lista de rotas, colado nas setas de reordenar.
-  const routesBtn = L.DomUtil.create('button', 'layer-routes-btn', div);
-  routesBtn.type = 'button';
-  routesBtn.innerHTML = `${uiIcon('list')} Rotas`;
-  routesBtn.title = 'Mostrar a lista de rotas';
-  routesBtn.setAttribute('aria-pressed', 'false');
-  routesBtn.addEventListener('click', (e) => {
-    e.preventDefault(); e.stopPropagation();   // senão o clique-fora fecha a sidebar recém-aberta
-    toggleRoutesSidebar();
-  });
 
   // Bolinha de fechar (macOS) no canto do painel — fecha as camadas (mesmo
   // caminho do botão ⧉ Camadas: esconde + persiste). Absolute → não desloca
@@ -8830,6 +8891,14 @@ updateMenuBtnPressed();
 // O toggle das rotas agora mora no ícone ☰ da linha "Rotas do Censo Hidrográfico" no
 // painel de camadas (ver makeRow). A lógica fica aqui pra reaproveitar o
 // estado + a persistência da sidebar.
+function routesSidebarOpen() {
+  return isMobileViewport()
+    ? document.body.classList.contains('sidebar-open')
+    : !document.body.classList.contains('sidebar-hidden');
+}
+function openRoutesSidebar() {
+  if (!routesSidebarOpen()) toggleRoutesSidebar();
+}
 function toggleRoutesSidebar() {
   if (isMobileViewport()) {
     const willOpen = !document.body.classList.contains('sidebar-open');
@@ -9606,7 +9675,15 @@ function formatNumbersHtml(entry, sep = '<br>') {
 const RIDE_DOCK_WIDTH = 420;
 const RIDE_DOCK_MARGIN = 12;
 function dockRideSheet() {
-  document.body.classList.toggle('ride-docked', !isMobileViewport());
+  const docked = !isMobileViewport();
+  document.body.classList.toggle('ride-docked', docked);
+  // Os controles da direita do mapa (camadas) saem de baixo da folha.
+  let covered = 0;
+  if (docked) {
+    const mapRect = map.getContainer().getBoundingClientRect();
+    covered = Math.max(0, mapRect.right - (window.innerWidth - RIDE_DOCK_MARGIN - RIDE_DOCK_WIDTH));
+  }
+  document.body.style.setProperty('--ride-dock-cover', `${Math.round(covered)}px`);
 }
 window.addEventListener('resize', () => {
   if (!routeModal || routeModal.hidden) return;
@@ -19476,6 +19553,15 @@ const WELCOME_PRESETS = {
   tour:    [...WELCOME_BASE_LAYERS, 'live-people'],
   parking: [...WELCOME_BASE_LAYERS, 'bicicletarios', 'paraciclos', 'onde-comer'],
 };
+// As cenas do painel de camadas: as três intenções acima + duas que só o
+// painel oferece. "Passeios" é o mapa do acervo (rotas do censo, fotos, quem
+// está ao vivo); "Relevo" é a topografia inteira com os rios e os divisores.
+const SCENE_LAYERS = {
+  ...WELCOME_PRESETS,
+  rides:  ['osm', 'routes', 'photos', 'live-people'],
+  relief: ['osm-overpass'],
+};
+const SCENE_TOPO_PCT = { relief: 100 };   // as outras: WELCOME_TOPO_PCT
 // Fora do preset — não são camadas do MAPA: a "Rota destacada" só existe
 // enquanto há destaque (o passeio vigente é desenhado nela), e "Vídeo animado"
 // / "Loop de áudio" são as chaves de reprodução da Animação.
@@ -19502,7 +19588,7 @@ function setLayerPct(id, pct) {
 // UM relevo a 50 %: rmsampa (Grande Sampa) ou a Câmera Topográfica em modo
 // auto — min/max de elevação e declividade máxima voltam a `null`, que o
 // servidor de tiles resolve por percentis (ver cameraTopoTileUrl).
-function applyWelcomeTopo(useRmsampa) {
+function applyWelcomeTopo(useRmsampa, pct = WELCOME_TOPO_PCT) {
   const on = useRmsampa ? 'rmsampa' : 'camera-topo';
   const off = useRmsampa ? 'camera-topo' : 'rmsampa';
   if (!useRmsampa) {
@@ -19514,19 +19600,93 @@ function applyWelcomeTopo(useRmsampa) {
     }
   }
   setLayerOn(off, false);
-  setLayerPct(on, WELCOME_TOPO_PCT);
+  setLayerPct(on, pct);
   setLayerOn(on, true);
 }
+// ── Cena ativa: o chip no mapa que desfaz ───────────────────────────────────
+// Uma cena (as intenções da tela de início e as do painel de camadas) troca o
+// conjunto de camadas ligadas — e a pessoa não tinha como voltar ao mapa que
+// tinha montado. Antes de aplicar guardamos um retrato das camadas; um chip no
+// alto do mapa ("Bicicletários ✕") o devolve. O retrato vai pra sessão da aba:
+// o chip sobrevive a um reload/descarte.
+const SCENE_LABELS = { trace: 'Traçar', tour: 'Passeio de agora', parking: 'Onde deixar a bike', rides: 'Passeios', relief: 'Relevo' };
+let _sceneActive = null;   // { label, prev: { on: {id: bool}, pct: {id: n}, cam } }
+function snapshotLayers() {
+  const on = {};
+  for (const l of [...BASE_LAYERS, ...OVERLAY_LAYERS]) {
+    const cb = document.querySelector(`.layer-panel .layer-row[data-id="${CSS.escape(l.id)}"] input[type="checkbox"]`);
+    if (cb) on[l.id] = cb.checked;
+  }
+  const pct = {};
+  for (const id of ['rmsampa', 'camera-topo']) {
+    const sl = document.querySelector(`.layer-panel input.opacity-slider[data-id="${CSS.escape(id)}"]`);
+    if (sl) pct[id] = Number(sl.value);
+  }
+  const c = settings.cameraTopo || {};
+  return { on, pct, cam: { minElev: c.minElev ?? null, maxElev: c.maxElev ?? null, maxSlope: c.maxSlope ?? null } };
+}
+function beginScene(key) {
+  // Cena sobre cena: o retrato que vale é o de ANTES da primeira.
+  const prev = _sceneActive?.prev || snapshotLayers();
+  _sceneActive = { key, label: SCENE_LABELS[key] || key, prev };
+  saveSessionState({ scene: _sceneActive });
+  renderSceneChip();
+}
+function endScene({ restore = true } = {}) {
+  const sc = _sceneActive;
+  _sceneActive = null;
+  saveSessionState({ scene: null });
+  renderSceneChip();
+  if (!sc || !restore) return;
+  const { on, pct, cam } = sc.prev;
+  const c = settings.cameraTopo;
+  if (c && cam && (c.minElev !== cam.minElev || c.maxElev !== cam.maxElev || c.maxSlope !== cam.maxSlope)) {
+    c.minElev = cam.minElev; c.maxElev = cam.maxElev; c.maxSlope = cam.maxSlope;
+    saveSettings();
+    refreshCameraTopo();
+  }
+  for (const [id, v] of Object.entries(pct || {})) setLayerPct(id, v);
+  // Primeiro sai o que a cena ligou, depois volta o que estava.
+  for (const [id, v] of Object.entries(on || {})) if (!v) setLayerOn(id, false);
+  for (const [id, v] of Object.entries(on || {})) if (v) setLayerOn(id, true);
+  showToast('Camadas de volta como estavam.');
+}
+function renderSceneChip() {
+  let chip = document.getElementById('scene-chip');
+  if (!_sceneActive) { chip?.remove(); document.dispatchEvent(new CustomEvent('phidro:scene')); return; }
+  if (!chip) {
+    chip = document.createElement('div');
+    chip.id = 'scene-chip';
+    chip.className = 'map-chip scene-chip';
+    chip.setAttribute('role', 'status');
+    // Dentro do #map: sem isto o toque viraria clique no mapa (um ponto novo,
+    // no editor de traçado).
+    L.DomEvent.disableClickPropagation(chip);
+    L.DomEvent.disableScrollPropagation(chip);
+    chip.addEventListener('click', (e) => { if (e.target.closest('button')) endScene(); });
+    document.getElementById('map').appendChild(chip);
+  }
+  chip.innerHTML = `<span>${escapeHtml(_sceneActive.label)}</span>` +
+    `<button type="button" aria-label="Voltar às camadas de antes" title="Voltar às camadas de antes">${uiIcon('close')}</button>`;
+  document.dispatchEvent(new CustomEvent('phidro:scene'));
+}
+
+// Cena pelo painel de camadas: tocar na cena ativa a desfaz.
+function applyScene(key) {
+  if (_sceneActive?.key === key) { endScene(); return; }
+  applyWelcomePreset(key, inRmsampa(map.getCenter()));
+}
 function applyWelcomePreset(intent, useRmsampa) {
-  const on = WELCOME_PRESETS[intent];
+  const on = SCENE_LAYERS[intent];
   if (!on) return;
+  beginScene(intent);
   const keep = new Set([...on, useRmsampa ? 'rmsampa' : 'camera-topo', ...WELCOME_PRESET_KEEP]);
   // Primeiro sai o que não é da intenção (fotos, rotas do censo, mapas
   // históricos…), depois entra o que é.
   for (const l of [...BASE_LAYERS, ...OVERLAY_LAYERS]) {
     if (!keep.has(l.id)) setLayerOn(l.id, false);
   }
-  applyWelcomeTopo(useRmsampa);
+  applyWelcomeTopo(useRmsampa, SCENE_TOPO_PCT[intent] ?? WELCOME_TOPO_PCT);
   for (const id of on) setLayerOn(id, true);
 }
 
@@ -19545,6 +19705,83 @@ function currentTourRoute(now = Date.now()) {
   }
   return best;
 }
+
+// O 2º cartão da tela de início acompanha o calendário. Com um passeio VIGENTE
+// (currentTourRoute, ±12 h) ele é a intenção 'tour' de sempre; fora da janela
+// não há passeio vigente — aí o cartão é OUTRO: abre a folha do próximo passeio
+// marcado ou, sem nenhum à frente, a do último. Sem rotas carregadas, abre a
+// lista. Devolve { kind: 'tour'|'next'|'last', key, r } ou null.
+function welcomeRide(now = Date.now()) {
+  const cur = currentTourRoute(now);
+  if (cur) return { kind: 'tour', key: cur.key, r: cur.r };
+  let next = null, last = null;
+  for (const [key, r] of routes) {
+    if (!Number.isFinite(r.dateMs)) continue;
+    if (r.dateMs > now) { if (!next || r.dateMs < next.r.dateMs) next = { key, r }; }
+    else if (!last || r.dateMs > last.r.dateMs) last = { key, r };
+  }
+  if (next) return { kind: 'next', ...next };
+  if (last) return { kind: 'last', ...last };
+  return null;
+}
+// "PH 122 está rolando agora" / "é hoje, 20h" / "é amanhã, 8h" / "foi hoje".
+function rideNowWords(r, now = Date.now()) {
+  const p = dateParts(r.dateMs), n = dateParts(now);
+  const dayOf = (q) => Date.UTC(q.y, q.mo - 1, q.d) / DAY_MS;
+  const diff = dayOf(p) - dayOf(n);
+  const timed = !(p.h === 0 && p.mi === 0);   // meia-noite = só o dia é conhecido
+  const day = diff === 0 ? 'hoje' : diff === 1 ? 'amanhã' : diff === -1 ? 'ontem' : fmtDateShort(r.dateMs, { time: false, year: false });
+  if (timed && now >= r.dateMs && now - r.dateMs <= 5 * 3600 * 1000) return 'está rolando agora';
+  if (now < r.dateMs || (!timed && diff >= 0)) return `é ${day}${timed ? `, ${fmtHour(p)}` : ''}`;
+  return `foi ${day}`;
+}
+function renderWelcomeRide() {
+  const btn = document.getElementById('welcome-ride');
+  if (!btn) return;
+  const title = document.getElementById('welcome-ride-title');
+  const sub = document.getElementById('welcome-ride-sub');
+  const w = welcomeRide();
+  if (!w) {
+    btn.dataset.intent = 'rides';
+    delete btn.dataset.key;
+    title.textContent = 'Passeios do coletivo';
+    sub.textContent = 'A lista de todos os pedais';
+    return;
+  }
+  const e = w.r.entry;
+  const code = formatNumbers(e);
+  btn.dataset.key = w.key;
+  // Ao vivo só com passeio vigente; fora dele o cartão é do calendário.
+  const svg = btn.querySelector('svg');
+  if (svg) {
+    svg.outerHTML = w.kind === 'tour' ? uiIcon('live') : uiIcon('rides');
+    btn.querySelector('svg')?.classList.add('icon-lg');
+  }
+  if (w.kind === 'tour') {
+    btn.dataset.intent = 'tour';
+    title.textContent = `${code || rideName(e)} ${rideNowWords(w.r)}`;
+    sub.textContent = `${code ? `${rideName(e)} — ` : ''}ver a rota e quem está no mapa ao vivo`;
+  } else {
+    btn.dataset.intent = 'ride';
+    title.textContent = `${w.kind === 'next' ? 'Próximo passeio' : 'Último passeio'}: ${code || rideName(e)}`;
+    sub.textContent = `${code ? `${rideName(e)} · ` : ''}${fmtDateShort(w.r.dateMs, { year: false })}`;
+  }
+}
+// A conta do coletivo numa linha: o mesmo que o Censo soma.
+function renderWelcomeTotals() {
+  const el = document.getElementById('welcome-totals');
+  if (!el) return;
+  const t = rideTotals;
+  if (!t || !t.tours) { el.hidden = true; return; }
+  const n = (v) => Math.round(v).toLocaleString('pt-BR');
+  el.innerHTML = [
+    `<b class="data">${n(t.tours)}</b> passeios`,
+    t.attendances ? `<b class="data">${n(t.attendances)}</b> participações` : '',
+    t.kj ? `<b class="data">${n(t.kj)}</b> kJ juntos` : '',
+  ].filter(Boolean).join(' · ');
+  el.hidden = false;
+}
+document.addEventListener('phidro:ride-stats', renderWelcomeTotals);
 
 // Liga o "Mostrar minha localização" (o ponto azul) e devolve o 1º fix como
 // { latlng } — ou { denied: true } se a pessoa negou a permissão, ou {} sem
@@ -19657,16 +19894,15 @@ async function runWelcomeIntent(intent) {
       const e = tour.r.entry;
       const code = formatNumbers(e);
       welcomeNotice('welcome-tour', {
-        text: `Passeio vigente: ${[code, e.name].filter(Boolean).join(' — ') || buildLabel(e)}`
-          + (Number.isFinite(tour.r.dateMs) ? ` · ${formatDay(tour.r.dateMs)}` : ''),
+        text: `${code || rideName(e)} ${rideNowWords(tour.r)}${code ? ` — ${rideName(e)}` : ''}`,
         action: 'Abrir passeio',
         onAction: () => openRouteModal(tour.key),
       });
     } else {
       welcomeNotice('welcome-tour', {
-        text: 'Nenhum passeio vigente agora (nas próximas ou nas últimas 12 h) — as pessoas ao vivo seguem no mapa.',
-        action: 'Ver as rotas',
-        onAction: () => setLayerOn('routes', true),
+        text: 'Nenhum passeio rolando agora. Quem estiver transmitindo aparece no mapa.',
+        action: 'Ver os passeios',
+        onAction: openRoutesSidebar,
       });
     }
   }
@@ -19690,6 +19926,12 @@ function openWelcome() {
   welcomeStepShare.hidden = true;
   welcomeGoto.checked = !!settings.welcome.gotoLocation;
   welcomeEvery.checked = settings.welcome.everyVisit !== false;
+  // O cartão do passeio acompanha o calendário; as rotas podem chegar depois
+  // de a tela abrir. Os totais saem do catálogo (loadPhotos), sem bloquear.
+  renderWelcomeRide();
+  routesReady.then(renderWelcomeRide);
+  renderWelcomeTotals();
+  loadPhotos().catch(() => {});
   closeOtherMobileDialogs('welcome');
   welcomeModal.hidden = false;
   saveSessionState({ welcomed: true });
@@ -19728,8 +19970,13 @@ if (welcomeModal) {
     if (e.target === welcomeModal) { dismissWelcome(); return; }
     const share = e.target.closest('button[data-share]')?.dataset.share;
     if (share) { startWelcomeIntent('tour', { share: share === 'yes' }); return; }
-    const intent = e.target.closest('button[data-intent]')?.dataset.intent;
+    const choice = e.target.closest('button[data-intent]');
+    const intent = choice?.dataset.intent;
     if (!intent) return;
+    // Fora da janela do passeio vigente o 2º cartão não arruma o mapa: abre a
+    // folha do próximo (ou do último) passeio, ou a lista.
+    if (intent === 'ride') { closeWelcome(); openRouteModal(choice.dataset.key); return; }
+    if (intent === 'rides') { closeWelcome(); openRoutesSidebar(); return; }
     // Passeio vigente: antes, a pergunta sobre transmitir a própria posição
     // (dispensada pra quem já está transmitindo).
     if (intent === 'tour' && !settings.liveLocation?.enabled) {
@@ -19755,6 +20002,11 @@ if (welcomeModal) {
   });
   // O logo da barra de cima é o "início": abre a tela a qualquer momento.
   document.getElementById('title-home')?.addEventListener('click', openWelcome);
+  // Cena ativa antes de um reload/descarte da aba: o chip volta com ela.
+  {
+    const sc = readSessionState().scene;
+    if (sc?.prev?.on && sc.label) { _sceneActive = sc; renderSceneChip(); }
+  }
   const skip = _bootHasDeepLink
     || settings.welcome?.everyVisit === false
     || readSessionState().welcomed

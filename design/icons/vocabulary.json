@@ -203,6 +203,14 @@
     "external": {
       "name": "external-link",
       "description": "Abrir em outro site ou aba."
+    },
+    "close": {
+      "name": "x",
+      "description": "Fechar ou desfazer."
+    },
+    "relief": {
+      "name": "mountain",
+      "description": "Relevo: a cena de topografia do painel de camadas."
     }
   }
 }

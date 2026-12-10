@@ -1002,7 +1002,6 @@ body.modal-open { overflow: hidden; }
     display: block !important;
     transform: translateY(100%);
   }
-  .layer-row { grid-template-columns: auto minmax(100px, max-content) 1fr 30px; }
 
   /* Modais (Enviar, Ajustes, Ajuda, photo-fallback) viram bottom-sheet —
      slidam de baixo, sem escurecer o que fica atrás. O overlay segue
@@ -2120,7 +2119,7 @@ body.trace-preview .tp-label { display: none !important; }
   padding: 24px 8px 6px;           /* faixa superior reservada pra bolinha */
   box-shadow: 0 1px 4px var(--ui-shadow-color-control);
   font-size: var(--ui-text-small);
-  min-width: 240px;
+  min-width: 280px;
   /* Nunca mais alto que o mapa: num iPhone em paisagem (844px → layout de
      desktop) o mapa tem ~250-330px e o painel ~460px — as últimas linhas
      (mapas base, Imagens, Pessoas ao vivo…) ficavam cortadas, sem rolagem. O %
@@ -2182,36 +2181,35 @@ body.trace-preview .tp-label { display: none !important; }
 .layer-panel.is-ordering .layer-group { display: none; }
 .layer-row {
   display: grid;
-  /* [botões] [rótulo] [slider] [valor%]. A coluna de botões é o mini-grid
-     .layer-btns (largura FIXA) — assim todo checkbox cai no mesmo x, mesmo
-     quando a linha tem mais/menos botões. As duas últimas colunas ficam
-     vazias nas camadas noOpacity. */
-  grid-template-columns: auto minmax(110px, max-content) 1fr 28px;
+  /* [rótulo] [opacidade] [⋯] — e o slider, numa 2ª linha, só na camada que a
+     pessoa está ajustando (.is-adjusting). No modo Ordenar: [▲▼] [rótulo]. */
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: 4px;
-  margin: 2px 0;
+  gap: 2px 6px;
+  margin: 1px 0;
   font-size: var(--ui-text-small);
 }
-/* Mini-grid de botões da linha: col1=funil (só em "Imagens")  col2=ação.
-   Colunas reservadas mesmo vazias → checkboxes alinhados. No modo Ordenar são
-   três: ▲ ▼ ação. */
-.layer-btns {
+.layer-row > label { grid-column: 1; }
+.layer-row > .opacity-value { grid-column: 2; }
+.layer-row > .layer-more { grid-column: 3; }
+.layer-panel.is-ordering .layer-row { grid-template-columns: auto minmax(0, 1fr); }
+.layer-panel.is-ordering .layer-row > label { grid-column: 2; }
+.layer-panel.is-ordering .layer-row > .opacity-value,
+.layer-panel.is-ordering .layer-row > .layer-more,
+.layer-panel.is-ordering .layer-row > .opacity-slider { display: none; }
+/* Botões antigos da linha: as setas ▲▼ só no modo Ordenar; as ações (funil,
+   lista, animação, configurar…) ficam no DOM mas escondidas — o menu ⋯ as
+   dispara e é delas o estado (aria-pressed) que o app lê. */
+.layer-btns { display: none; }
+.layer-btns .layer-action { display: none; }
+.layer-panel.is-ordering .layer-btns {
   display: grid;
-  grid-template-columns: 18px 18px;
+  grid-template-columns: repeat(2, 18px);
   grid-auto-rows: 18px;
   gap: 1px 2px;
   align-items: center;
   justify-items: center;
 }
-.layer-btns .btn-up, .layer-btns .btn-down { display: none; }
-.layer-btns .btn-filter { grid-column: 1; grid-row: 1; }
-.layer-btns .btn-action { grid-column: 2; grid-row: 1; }
-.layer-panel.is-ordering .layer-btns { grid-template-columns: repeat(3, 18px); }
-.layer-panel.is-ordering .layer-btns .btn-up,
-.layer-panel.is-ordering .layer-btns .btn-down { display: flex; }
-.layer-panel.is-ordering .layer-btns .btn-up { grid-column: 1; grid-row: 1; }
-.layer-panel.is-ordering .layer-btns .btn-down { grid-column: 2; grid-row: 1; }
-.layer-panel.is-ordering .layer-btns .btn-action { grid-column: 3; grid-row: 1; }
 .layer-btns button {
   width: 18px; height: 18px; padding: 0;
   display: flex; align-items: center; justify-content: center;
@@ -2222,11 +2220,29 @@ body.trace-preview .tp-label { display: none !important; }
 .layer-btns .icon { display: block; width: 12px; height: 12px; }
 .layer-btns button:hover:not(:disabled) { border-color: var(--ui-accent-default); color: var(--ui-accent-default); }
 .layer-btns button:disabled { opacity: 0.3; cursor: default; }
-.layer-btns button[aria-pressed="true"] { border-color: var(--ui-accent-default); color: var(--ui-accent-default); }
-/* Funil (filtro de imagens): laranja SÓ com o popover aberto; azul-ciano claro
-   quando há um filtro customizado aplicado (≠ Padrão/Todas). */
-.layer-btns .layer-filter-toggle[aria-expanded="true"] { border-color: var(--ui-accent-default); color: var(--ui-accent-default); }
-.layer-btns .layer-filter-toggle.is-custom { border-color: var(--ui-state-filter-active); color: var(--ui-state-filter-active); }
+/* ⋯ da linha: as ações com nome. O pontinho avisa que uma está ligada. */
+.layer-more {
+  position: relative;
+  width: 24px; height: 24px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: transparent; color: var(--ui-content-muted);
+  border: 0; border-radius: var(--ui-radius-small);
+  cursor: pointer;
+}
+.layer-more .icon { width: 16px; height: 16px; }
+.layer-more:hover, .layer-more[aria-expanded="true"] { background: var(--ui-state-hover); color: var(--ui-accent-default); }
+.layer-more.is-active::after {
+  content: '';
+  position: absolute; top: 2px; right: 2px;
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--ui-accent-default);
+}
+/* Quem está transmitindo vê isso escrito na linha, não só num ícone aceso. */
+.layer-row:has(#share-loc-btn[aria-pressed="true"]) > label > span::after {
+  content: ' · você está no mapa';
+  color: var(--ui-accent-default);
+  font-weight: 700;
+}
 /* Linha "Rota destacada" só aparece quando há um destaque ativo. */
 .layer-row-hidden { display: none !important; }
 .layer-row label {
@@ -2245,15 +2261,58 @@ body.trace-preview .tp-label { display: none !important; }
   accent-color: var(--ui-accent-default);
 }
 .layer-row .opacity-slider {
+  display: none;
+  grid-column: 1 / -1;
   width: 100%;
+  margin: 2px 0 6px;
   accent-color: var(--ui-accent-default);
 }
+.layer-row.is-adjusting .opacity-slider { display: block; }
 .layer-row .opacity-value {
+  min-width: 44px;
+  padding: 2px 6px;
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius-pill);
+  background: transparent;
   color: var(--ui-content-muted);
   font-variant-numeric: tabular-nums;
   text-align: right;
   font-size: var(--ui-text-small);
+  cursor: pointer;
 }
+.layer-row .opacity-value:hover,
+.layer-row.is-adjusting .opacity-value { border-color: var(--ui-accent-default); color: var(--ui-accent-default); }
+/* Camada desligada: a opacidade dela não interessa agora. */
+.layer-row:not(:has(label input:checked)):not(.is-adjusting) .opacity-value { visibility: hidden; }
+/* Cenas: quatro mapas prontos no alto do painel. */
+.layer-scenes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 2px 0 8px;
+}
+.layer-scenes button {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2px;
+  min-height: 48px;
+  padding: 6px 2px;
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-control);
+  background: var(--ui-surface-control);
+  color: var(--ui-content-primary);
+  font-size: var(--ui-text-small);
+  font-weight: 700;
+  cursor: pointer;
+}
+.layer-scenes .icon { width: 18px; height: 18px; color: var(--ui-accent-default); }
+.layer-scenes button:hover { border-color: var(--ui-accent-default); }
+.layer-scenes button[aria-pressed="true"] {
+  border-color: var(--ui-accent-default);
+  background: var(--ui-accent-default);
+  color: var(--ui-content-on-color);
+}
+.layer-scenes button[aria-pressed="true"] .icon { color: inherit; }
+.layer-panel.is-ordering .layer-scenes { display: none; }
 /* "↕ Ordenar camadas" e "↺ Ordem padrão" no rodapé do painel. */
 .layer-order-toggle,
 .layer-order-reset-inline {
@@ -2282,33 +2341,31 @@ body.trace-preview .tp-label { display: none !important; }
    texto de 13px; as setas ▲▼ só aparecem no modo "↕ Ordenar camadas"; e um
    "☰ Rotas" de tamanho de dedo na faixa do título. */
 @media (pointer: coarse) {
-  .layer-panel { padding-top: 40px; padding-left: 10px; padding-right: 10px; font-size: 13px; }
-  .layer-panel-title { height: 40px; padding-left: 44px; padding-right: 100px; font-size: 13px; }
+  .layer-panel { padding-top: 48px; padding-left: 12px; padding-right: 12px; font-size: 13px; }
+  .layer-panel-title { height: 44px; padding-left: 16px; padding-right: 56px; font-size: var(--ui-text-lead); color: var(--ui-content-primary); }
   .layer-group-title { min-height: 44px; font-size: 13px; gap: 8px; }
   .layer-group-chevron { width: 16px; height: 16px; }
   .layer-group-title::after { width: 8px; height: 8px; }
   .layer-group-body { padding-bottom: 8px; }
   .layer-row {
-    grid-template-columns: 40px minmax(0, max-content) minmax(72px, 1fr) 36px;
-    gap: 6px;
+    gap: 0 6px;
     min-height: 44px;
     margin: 0;
-    font-size: 13px;
+    font-size: var(--ui-text-label);
   }
+  .layer-row .opacity-value { min-width: 52px; min-height: 40px; }
+  .layer-more { width: 44px; height: 44px; }
+  .layer-more .icon { width: 20px; height: 20px; }
+  .layer-more.is-active::after { top: 8px; right: 8px; }
+  .layer-scenes button { min-height: 56px; }
   .layer-row label { align-items: center; gap: 8px; min-height: 40px; min-width: 0; }
   .layer-row label > span { overflow: hidden; text-overflow: ellipsis; }
   .layer-row label input[type="checkbox"] { width: 22px; height: 22px; margin: 0; flex: 0 0 auto; }
-  .layer-row .opacity-slider { height: 32px; margin: 0; }
-  .layer-row .opacity-value { font-size: var(--ui-text-small); }
-  /* Uma coluna de 40px: a ação da linha; o funil da linha "Imagens" desce pra
-     uma 2ª linha do mini-grid. Com "Ordenar", 3 colunas: ▲ ▼ ação. */
-  .layer-btns { grid-template-columns: 40px; grid-auto-rows: 40px; gap: 4px; }
+  .layer-row .opacity-slider { height: 32px; margin: 0 0 6px; }
+  /* Com "Ordenar": ▲ ▼ de tamanho de dedo. */
   .layer-btns button { width: 40px; height: 40px; font-size: 17px; border-radius: 8px; }
   .layer-btns .icon { width: 20px; height: 20px; }
-  .layer-btns .btn-action { grid-column: 1; grid-row: 1; }
-  .layer-btns .btn-filter { grid-column: 1; grid-row: 2; }
-  .layer-panel.is-ordering .layer-row { grid-template-columns: 128px minmax(0, max-content) minmax(60px, 1fr) 36px; }
-  .layer-panel.is-ordering .layer-btns { grid-template-columns: repeat(3, 40px); }
+  .layer-panel.is-ordering .layer-btns { grid-template-columns: repeat(2, 40px); grid-auto-rows: 40px; gap: 4px; }
   .layer-order-toggle { margin-top: 8px; color: var(--ui-content-primary); }
   .layer-order-toggle,
   .layer-order-reset-inline { min-height: 44px; font-size: 13px; border-radius: 8px; }
@@ -3987,3 +4044,47 @@ code, kbd, .data, .trace-metrics, .range-value, .route-number.sidebar-badge,
   .ride-action:not(.ride-more-btn) { flex-direction: column; gap: 2px; padding: 6px 4px; font-size: var(--ui-text-small); min-height: 52px; }
 }
 .ride-action:not(.ride-more-btn) { flex: 1 1 auto; }
+
+/* ─── Tela de início: cartões em palavras + a conta do coletivo ───────────── */
+.welcome-lead { font-size: var(--ui-text-lead); margin-bottom: 12px; }
+.welcome-choices b { font-size: var(--ui-text-body); line-height: 1.25; }
+.welcome-choices small { font-size: var(--ui-text-small); }
+.welcome-choices button { min-height: 64px; border-radius: var(--ui-radius-sheet); }
+.welcome-totals {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border-radius: var(--ui-radius-control);
+  background: var(--ui-surface-tint-faint);
+  font-size: var(--ui-text-small);
+  color: var(--ui-content-muted);
+  text-align: center;
+}
+.welcome-totals b { color: var(--ui-content-primary); font-size: var(--ui-text-label); }
+.welcome-toggle { font-size: var(--ui-text-label); }
+
+/* Chip da cena ativa: no alto do mapa, ao centro — o "modo" em que o mapa está. */
+.scene-chip {
+  left: 50%;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  transform: translateX(-50%);
+  max-width: calc(100% - 140px);
+  font-size: var(--ui-text-label);
+  font-weight: 700;
+  padding: 4px 4px 4px 14px;
+  border-radius: var(--ui-radius-pill);
+  animation: fade-in var(--ui-motion-slow) var(--ui-motion-ease);
+}
+.scene-chip > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scene-chip button {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; padding: 0; border-radius: 50%;
+}
+.scene-chip button .icon { width: 16px; height: 16px; }
+body.poster-mode .scene-chip { display: none; }
+/* No celular os avisos (toast) ficam no alto: o chip da cena desce pro pé do mapa. */
+@media (max-width: 760px) {
+  .scene-chip { top: auto; bottom: 14px; max-width: calc(100% - 170px); }
+}
+@media (min-width: 761px) {
+  body.ride-docked .leaflet-right { right: var(--ride-dock-cover, 0px); }
+}
