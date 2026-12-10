@@ -20,6 +20,7 @@ import {
   formatHMS,
   mapConcurrent,
   haversineMeters as haversine,
+  safeUrl,
   saveFile,
   showToast,
   storage,
@@ -3518,7 +3519,7 @@ async function loadClipsCatalog() {
 // (que é populado pelo loadPhotos, em paralelo com loadClipsCatalog no boot).
 function renderClipPopupHtml(c) {
   const dur = Number.isFinite(c.duration) ? `${c.duration.toFixed(1)} s` : '—';
-  const whenHuman = fmtMediaWhen(c, { dateStyle: 'medium', timeStyle: 'short' }) || '—';
+  const whenHuman = fmtMediaWhen(c) || '—';
   // Mesmo render do Passeio do popup de foto: "CODE: Title" (ex.: "PH 92:
   // Crista do Lauzane…"), com link `.ride-link` que abre o modal da rota
   // na sidebar (delegação já existe pra .photo-popup a.ride-link).
@@ -4014,16 +4015,14 @@ function mediaEffectiveDate(raw, tourDate, estimated) {
 }
 // "Quando" legível de uma mídia: dia + hora, ou só o dia quando a hora não é
 // conhecida (o dia sai do texto, ao meio-dia local — não do instante).
-function fmtMediaWhen(m, opts) {
+function fmtMediaWhen(m) {
   if (!m || !m.datetime) return '';
-  if (m.dateOnly) {
-    const d = new Date(String(m.datetime).slice(0, 10) + 'T12:00:00');
-    return isNaN(d) ? '' : d.toLocaleDateString('pt-BR', opts && opts.dateStyle ? { dateStyle: opts.dateStyle } : undefined);
-  }
-  const d = new Date(m.datetime);
-  if (isNaN(d)) return '';
+  // Só o dia: sai do TEXTO da data (não do instante, que cairia no dia
+  // anterior num fuso a oeste).
+  if (m.dateOnly) return fmtDateShort(String(m.datetime).slice(0, 10));
   // Hora ESTIMADA (pela posição, sobre a gravação do passeio): vai com ≈.
-  return (m.dateEstimated ? '≈ ' : '') + d.toLocaleString('pt-BR', opts);
+  const txt = fmtDateShort(m.datetime);
+  return txt ? (m.dateEstimated ? '≈ ' : '') + txt : '';
 }
 
 // De onde veio a coordenada da mídia (ph:coordinateSource no nó _geo). Sem o
@@ -4335,6 +4334,46 @@ function ensureTourStore() {
   return _tourStore;
 }
 
+// kJ e gente de cada passeio, lidos uma vez dos quads do catálogo: alimentam a
+// etiqueta de faixa nas linhas da lista de passeios e a linha de totais do
+// coletivo na tela de início (as mesmas contas do Censo: participações = Σ
+// ph:countAttendee; kJ juntos = Σ participantes × ph:energyEstimate).
+let rideStats = new Map();   // tourIri → { kj, attendees }
+let rideTotals = null;       // { tours, attendances, kj }
+function refreshRideStats() {
+  const stats = new Map();
+  const tours = new Set();
+  const at = (s) => { let o = stats.get(s); if (!o) stats.set(s, (o = {})); return o; };
+  for (const q of lastTourQuads || []) {
+    const p = q.predicate.value;
+    if (p === RDFT && q.object.value === PH_NS + 'Tour') tours.add(q.subject.value);
+    else if (p === PH_NS + 'energyEstimate') at(q.subject.value).est = parseFloat(q.object.value);
+    else if (p === PH_NS + 'measuredEnergy') at(q.subject.value).meas = parseFloat(q.object.value);
+    else if (p === PH_NS + 'countAttendee') at(q.subject.value).attendees = parseInt(q.object.value, 10);
+  }
+  let attendances = 0, kj = 0;
+  for (const iri of tours) {
+    const o = stats.get(iri);
+    if (!o) continue;
+    o.kj = Number.isFinite(o.est) ? o.est : (Number.isFinite(o.meas) ? o.meas : null);
+    if (Number.isFinite(o.attendees)) {
+      attendances += o.attendees;
+      if (Number.isFinite(o.est)) kj += o.attendees * o.est;
+    }
+  }
+  rideStats = stats;
+  rideTotals = tours.size ? { tours: tours.size, attendances, kj } : null;
+  // Etiquetas de faixa nas linhas já montadas da lista.
+  for (const r of routes.values()) fillRideRowKj(r);
+  document.dispatchEvent(new CustomEvent('phidro:ride-stats'));
+}
+function fillRideRowKj(r) {
+  const slot = r.listEl?.querySelector('.ride-row-kj');
+  if (!slot) return;
+  const kj = rideStats.get(r.entry.tourIri)?.kj;
+  slot.innerHTML = Number.isFinite(kj) ? bandChipHtml(kj, { label: false }) : '';
+}
+
 // Tenta carregar o manifesto `data/data_graphs.ttl` de uma fonte; devolve
 // a lista de URLs absolutas dos arquivos a fundir.
 const VOID  = 'http://rdfs.org/ns/void#';
@@ -4429,6 +4468,7 @@ async function loadPhotos() {
       lastTtlText  = r.text;
       lastTtlOrigin = `${r.origin} · ${r.sources.length} grafo(s)`;
       lastTourQuads = r.tourQuads || null;
+      refreshRideStats();
       _tourStore = null;
       const photos = buildModelFromQuads(r.quads);
       buildPhotoMarkers(photos);
@@ -5206,8 +5246,8 @@ function mediaA11yLabel(kind, m, { ride = true } = {}) {
   if (m.datetime) {
     const d = new Date(m.datetime);
     if (!isNaN(d)) parts.push(m.dateOnly ? fmtMediaWhen(m)
-      : ride ? d.toLocaleDateString('pt-BR')
-      : d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }));
+      : ride ? fmtDateShort(m.datetime, { time: false })
+      : fmtDateShort(m.datetime));
   }
   if (m.authors?.length) parts.push(`por ${m.authors.join(', ')}`);
   return parts.join(' · ');
@@ -5245,20 +5285,29 @@ function renderRoutePhotos(entry) {
     ? `${entry.number.source} ${entry.number.value}`
     : buildLabel(entry);
   // Fotos e clipes saem da mesma carga do catálogo (loadPhotos): primeiro a
-  // tira de vídeos (se houver), depois a de fotos.
+  // tira de fotos, depois a de vídeos (se houver).
   loadPhotos().then(() => {
     if (req !== _routePhotosReq) return;   // outro passeio abriu (ou o modal fechou)
-    renderRouteClipStrip(box, entry);
-    renderRoutePhotoStrip(box, entry, label);
+    const nPhotos = renderRoutePhotoStrip(box, entry, label);
+    const nClips = renderRouteClipStrip(box, entry);
+    if (!nPhotos && !nClips) {
+      // Estado vazio com convite — a folha sem fotos era só um buraco.
+      const empty = document.createElement('p');
+      empty.className = 'ride-photos-empty';
+      empty.innerHTML = 'Nenhuma foto deste passeio ainda. ' +
+        '<button type="button" class="linkbtn">Manda a sua?</button>';
+      empty.querySelector('button').addEventListener('click', () => openUploadModal('subir'));
+      box.appendChild(empty);
+    }
   });
 }
 function renderRouteClipStrip(box, entry) {
   const cms = rideClips(entry.date, entry.tourIri);
-  if (!cms.length) return;
+  if (!cms.length) return 0;
   const head = document.createElement('div');
   head.className = 'route-photos-head';
   const count = document.createElement('span');
-  count.textContent = `${cms.length} vídeo${cms.length > 1 ? 's' : ''} deste pedal`;
+  count.textContent = `${cms.length} ${cms.length > 1 ? 'vídeos' : 'vídeo'}`;
   head.appendChild(count);
   const strip = document.createElement('div');
   strip.className = 'route-photos-strip';
@@ -5274,43 +5323,44 @@ function renderRouteClipStrip(box, entry) {
   }
   box.appendChild(head);
   box.appendChild(strip);
+  return cms.length;
 }
 function renderRoutePhotoStrip(box, entry, label) {
   const ms = ridePhotos(entry.date);
-  if (ms.length === 0) return;
+  if (ms.length === 0) return 0;
   const head = document.createElement('div');
   head.className = 'route-photos-head';
   const count = document.createElement('span');
-  count.textContent = `${ms.length} ${ms.length > 1 ? 'imagens' : 'imagem'} deste pedal`;
+  count.textContent = `${ms.length} ${ms.length > 1 ? 'fotos' : 'foto'}`;
   head.appendChild(count);
-  // Botões de download em lote — empacotam todas as fotos do pedal num .zip.
-  const dlActions = document.createElement('span');
-  dlActions.className = 'route-photos-dl';
-  const bigBtn   = document.createElement('button');
-  bigBtn.type = 'button'; bigBtn.className = 'linkbtn';
-  bigBtn.textContent = 'Baixar originais ↓';
-  const largeBtn = document.createElement('button');
-  largeBtn.type = 'button'; largeBtn.className = 'linkbtn';
-  largeBtn.textContent = 'Baixar grandes ↓';
-  bigBtn.addEventListener('click',
-    () => bulkDownloadPhotos(ms.map((m) => m._photo), 'original', label, bigBtn));
-  largeBtn.addEventListener('click',
-    () => bulkDownloadPhotos(ms.map((m) => m._photo), 'large', label, largeBtn));
-  dlActions.appendChild(bigBtn);
-  dlActions.appendChild(largeBtn);
-  head.appendChild(dlActions);
+  // Download em lote (todas as fotos do passeio num .zip): um botão só, que
+  // pergunta o tamanho num menu — eram dois links disputando o cabeçalho.
+  const dlBtn = document.createElement('button');
+  dlBtn.type = 'button'; dlBtn.className = 'linkbtn route-photos-dl';
+  dlBtn.textContent = 'Baixar todas';
+  dlBtn.addEventListener('click', () => {
+    if (_bulkDl?.btn === dlBtn) { _bulkDl.ctrl.abort(); return; }   // 2º toque = cancelar
+    openActionMenu(dlBtn, [
+      { icon: 'download', label: 'Tamanho de tela', hint: 'Mais leve — bom pra compartilhar',
+        onSelect: () => bulkDownloadPhotos(ms.map((m) => m._photo), 'large', label, dlBtn) },
+      { icon: 'download', label: 'Originais', hint: 'Como saíram da câmera',
+        onSelect: () => bulkDownloadPhotos(ms.map((m) => m._photo), 'original', label, dlBtn) },
+    ]);
+  });
+  head.appendChild(dlBtn);
   const strip = document.createElement('div');
   strip.className = 'route-photos-strip';
   for (const m of ms) {
     const img = makeStripThumb(m._photo.thumb || m._photo.file, mediaA11yLabel('photo', m._photo, { ride: false }));
     // Só abre a foto no mapa — SEM filtrar (era um efeito colateral
     // surpreendente do clique; filtrar agora é explícito, via o botão
-    // "Filtrar imagens para esta rota" no cabeçalho do modal).
+    // "Fotos no mapa" da folha).
     img.addEventListener('click', () => openStripMarker(m));
     strip.appendChild(img);
   }
   box.appendChild(head);
   box.appendChild(strip);
+  return ms.length;
 }
 
 // Baixa todas as fotos de um pedal num .zip (variant = 'original' | 'large').
@@ -5367,7 +5417,7 @@ async function bulkDownloadPhotos(photos, variant, label, btn) {
     let msg = `Baixar ${photos.length} ${what} (${known.length === sizes.length ? '' : '≈ '}${fmtMB(total)}) num .zip?`;
     if (COARSE_POINTER && total > BULK_DL_TOUCH_WARN_BYTES) {
       msg += '\n\nNo celular um .zip desse tamanho gasta muitos dados e pode travar a aba.'
-        + (variant === 'original' ? ' "Baixar grandes" é bem mais leve.' : '');
+        + (variant === 'original' ? ' "Tamanho de tela" é bem mais leve.' : '');
     }
     if (!confirm(msg)) return;
 
@@ -5990,10 +6040,36 @@ function openSubirModal() {
   closeOtherMobileDialogs('subir');
   subirModal.hidden = false;
 }
+// "+ Novo": o que CRIA (enviar fotos, cadastrar passeio, arte de anúncio) — era
+// metade do menu Ações. Os itens seguem com os ids `subir-*` de sempre.
+const novoBtn   = document.getElementById('novo-btn');
+const novoModal = document.getElementById('novo-modal');
+function openNovoModal() {
+  if (!novoModal) return;
+  closeOtherMobileDialogs('novo');
+  novoModal.hidden = false;
+}
+// Fecha os DOIS menus (Mais e Novo): todo item de um deles chama isto antes de
+// abrir o seu destino.
 function closeSubirModal() {
   if (subirModal) subirModal.hidden = true;
+  if (novoModal) novoModal.hidden = true;
 }
 subirBtn?.addEventListener('click', openSubirModal);
+novoBtn?.addEventListener('click', openNovoModal);
+novoModal?.addEventListener('click', (e) => {
+  if (e.target === novoModal || e.target.closest('.close')) closeSubirModal();
+});
+// Destinos da navegação: Passeios (a lista de rotas) e Galeria.
+document.getElementById('rides-btn')?.addEventListener('click', (e) => {
+  e.stopPropagation();   // senão o clique-fora fecha a lista recém-aberta (celular)
+  toggleRoutesSidebar();
+});
+document.getElementById('galeria-btn')?.addEventListener('click', () => openImagensModal());
+document.getElementById('subir-welcome')?.addEventListener('click', () => {
+  closeSubirModal();
+  openWelcome();
+});
 subirModalClose?.addEventListener('click', closeSubirModal);
 subirModal?.addEventListener('click', (e) => {
   if (e.target === subirModal) closeSubirModal();
@@ -6009,13 +6085,6 @@ document.getElementById('subir-new-tour')?.addEventListener('click', () => {
 document.getElementById('subir-censo')?.addEventListener('click', () => {
   closeSubirModal();
   openCensoModal();
-});
-// 🖼 Galeria saiu da barra de cima (v403) e mora aqui; a Memória fez o
-// caminho inverso (é o <a id="memoria-btn"> da barra — o navegador abre a
-// aba sozinho, sem JS).
-document.getElementById('subir-imagens-galeria')?.addEventListener('click', () => {
-  closeSubirModal();
-  openImagensModal();
 });
 // 🎨 Arte de anúncio: editor de pôster sobre o PRÓPRIO mapa (lib/poster.js —
 // o #map vira o palco no tamanho da arte; ver o cabeçalho de lá). Importado
@@ -6110,11 +6179,6 @@ async function openPosterEditor(opts = {}) {
   }
 }
 document.getElementById('subir-poster')?.addEventListener('click', () => openPosterEditor());
-document.getElementById('subir-custos')?.addEventListener('click', () => {
-  closeSubirModal();
-  // Página própria (não modal): abre em aba nova pra não derrubar o mapa.
-  window.open('./custos.html', '_blank', 'noopener');
-});
 document.getElementById('subir-download-gpx')?.addEventListener('click', () => {
   closeSubirModal();
   downloadAllRoutesGpx();
@@ -8574,6 +8638,17 @@ let dateMax = null;
 
 // ─── Layer panel toggle (header button) ──────────────────────────────────────
 const layersBtn = document.getElementById('layers-btn');
+// As camadas mudam o MAPA, não são um lugar pra ir: o botão é um controle do
+// mapa (canto de cima à direita, antes do painel que ele abre), não um item da
+// navegação.
+{
+  const topRight = document.querySelector('.leaflet-top.leaflet-right');
+  if (layersBtn && topRight) {
+    topRight.insertBefore(layersBtn, topRight.firstChild);
+    L.DomEvent.disableClickPropagation(layersBtn);
+    L.DomEvent.disableScrollPropagation(layersBtn);
+  }
+}
 const LAYERS_HIDDEN_KEY = 'phidro:layersHidden';
 const LAYERS_AUTO_HIDE_AREA_FRAC = 0.2; // se o painel cobriria >20% da tela, oculta no boot
 function applyLayersVisibility(hidden) {
@@ -8719,6 +8794,9 @@ function closeOtherMobileDialogs(except) {
   if (except !== 'subir' && subirModal && !subirModal.hidden) {
     subirModal.hidden = true;
   }
+  if (except !== 'novo' && novoModal && !novoModal.hidden) {
+    novoModal.hidden = true;
+  }
 }
 
 // Boot defaults para a sidebar no desktop:
@@ -8771,7 +8849,7 @@ function toggleRoutesSidebar() {
 document.addEventListener('click', (e) => {
   if (!isMobileViewport()) return;
   if (!document.body.classList.contains('sidebar-open')) return;
-  if (e.target.closest('#sidebar') || e.target.closest('#routes-panel-toggle')) return;
+  if (e.target.closest('#sidebar') || e.target.closest('#routes-panel-toggle, #rides-btn')) return;
   document.body.classList.remove('sidebar-open');
   updateMenuBtnPressed();
 });
@@ -8850,7 +8928,7 @@ function updateMenuBtnPressed() {
   const visible = isMobileViewport()
     ? document.body.classList.contains('sidebar-open')
     : !document.body.classList.contains('sidebar-hidden');
-  for (const btn of document.querySelectorAll('#routes-panel-toggle, .layer-routes-btn')) {
+  for (const btn of document.querySelectorAll('#routes-panel-toggle, .layer-routes-btn, #rides-btn')) {
     btn.setAttribute('aria-pressed', String(visible));
   }
   // Todo abre/fecha da sidebar passa por aqui — mantém o `inert` das folhas.
@@ -9240,8 +9318,7 @@ async function boot() {
     const nums = entryNumbers(entry);
     const popupHtml =
       `<strong>${escapeHtml(buildLabel(entry))}</strong><br>` +
-      (nums.length ? `${formatNumbersHtml(entry)}<br>` : '') +
-      `Rota ${entry.id}` +
+      (entry.date ? `${escapeHtml(fmtDateShort(entry.date))}<br>` : '') +
       (entry.igPost ? `<br><a href="#" class="popup-open-modal" data-route-id="${escapeHtml(key)}">Abrir passeio</a>` : '');
     layer.bindPopup(popupHtml);
     layer.on('click', () => openRouteModal(key));
@@ -9312,6 +9389,8 @@ async function boot() {
 
   // Default view stays at São Paulo (set above) — don't auto-fit to all routes.
   // Click a sidebar entry to zoom to a specific route.
+  for (const r of routes.values()) { styleRoute(r); fillRideRowKj(r); }
+  scheduleBadgeDeclutter();
   setupDateFilter(all);
   // Rota destacada antes de um reload/descarte da aba (sessionStorage).
   restoreSessionHighlight();
@@ -9349,8 +9428,9 @@ function addRouteToSidebar(entry) {
   const numbersHtml = formatNumbersHtml(entry);
   li.innerHTML = `
     <span class="route-number sidebar-badge">${numbersHtml || '·'}</span>
-    <div>
-      <strong>${escapeHtml(buildLabel(entry))}</strong>
+    <div class="ride-row-main">
+      <strong class="ride-row-name">${escapeHtml(rideName(entry))}</strong>
+      <span class="ride-row-meta"><span class="ride-row-date">${escapeHtml(fmtDateShort(entry.date))}</span><span class="ride-row-kj"></span></span>
     </div>
   `;
   li.addEventListener('click', () => openRouteModal(key));
@@ -9399,20 +9479,13 @@ function clearRouteRowHover() {
 
 function highlightRoute(r) {
   if (!r.layer) return;
-  // Remember original style once so repeated hovers don't drift.
-  if (!r._hoverOrig) {
-    r._hoverOrig = {
-      color: r.layer.options.color || tokens.map.route.line,
-      weight: r.layer.options.weight || 3.5,
-    };
-  }
-  r.layer.setStyle({ color: tokens.map.route.hover, weight: 6 });
+  r.layer.setStyle({ color: tokens.map.route.hover, weight: 6, opacity: 1 });
   if (r.layer.bringToFront) r.layer.bringToFront();
 }
+// Volta pro estilo CALCULADO (idade, foco, opacidade da camada) — um retrato
+// guardado no 1º hover ficava velho quando o passeio em foco mudava.
 function unhighlightRoute(r) {
-  if (r.layer && r._hoverOrig) {
-    r.layer.setStyle(r._hoverOrig);
-  }
+  if (r.layer) styleRoute(r);
 }
 
 function showRouteTooltip(entry, li) {
@@ -9426,7 +9499,7 @@ function showRouteTooltip(entry, li) {
   const asc = stats?.ascentMeters != null ? `↑${stats.ascentMeters} m` : '';
   const desc = stats?.descentMeters != null ? `↓${stats.descentMeters} m` : '';
   const statsLine = [km, asc, desc].filter(Boolean).join(' · ');
-  const metaLine = [entry.date, numberLabel].filter(Boolean).join(' · ');
+  const metaLine = [numberLabel, fmtDateShort(entry.date)].filter(Boolean).join(' · ');
   routeTooltip.innerHTML =
     `<strong>${escapeHtml(entry.name || `Route ${entry.id}`)}</strong>` +
     (metaLine ? `<div class="rt-meta">${escapeHtml(metaLine)}</div>` : '') +
@@ -9444,10 +9517,68 @@ function hideRouteTooltip() {
   if (routeTooltip) routeTooltip.hidden = true;
 }
 
+// ── Datas: UMA família ──────────────────────────────────────────────────────
+// Curta: "qua, 11 nov 2026 · 20h". Longa (a da Memória): "quarta-feira, 11 de
+// novembro de 2026 · 20h00". ISO fica só em exportações e nomes de arquivo.
+// A hora é sempre a de São Paulo — os passeios acontecem lá, onde quer que o
+// navegador esteja.
+const _DATE_WD = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+const _DATE_MO = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const _SP_PARTS = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Sao_Paulo', hourCycle: 'h23', weekday: 'short',
+  year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+});
+const _EN_WD = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+// Aceita 'YYYY-MM-DD' (só o dia: sem hora), um xsd:dateTime ou ms.
+function dateParts(v) {
+  if (v == null || v === '') return null;
+  if (typeof v === 'string') {
+    const m = v.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (m) {
+      return { y: +m[1], mo: +m[2], d: +m[3], h: null, mi: null,
+        wd: new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay() };
+    }
+  }
+  const t = typeof v === 'number' ? v : Date.parse(v);
+  if (!Number.isFinite(t)) return null;
+  const o = {};
+  for (const part of _SP_PARTS.formatToParts(new Date(t))) o[part.type] = part.value;
+  return { y: +o.year, mo: +o.month, d: +o.day, wd: _EN_WD[o.weekday] ?? 0, h: +o.hour, mi: +o.minute };
+}
+function fmtHour(p) {
+  if (!p || p.h == null) return '';
+  return p.mi ? `${p.h}h${String(p.mi).padStart(2, '0')}` : `${p.h}h`;
+}
+function fmtDateShort(v, { weekday = true, time = true, year = true } = {}) {
+  const p = dateParts(v);
+  if (!p) return '';
+  const day = `${weekday ? `${_DATE_WD[p.wd]}, ` : ''}${p.d} ${_DATE_MO[p.mo - 1]}${year ? ` ${p.y}` : ''}`;
+  const hour = time ? fmtHour(p) : '';
+  return hour ? `${day} · ${hour}` : day;
+}
+const fmtTimeShort = (v) => fmtHour(dateParts(v));
+
+// ── kJ e a faixa de intensidade ─────────────────────────────────────────────
+// Onde quer que um valor de kJ apareça, ele vem com a faixa do Censo (De boa ·
+// Ok · Endorfinado · Frito · Insano) num chip colorido: cinco passos que a
+// pessoa aprende uma vez.
+function fmtKj(v) {
+  const n = Math.round(parseFloat(v));
+  return Number.isFinite(n) ? `${n.toLocaleString('pt-BR')} kJ` : '';
+}
+function bandChipHtml(kj, { label = true, cls = '' } = {}) {
+  const n = parseFloat(kj);
+  if (!Number.isFinite(n)) return '';
+  const band = intensityForKj(n);
+  return `<span class="band-chip${cls ? ` ${cls}` : ''}" data-band="${band}" title="Faixa de intensidade: ${band}">` +
+    `<b>${fmtKj(n)}</b>${label ? ` ${band}` : ''}</span>`;
+}
+
+// Nome do passeio em palavras: "PH 118 · tietê até barueri-mirim". A data vai
+// à parte, por extenso (fmtDateShort) — nunca o ISO colado no título.
+const rideName = (entry) => entry.name || `Rota ${entry.id}`;
 function buildLabel(entry) {
-  const date = entry.date || '';
-  const name = entry.name || '';
-  return [date, name].filter(Boolean).join(' — ') || `Route ${entry.id}`;
+  return [formatNumbers(entry), rideName(entry)].filter(Boolean).join(' · ');
 }
 
 // Códigos de série atribuídos ao passeio. `formatNumbers` devolve uma string
@@ -9469,6 +9600,97 @@ function formatNumbersHtml(entry, sep = '<br>') {
     .join(sep);
 }
 
+// No desktop a folha do passeio não cobre o mapa: fica ancorada à direita (no
+// lugar da lista) e o mapa segue vivo ao lado — a rota fica à vista enquanto se
+// lê. As medidas espelham o CSS de `body.ride-docked #route-modal`.
+const RIDE_DOCK_WIDTH = 420;
+const RIDE_DOCK_MARGIN = 12;
+function dockRideSheet() {
+  document.body.classList.toggle('ride-docked', !isMobileViewport());
+}
+window.addEventListener('resize', () => {
+  if (!routeModal || routeModal.hidden) return;
+  const was = document.body.classList.contains('ride-docked');
+  dockRideSheet();
+  if (was !== document.body.classList.contains('ride-docked')) _syncModalBackdrop?.();
+});
+
+// ─── Menu de ações (⋯) ───────────────────────────────────────────────────────
+// Um menu pequeno ancorado num botão: as ações secundárias de um item (passeio,
+// foto, linha de camada) saem da frente das principais. items = [{ icon?,
+// label, hint?, danger?, onSelect }, null (separador), …].
+let _actionMenu = null;
+function closeActionMenu({ refocus = false } = {}) {
+  const m = _actionMenu;
+  if (!m) return;
+  _actionMenu = null;
+  m.el.remove();
+  document.removeEventListener('pointerdown', m.onDown, true);
+  document.removeEventListener('keydown', m.onKey, true);
+  window.removeEventListener('resize', m.onResize);
+  m.anchor.setAttribute('aria-expanded', 'false');
+  if (refocus) { try { m.anchor.focus({ preventScroll: true }); } catch (_) {} }
+}
+function openActionMenu(anchor, items) {
+  if (_actionMenu?.anchor === anchor) { closeActionMenu(); return; }
+  closeActionMenu();
+  const el = document.createElement('div');
+  el.className = 'action-menu';
+  el.setAttribute('role', 'menu');
+  for (const it of items) {
+    if (!it) {
+      const hr = document.createElement('hr');
+      hr.setAttribute('role', 'separator');
+      el.appendChild(hr);
+      continue;
+    }
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'action-menu-item' + (it.danger ? ' is-danger' : '');
+    b.setAttribute('role', 'menuitem');
+    b.innerHTML = `${it.icon ? uiIcon(it.icon) : ''}<span>${escapeHtml(it.label)}` +
+      `${it.hint ? `<small>${escapeHtml(it.hint)}</small>` : ''}</span>`;
+    b.addEventListener('click', () => { closeActionMenu(); it.onSelect(); });
+    el.appendChild(b);
+  }
+  // Dentro do modal (se houver) pra entrar no foco e na ordem dele; senão no body.
+  (anchor.closest('.modal') || document.body).appendChild(el);
+  const place = () => {
+    const a = anchor.getBoundingClientRect();
+    const w = el.offsetWidth, h = el.offsetHeight;
+    const left = Math.max(8, Math.min(a.right - w, window.innerWidth - w - 8));
+    const below = a.bottom + 6;
+    const top = below + h <= window.innerHeight - 8 ? below : Math.max(8, a.top - h - 6);
+    el.style.left = `${left}px`;
+    el.style.top = `${top}px`;
+  };
+  place();
+  const onDown = (e) => { if (!el.contains(e.target) && !anchor.contains(e.target)) closeActionMenu(); };
+  const onKey = (e) => {
+    const btns = [...el.querySelectorAll('.action-menu-item')];
+    const i = btns.indexOf(document.activeElement);
+    if (e.key === 'Escape') {
+      // preventDefault: o Esc do controlador de modais não fecha a folha por cima.
+      e.preventDefault(); e.stopPropagation();
+      closeActionMenu({ refocus: true });
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault(); btns[(i + 1) % btns.length]?.focus();
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault(); btns[(i - 1 + btns.length) % btns.length]?.focus();
+    } else if (e.key === 'Tab') {
+      closeActionMenu();
+    }
+  };
+  const onResize = () => closeActionMenu();
+  document.addEventListener('pointerdown', onDown, true);
+  document.addEventListener('keydown', onKey, true);
+  window.addEventListener('resize', onResize);
+  anchor.setAttribute('aria-haspopup', 'menu');
+  anchor.setAttribute('aria-expanded', 'true');
+  _actionMenu = { el, anchor, onDown, onKey, onResize };
+  el.querySelector('.action-menu-item')?.focus({ preventScroll: true });
+}
+
 function focusRoute(id) {
   const r = routes.get(id);
   if (!r || !r.bounds) return;
@@ -9481,7 +9703,15 @@ function focusRoute(id) {
 // Reserva embaixo a altura que o sheet ocupa (a máxima — o conteúdo ainda está
 // carregando na hora do fit), limitada pra sobrar uma faixa útil de mapa.
 function routeFitOptions() {
-  if (!isMobileViewport()) return { padding: [40, 40] };
+  if (!isMobileViewport()) {
+    // Folha do passeio ancorada à direita (dockRideSheet): reserva a faixa
+    // que ela cobre do mapa pra rota inteira caber no que sobra.
+    if (!document.body.classList.contains('ride-docked')) return { padding: [40, 40] };
+    const mapRect = map.getContainer().getBoundingClientRect();
+    const dockLeft = window.innerWidth - RIDE_DOCK_MARGIN - RIDE_DOCK_WIDTH;
+    const covered = Math.max(0, mapRect.right - dockLeft);
+    return { paddingTopLeft: [40, 40], paddingBottomRight: [Math.min(covered + 40, mapRect.width - 160), 40] };
+  }
   const mapRect = map.getContainer().getBoundingClientRect();
   const content = routeModal?.querySelector('.modal-content');
   let sheetH = window.innerHeight * 0.7;
@@ -9722,6 +9952,7 @@ function applyRouteOnMap(r) {
   } else {
     drop(r.casing); drop(r.layer); drop(r.hit); drop(r.badge);
   }
+  scheduleBadgeDeclutter();
 }
 
 function setRoutesGloballyVisible(visible) {
@@ -9731,13 +9962,150 @@ function setRoutesGloballyVisible(visible) {
 
 function applyRoutesOpacity(pct) {
   routesOpacityPct = pct;
-  const f = pct / 100;
-  for (const r of routes.values()) {
-    if (r.casing) r.casing.setStyle({ opacity: ROUTE_OPACITY_BASE.casing * f });
-    if (r.layer) r.layer.setStyle({ opacity: ROUTE_OPACITY_BASE.layer * f });
-    if (r.badge) r.badge.setOpacity(ROUTE_OPACITY_BASE.badge * f);
+  for (const r of routes.values()) styleRoute(r);
+}
+
+// Peso de cada rota no mapa. Três coisas entram na conta:
+//   • a opacidade da camada (slider "Rotas do Censo");
+//   • a IDADE do passeio — os dos últimos 12 meses saem inteiros, os mais
+//     antigos vão esmaecendo até ROUTE_AGE_FLOOR aos 3 anos (137 linhas
+//     brancas iguais viravam um emaranhado sem leitura);
+//   • o FOCO — com um passeio aberto, ele sai grosso, na cor de destaque, e
+//     todos os outros caem pra ROUTE_DIM (a rota aberta era uma linha branca
+//     entre cem linhas brancas).
+const ROUTE_AGE_FLOOR = 0.35;
+const ROUTE_DIM = 0.22;
+const ROUTE_YEAR_MS = 365 * DAY_MS;
+let _rideFocusKey = null;
+function routeAgeFactor(r) {
+  if (!Number.isFinite(r.dateMs)) return 0.6;
+  const age = Date.now() - r.dateMs;
+  if (age <= ROUTE_YEAR_MS) return 1;
+  const t = Math.min(1, (age - ROUTE_YEAR_MS) / (2 * ROUTE_YEAR_MS));
+  return 1 - t * (1 - ROUTE_AGE_FLOOR);
+}
+function styleRoute(r) {
+  if (!r.layer) return;
+  const f = routesOpacityPct / 100;
+  const sel = _rideFocusKey != null && routes.get(_rideFocusKey) === r;
+  const k = sel ? 1 : (_rideFocusKey != null ? ROUTE_DIM : routeAgeFactor(r));
+  r.casing?.setStyle({
+    opacity: sel ? 0.75 : ROUTE_OPACITY_BASE.casing * f * k,
+    weight: sel ? 8 : 3.5,
+  });
+  r.layer.setStyle({
+    color: sel ? tokens.map.route.accent : tokens.map.route.line,
+    opacity: sel ? 1 : ROUTE_OPACITY_BASE.layer * f * k,
+    weight: sel ? 4.5 : 1.75,
+  });
+  r.badge?.setOpacity(sel ? 1 : ROUTE_OPACITY_BASE.badge * f * (_rideFocusKey != null ? ROUTE_DIM : Math.max(k, 0.6)));
+}
+
+// Passeio em foco (folha aberta): destaca a rota dele e apaga as outras. Se a
+// camada de rotas está desligada, a rota em foco entra no mapa só enquanto a
+// folha estiver aberta.
+function setRideFocus(key) {
+  const r = routes.get(key);
+  if (_rideFocusKey === key) return;
+  clearRideFocus({ restyle: false });
+  if (!r?.layer) { for (const o of routes.values()) styleRoute(o); return; }
+  _rideFocusKey = key;
+  if (!map.hasLayer(r.layer)) {
+    r.casing?.addTo(map); r.layer.addTo(map);
+    r._focusAdded = true;
+  }
+  for (const o of routes.values()) styleRoute(o);
+  r.casing?.bringToFront(); r.layer.bringToFront();
+  scheduleBadgeDeclutter();
+  drawOnRoute(r);
+}
+function clearRideFocus({ restyle = true } = {}) {
+  const r = _rideFocusKey != null ? routes.get(_rideFocusKey) : null;
+  if (_rideFocusKey == null) return;
+  _rideFocusKey = null;
+  if (r?._focusAdded) { r._focusAdded = false; applyRouteOnMap(r); }
+  const el = r?.layer?.getElement?.();
+  if (el) { el.style.transition = ''; el.style.strokeDasharray = ''; el.style.strokeDashoffset = ''; }
+  if (restyle) for (const o of routes.values()) styleRoute(o);
+  scheduleBadgeDeclutter();
+}
+
+// A rota do passeio aberto se desenha do começo ao fim, depois do enquadre
+// (o dash depende do comprimento do path NA TELA, que muda com o zoom — por
+// isso só depois do moveend). Sem animação com "reduzir movimento".
+let _drawOnToken = 0;
+function drawOnRoute(r) {
+  const token = ++_drawOnToken;
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  const run = () => {
+    if (token !== _drawOnToken || routes.get(_rideFocusKey) !== r) return;
+    const el = r.layer.getElement?.();
+    if (!el || typeof el.getTotalLength !== 'function') return;
+    let len = 0;
+    try { len = el.getTotalLength(); } catch (_) { return; }
+    if (!(len > 0)) return;
+    el.style.transition = 'none';
+    el.style.strokeDasharray = `${len} ${len}`;
+    el.style.strokeDashoffset = String(len);
+    void el.getBoundingClientRect();   // assenta o estado inicial antes da transição
+    el.style.transition = 'stroke-dashoffset 900ms cubic-bezier(0.2, 0.8, 0.2, 1)';
+    el.style.strokeDashoffset = '0';
+    const done = () => {
+      if (token !== _drawOnToken) return;
+      el.style.transition = ''; el.style.strokeDasharray = ''; el.style.strokeDashoffset = '';
+    };
+    setTimeout(done, 1000);
+  };
+  // O fitBounds do focusRoute pode ou não mover o mapa; esperamos o moveend
+  // por um instante e desenhamos de qualquer jeito.
+  let ran = false;
+  const once = () => { if (!ran) { ran = true; run(); } };
+  map.once('moveend', () => setTimeout(once, 30));
+  setTimeout(once, 450);
+}
+// Qualquer zoom no meio do desenho invalida o comprimento medido: solta o dash.
+map.on('zoomstart', () => {
+  const r = _rideFocusKey != null ? routes.get(_rideFocusKey) : null;
+  const el = r?.layer?.getElement?.();
+  if (el && el.style.strokeDasharray) {
+    _drawOnToken++;
+    el.style.transition = ''; el.style.strokeDasharray = ''; el.style.strokeDashoffset = '';
+  }
+});
+
+// Números das rotas no mapa: quando dois se sobrepõem, fica o do passeio mais
+// NOVO (o em foco ganha de todos) — no zoom da cidade os códigos viravam uma
+// pilha ilegível no centro. A linha da rota escondida segue clicável.
+let _badgeDeclutterRaf = 0;
+function scheduleBadgeDeclutter() {
+  if (_badgeDeclutterRaf) return;
+  _badgeDeclutterRaf = setTimeout(() => { _badgeDeclutterRaf = 0; declutterRouteBadges(); }, 60);
+}
+function declutterRouteBadges() {
+  const size = map.getSize();
+  const cands = [];
+  for (const [key, r] of routes) {
+    if (!r.badge || !map.hasLayer(r.badge)) continue;
+    const el = r.badge.getElement();
+    if (!el) continue;
+    const p = map.latLngToContainerPoint(r.badge.getLatLng());
+    if (p.x < -40 || p.y < -20 || p.x > size.x + 40 || p.y > size.y + 20) continue;
+    const txt = el.textContent || '';
+    const lines = Math.max(1, (r.entry.numbers || []).length || 1);
+    const w = Math.max(28, Math.min(120, (txt.length / lines) * 7.5 + 10));
+    const h = 16 * lines + 4;
+    cands.push({ key, r, el, x0: p.x - w / 2, y0: p.y - h / 2, x1: p.x + w / 2, y1: p.y + h / 2 });
+  }
+  cands.sort((a, b) =>
+    (b.key === _rideFocusKey) - (a.key === _rideFocusKey) || (b.r.dateMs || 0) - (a.r.dateMs || 0));
+  const kept = [];
+  for (const c of cands) {
+    const hit = kept.some((k) => c.x0 < k.x1 && c.x1 > k.x0 && c.y0 < k.y1 && c.y1 > k.y0);
+    c.el.classList.toggle('is-cluttered', hit);
+    if (!hit) kept.push(c);
   }
 }
+map.on('moveend rotateend', scheduleBadgeDeclutter);
 
 // ─── Rota destacada (botão "Destacar rota" no modal de rota) ─────────────────
 // Desenha uma cópia 1,5× mais grossa da rota (mesmo estilo: casing escuro +
@@ -9835,10 +10203,9 @@ restoreSessionView();
   map.on('locatedeactivate', () => saveSessionState({ locate: false }));
 }
 
+// Dia na família curta de datas ("9 set 2024") — ver fmtDateShort.
 function formatDay(ms) {
-  const d = new Date(ms);
-  // ISO yyyy-mm-dd, but localized — use toLocaleDateString for friendliness.
-  return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: '2-digit' });
+  return fmtDateShort(ms, { weekday: false, time: false });
 }
 
 // ─── Route detail modal (with human-friendly summary + edit) ────────────────
@@ -9846,6 +10213,8 @@ const routeModal = document.getElementById('route-modal');
 const routeModalTitle = document.getElementById('route-modal-title');
 const routeModalMeta = document.getElementById('route-modal-meta');
 const routeModalSummary = document.getElementById('route-modal-ig');  // legacy id, repurposed
+const routeModalHead = document.getElementById('route-modal-head');
+const routeModalHero = document.getElementById('route-modal-hero');
 const routeModalClose = document.getElementById('route-modal-close');
 let _routeModalReqId = 0;  // guarda contra summary de um modal antigo sobrescrever um novo
 
@@ -9928,10 +10297,10 @@ function _tourSummaryRetryHtml(tourId) {
 document.addEventListener('click', (e) => {
   const btn = e.target.closest?.('.tour-summary-retry');
   if (!btn || !routeModalSummary.contains(btn)) return;
-  routeModalSummary.innerHTML = `<p class="muted">carregando…</p>`;
+  routeModalSummary.innerHTML = `<p class="muted">Abrindo o passeio…</p>`;
   const reqId = ++_routeModalReqId;
-  _renderTourSummary(btn.dataset.tourId).then((html) => {
-    if (reqId === _routeModalReqId) routeModalSummary.innerHTML = html;
+  _renderTourSummary(btn.dataset.tourId).then((sum) => {
+    if (reqId === _routeModalReqId) applyRideSummary(sum);
   });
 });
 
@@ -9948,7 +10317,7 @@ async function _renderTourSummary(tourId) {
     quads = await _tourSummaryQuads(tourIri);
   } catch (e) {
     console.warn(`[tour] resumo de ${tourId}:`, e);
-    return _tourSummaryRetryHtml(tourId);
+    return { error: _tourSummaryRetryHtml(tourId) };
   }
 
   const subjBy = new Map();  // subject IRI/bnode-id → array of quads
@@ -9969,7 +10338,7 @@ async function _renderTourSummary(tourId) {
   }
   const own = subjBy.get(tourIri) || [];
   if (!own.length) {
-    return `<p class="muted">Passeio <code>pas:${escapeHtml(tourId)}</code> não encontrado.</p>`;
+    return { error: `<p class="muted">Não achei este passeio no catálogo.</p>` };
   }
 
   function nameOf(iri) {
@@ -10071,15 +10440,8 @@ async function _renderTourSummary(tourId) {
   const newcomerList = showAttendeeList ? get(PH + 'hasNewcomer', 'iri').map(personLink) : [];
 
   // Helpers de formatação.
-  function fmtDate(s) {
-    if (!s) return '—';
-    // "2024-09-09T20:00:00-03:00" → "09/09/2024 20:00"
-    const m = s.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
-    if (m) return `${m[3]}/${m[2]}/${m[1]} ${m[4]}:${m[5]}`;
-    return s;
-  }
   function fmtDuration(s) {
-    if (!s) return '—';
+    if (!s) return '';
     const m = s.match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/);
     if (!m) return s;
     const h = parseInt(m[1] || '0', 10);
@@ -10087,49 +10449,45 @@ async function _renderTourSummary(tourId) {
     const sc = parseInt(m[3] || '0', 10);
     const parts = [];
     if (h) parts.push(`${h}h`);
-    if (mn) parts.push(`${mn}min`);
-    if (sc && !h) parts.push(`${sc}s`);
-    return parts.join(' ') || '0min';
+    if (mn) parts.push(h ? String(mn).padStart(2, '0') : `${mn} min`);
+    if (sc && !h && !mn) parts.push(`${sc} s`);
+    return parts.join('') || '0 min';
   }
   function row(label, html) {
     return `<dt>${escapeHtml(label)}</dt><dd>${html}</dd>`;
   }
+  const plural = (n, one, many) => `${n} ${Number(n) === 1 ? one : many}`;
 
-  // Monta o HTML.
+  // ── Faixa de fatos: o que se quer saber antes de ler a história ──
+  const facts = [];
+  const estKj = energyEst ? parseFloat(energyEst.value) : NaN;
+  const measKj = energyMeas ? parseFloat(energyMeas.value) : NaN;
+  if (Number.isFinite(estKj)) facts.push(bandChipHtml(estKj, { cls: 'pop' }));
+  else if (Number.isFinite(measKj)) facts.push(bandChipHtml(measKj, { cls: 'pop' }));
+  if (attendees) facts.push(`<span class="fact">${escapeHtml(plural(attendees, 'pessoa', 'pessoas'))}</span>`);
+  if (newcomers && newcomers !== '0') facts.push(`<span class="fact">${escapeHtml(newcomers)} de primeira vez</span>`);
+  if (hadBonde === 'true') facts.push('<span class="fact">teve bonde</span>');
+  if (hadRain  === 'true') facts.push('<span class="fact">choveu</span>');
+
+  // ── Detalhes: quem, a série, como foi no dia, os links — por nome ──
   const rows = [];
-  if (title) rows.push(row('Título', escapeHtml(title)));
-  if (date)  rows.push(row('Quando', escapeHtml(fmtDate(date))));
   if (seriesPairs.length) {
     rows.push(row('Série', seriesPairs.map(s =>
-      `<a href="${escapeHtml(s.iri)}" target="_blank" rel="noopener"><strong>${escapeHtml(s.code)}</strong></a> ${escapeHtml(s.n)}` +
-      (s.title && s.title !== s.code ? ` — ${escapeHtml(s.title)}` : '')
+      `<a href="${escapeHtml(s.iri)}" target="_blank" rel="noopener"><strong>${escapeHtml(s.code)}</strong> ${escapeHtml(s.n)}</a>` +
+      (s.title && s.title !== s.code ? ` <span class="muted">${escapeHtml(s.title)}</span>` : '')
     ).join(' · ')));
   }
   if (organizers.length) rows.push(row('Organização', organizers.map(escapeHtml).join(', ')));
-  if (route?.url) {
-    const provName = route.provider ? route.provider.replace(/^.*[#/]/, '') : '';
-    rows.push(row('Rota',
-      `<a href="${escapeHtml(route.url)}" target="_blank" rel="noopener">${escapeHtml(route.url)}</a>` +
-      (provName ? ` <span class="muted">(${escapeHtml(provName)})</span>` : '')));
-  }
-  if (instagram) rows.push(row('Instagram',
-    `<a href="${escapeHtml(instagram)}" target="_blank" rel="noopener">${escapeHtml(instagram)}</a>`));
   // authors/attendeeList/newcomerList já vêm como HTML (personLink) — NÃO
   // escapar de novo aqui (double-escape quebraria os links).
-  if (authors.length)   rows.push(row('Autoras',  authors.join(', ')));
-  if (attendeeList.length) rows.push(row('Participantes', attendeeList.join(', ')));
-  if (newcomerList.length) rows.push(row('Iniciantes',    newcomerList.join(', ')));
+  if (authors.length)   rows.push(row('Autoria',  authors.join(', ')));
+  if (attendeeList.length) rows.push(row('Quem foi', attendeeList.join(', ')));
+  if (newcomerList.length) rows.push(row('Primeira vez', newcomerList.join(', ')));
 
-  // Métricas — só mostra se tiver pelo menos um valor.
-  const metricsParts = [];
-  if (attendees)  metricsParts.push(`${escapeHtml(attendees)} participantes`);
-  if (newcomers)  metricsParts.push(`${escapeHtml(newcomers)} iniciantes`);
-  if (energyEst)  metricsParts.push(`~${escapeHtml(energyEst.value)} kJ${energyEst.class ? ` <span class="muted">(${escapeHtml(energyEst.class)})</span>` : ''}`);
-  if (metricsParts.length) rows.push(row('Métricas', metricsParts.join(' · ')));
-
+  // Como foi no dia (medido): saída, chegada, tempos, energia.
   const realParts = [];
-  if (departed) realParts.push(`Partiu ${escapeHtml(fmtDate(departed))}`);
-  if (arrived)  realParts.push(`Chegou ${escapeHtml(fmtDate(arrived))}`);
+  if (departed) realParts.push(`saída ${escapeHtml(fmtTimeShort(departed))}`);
+  if (arrived)  realParts.push(`chegada ${escapeHtml(fmtTimeShort(arrived))}`);
   // Tempo total: derivado (chegada − saída) quando há os dois horários; senão
   // o literal ph:totalDuration que o form grava na falta deles.
   {
@@ -10143,21 +10501,37 @@ async function _renderTourSummary(tourId) {
     } else if (totalDur) {
       totalIso = totalDur;
     }
-    if (totalIso) realParts.push(`Total ${escapeHtml(fmtDuration(totalIso))}`);
+    if (totalIso) realParts.push(`${escapeHtml(fmtDuration(totalIso))} no total`);
   }
-  if (moving)   realParts.push(`Movimento ${escapeHtml(fmtDuration(moving))}`);
-  if (energyMeas) realParts.push(`${escapeHtml(energyMeas.value)} kJ medidos`);
-  if (hadBonde === 'true') realParts.push('🚇 bonde');
-  if (hadRain  === 'true') realParts.push('🌧️ choveu');
-  if (realParts.length) rows.push(row('Métricas reais', realParts.join(' · ')));
+  if (moving)   realParts.push(`${escapeHtml(fmtDuration(moving))} pedalando`);
+  if (Number.isFinite(measKj)) {
+    const delta = Number.isFinite(estKj) && estKj > 0 ? Math.round((measKj / estKj - 1) * 100) : null;
+    realParts.push(`medido ${escapeHtml(fmtKj(measKj))}` +
+      (delta != null && delta !== 0 ? ` <span class="muted">(${delta > 0 ? '+' : '−'}${Math.abs(delta)}% do planejado)</span>` : ''));
+  }
+  if (realParts.length) rows.push(row('No dia', realParts.join(' · ')));
 
   if (incidents.length) {
     rows.push(row('Incidentes',
       `<ul class="tour-incidents">${incidents.map(i => `<li>${escapeHtml(i)}</li>`).join('')}</ul>`));
   }
-  if (description) {
-    rows.push(row('Narrativa', `<div class="tour-narrative">${escapeHtml(description).replace(/\n/g, '<br>')}</div>`));
+
+  // Links pelo NOME do que abrem — nunca a URL crua.
+  const links = [];
+  const ext = (href, label) => {
+    const u = safeUrl(href);
+    return u ? `<a href="${escapeHtml(u)}" target="_blank" rel="noopener">${escapeHtml(label)}</a>` : '';
+  };
+  if (route?.url) {
+    const prov = (route.provider || '').replace(/^.*[#/]/, '');
+    links.push(ext(route.url, prov === 'amora' ? 'Rota no amora' : prov === 'rwgps' ? 'Rota no RideWithGPS' : 'Rota'));
   }
+  if (instagram) links.push(ext(instagram, 'Instagram'));
+  const activities = [...get(PH + 'linkActivity', 'iri'), ...get(PH + 'linkActivity')];
+  if (activities.length === 1) links.push(ext(activities[0], 'Gravação do passeio'));
+  else activities.forEach((u, i) => links.push(ext(u, `Gravação ${i + 1}`)));
+  const linksHtml = links.filter(Boolean).join(' · ');
+  if (linksHtml) rows.push(row('Links', linksHtml));
 
   // Hero do anúncio. URL pode vir como `file:///app/tour_assets/<id>/...`
   // (caminho server-side de scripts antigos) — remapeamos pro path web
@@ -10171,12 +10545,35 @@ async function _renderTourSummary(tourId) {
   // original. Falhas: ver o listener de 'error' logo depois desta função.
   const heroHtml = announceUrl
     ? `<a class="tour-announce-hero" href="${escapeHtml(announceUrl)}" ` +
-      `target="_blank" rel="noopener" title="Abrir imagem em tamanho real">` +
+      `target="_blank" rel="noopener" title="Abrir a arte em tamanho real">` +
       `<img src="${escapeHtml(tourArtVariant(announceUrl, 'web') || announceUrl)}" ` +
-      `data-orig="${escapeHtml(announceUrl)}" alt="anúncio" decoding="async"></a>`
+      `data-orig="${escapeHtml(announceUrl)}" alt="Arte de anúncio do passeio" decoding="async"></a>`
     : '';
 
-  return heroHtml + `<dl class="tour-summary">${rows.join('')}</dl>`;
+  const storyHtml = description
+    ? `<div class="tour-narrative">${escapeHtml(description).replace(/\n/g, '<br>')}</div>` : '';
+  return {
+    title,
+    when: date ? fmtDateShort(date) : '',
+    factsHtml: facts.join(''),
+    heroHtml,
+    bodyHtml: storyHtml + (rows.length ? `<dl class="tour-summary">${rows.join('')}</dl>` : ''),
+  };
+}
+
+// Põe o resumo (objeto do _renderTourSummary, ou { error }) nos pedaços da
+// folha: data com hora, faixa de fatos, arte e história + detalhes.
+function applyRideSummary(sum) {
+  if (!sum || sum.error) {
+    routeModalSummary.innerHTML = sum?.error || '';
+    return;
+  }
+  const whenEl = routeModalHead.querySelector('.ride-when');
+  if (whenEl && sum.when) whenEl.textContent = sum.when;
+  const factsEl = routeModalHead.querySelector('.ride-facts');
+  if (factsEl) factsEl.insertAdjacentHTML('afterbegin', sum.factsHtml);
+  routeModalHero.innerHTML = sum.heroHtml;
+  routeModalSummary.innerHTML = sum.bodyHtml;
 }
 
 // Variante leve da arte do anúncio (backend: _serve_art_variant). A URL do
@@ -10192,7 +10589,7 @@ function tourArtVariant(url, name) {
 // index.html (script-src sem 'unsafe-inline') — offline o modal mostrava a
 // caixa quebrada "anúncio". Variante falhou → tenta o original; o original
 // falhou → some o hero. `error` de <img> não borbulha: captura no contêiner.
-routeModalSummary?.addEventListener('error', (e) => {
+routeModalHero?.addEventListener('error', (e) => {
   const img = e.target;
   const hero = img instanceof HTMLImageElement && img.closest('.tour-announce-hero');
   if (!hero) return;
@@ -10208,93 +10605,86 @@ function openRouteModal(id) {
   // fechá-la, tocar numa rota "abria" o modal atrás dela (parecia não abrir).
   if (typeof closeOtherMobileDialogs === 'function') closeOtherMobileDialogs('route');
   clearRouteRowHover();   // tooltip do hover (z 6500) não pode boiar sobre o modal
+  dockRideSheet();        // antes do enquadre: o fit desconta a folha ancorada
   focusRoute(id);
 
   const entry = r.entry;
   const numberLabel = formatNumbers(entry);
   const tourId = _tourIdFromIri(entry.tourIri);
+  const hasTrace = Array.isArray(entry.latlngs) && entry.latlngs.length >= 2;
 
-  routeModalTitle.textContent = buildLabel(entry);
+  // A faixa do título leva só o código da série; o nome vem no corpo, na
+  // letra dos pôsteres, com a data em palavras embaixo.
+  routeModalTitle.textContent = numberLabel || 'Passeio';
+  const km = hasTrace ? routeDistanceKm(entry.latlngs) : null;
+  routeModalHead.innerHTML =
+    `<h3 class="ride-title">${escapeHtml(rideName(entry))}</h3>` +
+    `<p class="ride-when">${escapeHtml(fmtDateShort(entry.date))}</p>` +
+    `<div class="ride-facts">${km ? `<span class="fact"><b class="data">${km.toFixed(1).replace('.', ',')} km</b></span>` : ''}</div>`;
 
-  // Série+número e data NÃO aparecem aqui — já estão no título do modal
-  // (buildLabel) e no campo "Série" do resumo do passeio (seriesPairs).
-  const metaParts = [];
-  // Provider "amora" = rota salva do próprio editor (/route/<slug>, abre o
-  // app com a rota carregada); ausente/rwgps = RideWithGPS (legado incluso).
-  metaParts.push(
-    entry.provider === 'amora'
-      ? `<a href="./route/${encodeURIComponent(entry.id)}" target="_blank" rel="noopener">Abrir rota salva no editor ↗</a>`
-      : `<a href="https://ridewithgps.com/routes/${entry.id}" target="_blank" rel="noopener">Abrir no RideWithGPS ↗</a>`,
-  );
-  if (Array.isArray(entry.latlngs) && entry.latlngs.length >= 2) {
-    metaParts.push(
-      `<button type="button" class="linkbtn edit-route-btn">Editar este traçado ✎</button>`,
-    );
-    metaParts.push(
-      `<button type="button" class="linkbtn highlight-route-btn">Destacar rota ★</button>`,
-    );
-    if (entry.slug || tourId) {
-      metaParts.push(
-        `<button type="button" class="linkbtn garmin-send-btn" title="Baixar o percurso em .fit (Garmin Connect) ou mandar pro app Amora do aparelho">⌚ Garmin</button>`,
-      );
-    }
-  }
-  if (entry.date) {
-    metaParts.push(
-      `<button type="button" class="linkbtn filter-ride-photos-btn">Filtrar imagens para esta rota 🔍</button>`,
-    );
-  }
-  if (tourId) {
-    metaParts.push(
-      `<button type="button" class="linkbtn share-tour-btn">🔗 Compartilhar</button>`,
-    );
-    metaParts.push(
-      `<button type="button" class="linkbtn edit-tour-btn">Editar passeio ✎</button>`,
-    );
-  }
-  routeModalMeta.innerHTML = metaParts.join(' · ');
+  // Três ações de quem LÊ o passeio; o resto (destacar, editar, abrir a rota
+  // no provedor) fica no menu ⋯ — manutenção não disputa o lugar com ler.
+  const shareUrl = tourId
+    ? `https://amora.pedalhidrografi.co/passeio/${encodeURIComponent(entry.slug || tourId)}` : null;
+  const btn = (cls, iconHtml, label, title = '') =>
+    `<button type="button" class="ride-action ${cls}"${title ? ` title="${escapeHtml(title)}"` : ''}>${iconHtml}<span>${escapeHtml(label)}</span></button>`;
+  routeModalMeta.innerHTML =
+    (shareUrl ? btn('share-tour-btn is-primary', uiIcon('share'), 'Compartilhar') : '') +
+    (entry.date ? btn('filter-ride-photos-btn', uiIcon('gallery'), 'Fotos', 'Mostrar no mapa só as fotos e vídeos deste passeio') : '') +
+    (hasTrace && (entry.slug || tourId) ? btn('garmin-send-btn', uiIcon('watch'), 'No GPS', 'Baixar o percurso em .fit ou mandar pro app Amora do aparelho') : '') +
+    `<button type="button" class="ride-action ride-more-btn" aria-label="Mais ações deste passeio" title="Mais ações">${uiIcon('more')}</button>`;
   routeModalMeta.querySelector('.filter-ride-photos-btn')?.addEventListener('click', () => {
     showPhotosForRide(entry.date, numberLabel || buildLabel(entry));
-    closeRouteModal();
-  });
-  routeModalMeta.querySelector('.edit-route-btn')?.addEventListener('click', () => {
-    closeRouteModal();
-    editEntryInDrawingTool(entry);
-  });
-  routeModalMeta.querySelector('.highlight-route-btn')?.addEventListener('click', () => {
-    addRouteHighlight(id);
     closeRouteModal();
   });
   // Link canônico do passeio (mesmo formato do <link rel="canonical"> da
   // SSR e do sitemap — abre direto no modal certo pra quem recebe). Slug
   // legível quando o backend já o mintou; senão o slug8.
   routeModalMeta.querySelector('.share-tour-btn')?.addEventListener('click', () => {
-    shareLink(`https://amora.pedalhidrografi.co/passeio/${encodeURIComponent(entry.slug || tourId)}`, 'Link do passeio',
-      entry.name || buildLabel(entry));
-  });
-  routeModalMeta.querySelector('.edit-tour-btn')?.addEventListener('click', () => {
-    openTourModal(tourId);
+    shareLink(shareUrl, 'Link do passeio', buildLabel(entry));
   });
   routeModalMeta.querySelector('.garmin-send-btn')?.addEventListener('click', () => {
     garminAction('t', entry.slug || tourId);
   });
+  const moreBtn = routeModalMeta.querySelector('.ride-more-btn');
+  moreBtn.addEventListener('click', () => {
+    const items = [];
+    if (hasTrace) {
+      items.push({ icon: 'star', label: 'Destacar no mapa', hint: 'A rota fica marcada depois de fechar', onSelect: () => { addRouteHighlight(id); closeRouteModal(); } });
+    }
+    items.push({ icon: 'upload', label: 'Enviar fotos deste passeio', onSelect: () => openUploadModal('subir') });
+    items.push({
+      icon: 'external',
+      label: entry.provider === 'amora' ? 'Abrir a rota no amora' : 'Abrir a rota no RideWithGPS',
+      onSelect: () => window.open(entry.provider === 'amora'
+        ? `./route/${encodeURIComponent(entry.id)}` : `https://ridewithgps.com/routes/${entry.id}`, '_blank', 'noopener'),
+    });
+    if (hasTrace || tourId) items.push(null);
+    if (hasTrace) {
+      items.push({ icon: 'trace', label: 'Editar este traçado', hint: 'Abre a rota no Traçar', onSelect: () => { closeRouteModal(); editEntryInDrawingTool(entry); } });
+    }
+    if (tourId) items.push({ icon: 'edit', label: 'Editar passeio', hint: 'Dados do Censo: data, pessoas, energia', onSelect: () => openTourModal(tourId) });
+    openActionMenu(moreBtn, items);
+  });
 
   // Resumo do passeio: view legível a partir de tours.ttl. Sem tour vinculado,
   // mostra placeholder.
+  routeModalHero.innerHTML = '';
   if (tourId) {
-    routeModalSummary.innerHTML = `<p class="muted">carregando…</p>`;
+    routeModalSummary.innerHTML = `<p class="muted">Abrindo o passeio…</p>`;
     const reqId = ++_routeModalReqId;
-    _renderTourSummary(tourId).then((html) => {
+    _renderTourSummary(tourId).then((sum) => {
       // Evita corrida se o usuário trocou de modal antes da resposta.
       if (reqId !== _routeModalReqId) return;
-      routeModalSummary.innerHTML = html;
+      applyRideSummary(sum);
     });
   } else {
     _routeModalReqId++;  // invalida qualquer resposta pendente de um modal anterior
     routeModalSummary.innerHTML =
-      `<p class="muted">Sem Tour vinculado a esta rota — provavelmente importação legada.</p>`;
+      `<p class="muted">Esta rota ainda não tem um passeio cadastrado.</p>`;
   }
 
+  setRideFocus(id);
   renderRoutePhotos(entry);
   _setTourUrl(entry);   // barra de endereço ← /passeio/<slug> (canônico)
   routeModal.hidden = false;
@@ -10302,7 +10692,11 @@ function openRouteModal(id) {
 
 function closeRouteModal() {
   routeModal.hidden = true;
+  closeActionMenu();
+  clearRideFocus();
+  document.body.classList.remove('ride-docked');
   routeModalSummary.innerHTML = '';
+  routeModalHero.innerHTML = '';
   document.getElementById('route-modal-photos').innerHTML = '';
   _routeModalReqId++;  // invalida qualquer _renderTourSummary pendente
   _routePhotosReq++;   // …e a tira de fotos ainda esperando o catálogo
@@ -18144,7 +18538,7 @@ function refreshPrevDraftButton() {
   if (!prev) return;
   let when = '';
   try {
-    if (prev.at) when = new Date(prev.at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    if (prev.at) when = fmtDateShort(prev.at, { year: false });
   } catch (_) { /* sem data */ }
   savedRoutesPrev.textContent =
     `↺ Restaurar rascunho anterior (${prev.wp.length} pontos${prev.n ? ` · ${prev.n}` : ''}${when ? ` · ${when}` : ''})`;
@@ -18837,6 +19231,7 @@ async function loadGpxIntoEditor(gpxText, fileName = '') {
 // funções close* existentes; idempotente com os listeners já presentes). Modais
 // com <iframe> (Enviar/Cadastrar/Censo) não recebem focus trap — o foco entra no
 // documento filho e não dá pra gerenciar daqui.
+let _syncModalBackdrop = null;   // setupModalA11y expõe o seu syncBackdrop aqui
 (function setupModalA11y() {
   const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), ' +
     'select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -18912,8 +19307,22 @@ async function loadGpxIntoEditor(gpxText, fileName = '') {
       if (!heading.id) heading.id = (modal.id || 'modal') + '-title';
       modal.setAttribute('aria-labelledby', heading.id);
     }
-    if (openStack.length === 0) {
-      returnFocusEl = document.activeElement;
+    if (openStack.length === 0) returnFocusEl = document.activeElement;
+    openStack.push(modal);
+    syncBackdrop();
+    focusModalSoon(modal);
+    wireScrollCue(modal);
+  }
+
+  // A folha do passeio ANCORADA (desktop, body.ride-docked) não é um diálogo
+  // modal: fica ao lado do mapa, que segue vivo. Ela entra na pilha (Esc a
+  // fecha, o foco vai pro título) mas não torna o fundo inerte nem prende o Tab.
+  const isBlocking = (m) =>
+    !(m.id === 'route-modal' && document.body.classList.contains('ride-docked'));
+  function syncBackdrop() {
+    const blocked = openStack.some(isBlocking);
+    const isOn = document.body.classList.contains('modal-open');
+    if (blocked && !isOn) {
       document.body.classList.add('modal-open');
       try { map.scrollWheelZoom.disable(); } catch (_) {}
       // Só o que ainda NÃO estava inerte — e é só isso que volta no fim: a
@@ -18921,11 +19330,14 @@ async function loadGpxIntoEditor(gpxText, fileName = '') {
       // e não pode "reviver" quando o modal fecha.
       inerted = bgEls().filter((el) => !el.inert);
       inerted.forEach((el) => { el.inert = true; });
+    } else if (!blocked && isOn) {
+      document.body.classList.remove('modal-open');
+      try { map.scrollWheelZoom.enable(); } catch (_) {}
+      inerted.forEach((el) => { el.inert = false; });
+      inerted = [];
     }
-    openStack.push(modal);
-    focusModalSoon(modal);
-    wireScrollCue(modal);
   }
+  _syncModalBackdrop = syncBackdrop;
 
   function onHidden(modal) {
     const c = modal.querySelector(':scope > .modal-content');
@@ -18933,11 +19345,8 @@ async function loadGpxIntoEditor(gpxText, fileName = '') {
     const i = openStack.indexOf(modal);
     if (i === -1) return;
     openStack.splice(i, 1);
+    syncBackdrop();
     if (openStack.length === 0) {
-      document.body.classList.remove('modal-open');
-      try { map.scrollWheelZoom.enable(); } catch (_) {}
-      inerted.forEach((el) => { el.inert = false; });
-      inerted = [];
       const el = returnFocusEl;
       returnFocusEl = null;
       if (el && document.contains(el)) focusSoon(el);
@@ -18983,7 +19392,7 @@ async function loadGpxIntoEditor(gpxText, fileName = '') {
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Tab' || openStack.length === 0) return;
     const modal = openStack[openStack.length - 1];
-    if (modal.querySelector('iframe')) return;
+    if (modal.querySelector('iframe') || !isBlocking(modal)) return;
     const f = focusablesIn(modal);
     if (!f.length) return;
     const first = f[0], last = f[f.length - 1];

@@ -79,9 +79,33 @@ export function haversineMeters(lat1, lon1, lat2, lon2) {
 // element is read once and cached; subsequent calls reuse the same node.
 let toastEl = null;
 let toastTimer = null;
-export function showToast(msg, ms = 3500) {
+// Tipo do aviso, quando quem chama não diz: 'problem' (deu errado), 'working'
+// (termina em reticências: está acontecendo) ou 'done' (algo ficou pronto).
+// Sem pista no texto, o aviso sai neutro.
+export function toastKind(msg) {
+  const t = String(msg || '').trim();
+  if (/^(falha|erro|não deu|não foi|sem conexão)|indisponível|não respondeu|falhou/i.test(t)) return 'problem';
+  if (/(…|\.\.\.)\s*(\(.*\))?$/.test(t)) return 'working';
+  if (/\b(salv[oa]|copiad[oa]|pront[oa]|enviad[oa]s?|restaurad[oa]s?|importad[oa]s?|atualizad[oa]|adicionad[oa]|de volta)\b/i.test(t)) return 'done';
+  return '';
+}
+// No editor de traçado os avisos de "trabalhando" vão pra linha de estado da
+// barra (#trace-status), que tem lugar fixo — o aviso flutuante caía em cima dos
+// botões e dos números.
+let statusTimer = null;
+export function showToast(msg, ms = 3500, kind = toastKind(msg)) {
+  const status = kind === 'working' && document.body.classList.contains('drawing')
+    ? document.getElementById('trace-status') : null;
+  if (status) {
+    status.textContent = msg;
+    status.hidden = false;
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(() => { status.hidden = true; status.textContent = ''; }, ms);
+    return;
+  }
   if (!toastEl) toastEl = document.getElementById('toast');
   if (!toastEl) return;
+  if (kind) toastEl.dataset.kind = kind; else delete toastEl.dataset.kind;
   // Tornar visível ANTES de escrever o texto: o #toast é um live region
   // (role=status / aria-live=polite); enquanto [hidden] ele fica fora da
   // árvore de acessibilidade, então mudar o texto com ele oculto não é

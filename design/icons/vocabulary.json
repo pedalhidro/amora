@@ -3,10 +3,6 @@
   "library": "tabler",
   "version": "3.49.0",
   "icons": {
-    "menu": {
-      "name": "menu-2",
-      "description": "Menu de ações."
-    },
     "upload": {
       "name": "upload",
       "description": "Enviar imagens."
@@ -175,6 +171,38 @@
     "map": {
       "name": "map",
       "description": "Abrir o mapa como estava (tela de boas-vindas)."
+    },
+    "rides": {
+      "name": "calendar-event",
+      "description": "Passeios: a lista dos pedais do coletivo."
+    },
+    "add": {
+      "name": "plus",
+      "description": "Novo: criar ou enviar alguma coisa."
+    },
+    "more": {
+      "name": "dots",
+      "description": "Mais: o resto do menu, ou as ações secundárias de um item."
+    },
+    "home": {
+      "name": "home",
+      "description": "Tela de início."
+    },
+    "share": {
+      "name": "share-2",
+      "description": "Compartilhar um link."
+    },
+    "watch": {
+      "name": "device-watch",
+      "description": "Mandar o percurso pro GPS (ciclocomputador ou relógio)."
+    },
+    "star": {
+      "name": "star",
+      "description": "Destacar uma rota no mapa."
+    },
+    "external": {
+      "name": "external-link",
+      "description": "Abrir em outro site ou aba."
     }
   }
 }

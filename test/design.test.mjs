@@ -155,6 +155,8 @@ test('todo ícone usado está no vocabulário, e todo ícone do vocabulário é 
     ...[...js.matchAll(/uiIcon\('([\w-]+)'/g)].map((m) => m[1]),
     ...[...js.matchAll(/setTopbarLabel\(\w+, '([\w-]+)'/g)].map((m) => m[1]),
     ...[...js.matchAll(/uiIcon\(\w+ \? '([\w-]+)' : '([\w-]+)'\)/g)].flatMap((m) => [m[1], m[2]]),
+    // Itens de menu e listas declarativas: { icon: 'nome', label: … }.
+    ...[...js.matchAll(/\bicon: '([\w-]+)'/g)].map((m) => m[1]),
   ]);
   for (const name of used) assert.ok(vocabulary.icons[name], `"${name}" não está no vocabulário`);
   for (const name of Object.keys(vocabulary.icons)) assert.ok(used.has(name), `"${name}" está no vocabulário e ninguém usa`);
