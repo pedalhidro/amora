@@ -349,6 +349,15 @@ one optional hosted deploy target, not a dependency.
   quebra), e `departed_at` vem ora ISO, ora número),
   `check-nojs.py` (confere que o conteúdo de cada tipo de página chega no
   HTML sem JavaScript — ver "Conteúdo sem JavaScript"),
+  `build-mosaic.py` (experimento de arte: mosaico das mídias da galeria sobre
+  São Paulo — cada foto, pequena e na proporção dela, vai pra vaga livre mais
+  perto do ATRATOR: a coordenada própria, senão um ponto sorteado na rota do
+  passeio, senão perto de foto do mesmo passeio, senão numa rota qualquer; por
+  baixo, a "Morros e Águas" do FGB, com o crédito do OSM escrito. Só leitura
+  no servidor; miniaturas em `ignore/mosaic-cache/`, saída em `ignore/`.
+  Padrão = ensaio de 5000 px com 1.500 sorteadas de até 100 px; `--count 0`
+  = o acervo inteiro. A camada "Mosaico de fotos" do mapa NÃO usa este script
+  — ela faz tudo no navegador; ver "Mosaico de fotos" em Key flows),
   `mock_location.sh` (empurra posições de
   teste da localização ao vivo pro backend — random walk, 1 ponto/3 s; bate no
   remoto amora por padrão, `--local` p/ 127.0.0.1:8080; curl não precisa de
@@ -757,6 +766,49 @@ Key flows:
   591 / `bikeParkingPara` 590, just under the photos) — so these rows are
   content layers, outside `DEFAULT_LAYER_ORDER`; only in-view markers are
   added, bicicletários from zoom 12 and paraciclos from 14, like busão.
+- **Mosaico de fotos** (`mosaic`, desligada por padrão): uma amostra das
+  mídias da galeria desenhada pequena sobre o mapa, cada uma perto do ATRATOR
+  dela (coordenada própria → ponto sorteado na rota do passeio → perto de
+  mídia do mesmo passeio com coordenada → ponto de uma rota qualquer).
+  Experimento de arte: a posição é aproximada de propósito. **É tudo no
+  navegador — sem backend, sem arquivo assado, sem passo de publicação**
+  (decisão de 12/2026; uma versão com folhas de miniaturas assadas por script
+  foi descartada):
+  - `lib/mosaic-worker.js` (worker clássico, `importScripts` do `n3.min.js`)
+    baixa e parseia `data/images.ttl` — o dump COMPLETO, não o `images-geo.ttl`
+    (a maioria das mídias não tem coordenada) — e devolve hash, tipo,
+    coordenada, passeio e miniatura de vídeo. As rotas vêm do `routes.json` que
+    o app já tem (`routesReady`).
+  - `lib/mosaic-layout.js` (puro, testado em `test/mosaic-layout.test.mjs`)
+    sorteia a amostra e os atratores pelo hash (a mesma em toda visita;
+    aumentar a amostra só acrescenta) e tem o encaixador incremental
+    `createPacker` — espiral curta e depois busca por pedaços de 64×64 células
+    que MARCA os pedaços onde um bloco daquele tamanho não cabe mais (sem isso
+    o acervo inteiro a 100 px levava 80 s; com isso, 3 s).
+  - `lib/mosaic.js` busca a `thumb.jpg` de cada mídia da amostra (é ali que se
+    descobre a proporção — o catálogo não a tem), encolhe numa casa de 32 px
+    de um atlas em memória e encaixa. As miniaturas chegam fora de ordem, mas
+    o encaixe segue a ordem do sorteio (`commit`, em fatias de 8 ms), então o
+    desenho final é determinístico. De longe desenha do atlas; de perto troca
+    pela `thumb.jpg` das mais próximas do centro (teto por contagem e por
+    bytes, menor no toque). Camada desligada cancela o que está em voo e solta
+    tudo 30 s depois.
+  - **Custo de rede:** ~13 kB por mídia. `settings.mosaic.sample` (padrão
+    2.500 ≈ 30 MB; 0 = todas, > 130 MB e 10 mil requisições) e
+    `settings.mosaic.maxDim` (lado maior em px no zoom 14, 5–100, padrão 20 —
+    muda o tamanho da CÉLULA da grade, o lado maior tem sempre 12 células)
+    ficam em Ajustes › Mosaico de fotos; mudar um deles refaz só o encaixe (o
+    atlas é reaproveitado). As miniaturas passam pelo cache de mídia do SW
+    (FIFO de 3000 — um mosaico grande o renova inteiro).
+  - **Mapa girado:** por padrão as fotos ficam DE PÉ (contra-giradas no
+    desenho, redesenho a cada passo do giro; vizinhas se sobrepõem nos cantos
+    e o toque vale pra de cima); `settings.mosaic.rotateWithMap` faz girarem
+    junto. Desenho e `hitTest` mudam JUNTOS (os dois percorrem `order`).
+  - O canvas não recebe eventos: o toque é um `click` na CAPTURA do contêiner
+    do mapa (`mosaicCtl.hitTest`) que abre a mídia na Galeria depois de
+    `MOSAIC_OPEN_DELAY_MS` (um 2º clique cancela — o zoom de duplo clique
+    segue valendo); ignora o editor de traçado, a Arte de anúncio, fim de
+    arraste e marcadores/popups.
 - **Onde comer** (`onde-comer`): places to eat read AT RUNTIME from the wiki
   page `pedalhidrografi.co/wiki/Onde_comer` through Kartographer's API
   (`prop=mapdata`, `origin=*`) — the wiki page is the single source, no copy
@@ -1421,7 +1473,7 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   - **Colagem do lote** no `upload_images.html` (`showBatchDone` →
     `buildBatchCollage`, 1080×1920, área segura do story): aparece quando
     todos os cards subiram; um botão só, via `saveFile`.
-- **Câmera Topográfica (`camera-topo`): a cor é aplicada no navegador (v456).**
+- **Câmera Topográfica (`camera-topo`): a cor é aplicada no navegador (v457).**
   O servidor do cameratopo manda os CAMPOS de cada tile, sem cor —
   `GET cameratopo.pedalhidrografi.co/field/{z}/{x}/{y}.png?dem=fabdem&ss=512&v=13&fv=1`
   (PNG opaco de 256×512: em cima a elevação em Terrarium, embaixo a
@@ -1429,7 +1481,7 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   `<canvas>` pintado por `web/lib/ctopo-field.js` (paleta cmocean.phase ×
   realce da declividade). Mudar a faixa de elevação, a declividade, o γ ou os
   ciclos — e o automático, a cada arrasto — só REPINTA o que já foi baixado.
-  Até a v455 a camada pedia o PNG já colorido (`dem=ee`) e cada troca de faixa
+  Até a v456 a camada pedia o PNG já colorido (`dem=ee`) e cada troca de faixa
   baixava a grade inteira. Regras:
   - **`lib/ctopo-field.js` é um CONTRATO com o `render.py` do cameratopo**
     (repo `pedalhidro/cameratopo`): `decodeField` espelha `field_tile`,

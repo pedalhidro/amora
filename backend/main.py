@@ -5466,6 +5466,7 @@ O [amora](@@SITE@@) é o mapa do Pedal Hidrográfico, coletivo de ciclismo urban
 - **Rotas salvas no Amora** — rotas traçadas no editor do mapa. Veja [todas as rotas](@@SITE@@rotas).
 - **Onde comer (wiki)** — lugares pra comer no caminho, mantidos [no wiki do coletivo](https://pedalhidrografi.co/wiki/Onde_comer).
 - **Imagens contribuídas**, **Vídeo animado** e **Loop de áudio** — fotos, vídeos e sons dos passeios, no lugar onde foram feitos.
+- **Mosaico de fotos** — fotos e vídeos sorteados da galeria, pequenos, perto de onde foram feitos (quem não tem lugar marcado fica na rota do passeio). É um experimento de arte, com lugares aproximados.
 - **Pessoas ao vivo** — quem escolheu compartilhar a própria posição durante um pedal.
 
 ## Infraestrutura bicicletável
