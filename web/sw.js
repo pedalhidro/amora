@@ -25,7 +25,7 @@
 // origin) e v371/v372 saíram na `deploy` (busca de endereços, ⇄ inverter).
 // v373 fica acima de tudo que já circulou, que é o que importa: se a VERSION
 // não crescer, o service worker serve cache velho.
-const VERSION = 'phidro-v456';
+const VERSION = 'phidro-v457';
 const STATIC_CACHE = `${VERSION}-static`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
 const DATA_CACHE = 'phidro-data-v1';
@@ -73,6 +73,7 @@ const SHELL_ASSETS = [
   './lib/utils.js',                 // import do app.js
   './lib/tokens.js',                // import do app.js (gerado de design/tokens)
   './lib/icons.js',                 // import do app.js (gerado de design/icons)
+  './lib/ctopo-field.js',           // import do app.js (relevo da Câmera Topográfica, colorido no aparelho)
   './lib/poster.js',                // import() do app.js (🎨 Arte de anúncio) — versão casada com o app.js
   './lib/mosaic.js',                // import() do app.js (camada "Mosaico de fotos") — versão casada com o app.js
   './lib/mosaic-layout.js',         // import do mosaic.js: amostra, atratores e encaixe
@@ -378,8 +379,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // (`/field/`: os campos do relevo da Câmera Topográfica — vêm por fetch(),
+  // como os .pbf; a URL leva a versão, então cada um é imutável.)
   if (TILE_HOSTS.some((re) => re.test(url.hostname))
-      && (req.destination === 'image' || url.pathname.endsWith('.pbf'))) {
+      && (req.destination === 'image' || url.pathname.endsWith('.pbf') || url.pathname.startsWith('/field/'))) {
     if (req.mode === 'cors') event.respondWith(tileResponse(event));
     return;   // no-cors: resposta opaca — sem cache do SW (o cache HTTP segue valendo)
   }

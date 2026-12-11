@@ -35,6 +35,9 @@ one optional hosted deploy target, not a dependency.
   any more** — see "OSM layers come from FlatGeobuf" below),
   `poster.js` (🎨 Arte de anúncio — editor de pôster, import() do app.js; ver
   "Arte de anúncio" em Conventions),
+  `ctopo-field.js` (decodifica e pinta os tiles de campo do relevo da Câmera
+  Topográfica — espelho do `render.py` do cameratopo; ver "Câmera Topográfica"
+  em Conventions),
   `media-pipeline.js` (módulo ES com o pipeline de mídia do `upload_images.html`,
   consumido por `subir.html` — ver acima),
   `flatgeobuf-geojson.min.js` (FGB reader, flatgeobuf 4.4.0),
@@ -1470,16 +1473,30 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   - **Colagem do lote** no `upload_images.html` (`showBatchDone` →
     `buildBatchCollage`, 1080×1920, área segura do story): aparece quando
     todos os cards subiram; um botão só, via `saveFile`.
-- **Câmera Topográfica (`camera-topo`): o automático segue a tela (v455).**
-  Campo em branco (`settings.cameraTopo.minElev`/`maxElev`/`maxSlope` = `null`)
-  = automático, e automático é pela ÁREA VISÍVEL, como no próprio cameratopo:
-  `GET cameratopo.pedalhidrografi.co/stats?bbox=o,s,l,n&dem=ee` (CORS aberto,
-  qualquer tamanho de área) devolve os percentis da vista; arredondados como lá
-  (elevação → 5 m, declividade → 1 %), vão como NÚMEROS na URL dos tiles —
-  sem costura. O `auto` do SERVIDOR são percentis fixos da Grande São Paulo:
-  fora dela o relevo cai numa cor só (era o que o amora mandava até a v454,
-  justo onde a tela de início liga a camada); fica só de reserva (`/stats`
-  sem resposta ou sem cobertura). Regras:
+- **Câmera Topográfica (`camera-topo`): a cor é aplicada no navegador (v457).**
+  O servidor do cameratopo manda os CAMPOS de cada tile, sem cor —
+  `GET cameratopo.pedalhidrografi.co/field/{z}/{x}/{y}.png?dem=fabdem&ss=512&v=13&fv=1`
+  (PNG opaco de 256×512: em cima a elevação em Terrarium, embaixo a
+  declividade em código logarítmico + máscara de cobertura) — e cada tile é um
+  `<canvas>` pintado por `web/lib/ctopo-field.js` (paleta cmocean.phase ×
+  realce da declividade). Mudar a faixa de elevação, a declividade, o γ ou os
+  ciclos — e o automático, a cada arrasto — só REPINTA o que já foi baixado.
+  Até a v456 a camada pedia o PNG já colorido (`dem=ee`) e cada troca de faixa
+  baixava a grade inteira. Regras:
+  - **`lib/ctopo-field.js` é um CONTRATO com o `render.py` do cameratopo**
+    (repo `pedalhidro/cameratopo`): `decodeField` espelha `field_tile`,
+    `makePaint`/`paintField` espelham `shade()` (âncoras da paleta, γ, os
+    limites de cada parâmetro) e `roundRange` o arredondamento da página (5 m,
+    1 %). Mudou lá → mude aqui, e `test/ctopo-field.test.mjs` junto (ele
+    re-implementa os dois lados). Conferido em 12/2026 contra o PNG colorido
+    do próprio servidor, em 7 tiles: diferença máxima de 2 níveis em 255.
+    Módulo puro (sem DOM), import ESTÁTICO do app.js — está no `SHELL_ASSETS`,
+    e o teste confere que todo import estático do app.js está lá.
+  - **A URL do campo é a da página do cameratopo, parâmetro por parâmetro e na
+    mesma ordem** (`dem`, `ss`, `v`, `fv`): assim a borda entrega o tile que
+    alguém de lá já pediu. `CAMERATOPO_TILE_VERSION` = `TILE_VERSION` da página
+    (`RENDER_VERSION` do `render.py`) e `FIELD_VERSION` = o de lá — conferir os
+    dois ao mexer aqui. Fonte única: `fabdem` (o `/field/` não serve `ee`).
   - **O bloco mora ANTES do registro de camadas** e não lê `const`/`let`
     declarado abaixo dele: o `restoreLayerState()` do boot chama
     `show()`/`setOpacity()` no meio da avaliação do módulo, e com o estado lá
@@ -1487,17 +1504,34 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
     sem tile nenhum — e `setLayerOn` (tela de início, cenas) não religa o que
     já está marcado. Camada nova com estado próprio: mesma regra (as de FGB
     resolvem com `queueMicrotask`).
-  - A faixa vigente só é trocada quando a da vista nova sai da tolerância
-    (`ctopoRangeMoved`: 15 % da faixa de elevação, 25 % da declividade) —
-    cada troca re-renderiza a grade inteira no Earth Engine (1–3 s por tile).
-    Na troca os tiles novos carregam ESCONDIDOS (`visibility: hidden`, que a
-    Arte de anúncio já ignora) e entram de uma vez (`syncCameraTopoLayer`);
-    um zoom no meio encerra a troca na hora. Ao ligar, os tiles esperam a
-    faixa da vista (até `CTOPO_AUTO_WAIT_MS`).
-  - Quem muda parâmetro chama `refreshCameraTopo()`; nada de `setUrl` direto.
-    "Fixar os valores desta área" (modal) grava a MESMA medição nos campos.
-  - `CAMERATOPO_TILE_VERSION` espelha o `TILE_VERSION` da página do
-    cameratopo (estava em 4 com o de lá em 13) — conferir ao mexer aqui.
+  - **Automático = a área visível.** Campo em branco
+    (`settings.cameraTopo.minElev`/`maxElev`/`maxSlope` = `null`):
+    `GET /stats?bbox=o,s,l,n&dem=fabdem` (CORS aberto) devolve os percentis da
+    vista (elevação p5 e p80, declividade p98) e os tiles são repintados — sem
+    tolerância nem troca de camada, porque repintar não custa nada ao
+    servidor. Sem resposta do `/stats` (sem rede, servidor mudo, área sem
+    cobertura) a faixa sai dos próprios campos à vista (`estimateRange`, os
+    mesmos percentis; só com a leva INTEIRA de tiles carregada — com meia
+    dúzia a faixa sai torta) e é refeita a cada leva até o servidor responder.
+    Ela difere um pouco da do servidor (os tiles cobrem mais que a tela). Ao
+    ligar, os tiles baixam já e esperam a faixa pra ganhar cor (até
+    `CTOPO_AUTO_WAIT_MS`).
+  - **`CtopoFieldLayer`** (porte do `FieldLayer`/`LeanTileLayer` de lá): o
+    canvas leva `complete` (o `_abortLoading` do Leaflet joga fora tile sem
+    ele); tile que saiu da vista ainda carregando é cancelado, com o fetch
+    abortado — e, se eram os últimos da leva, o `_update` fecha a leva
+    (`load`), que o Leaflet só fecha quando um tile CHEGA; o `tileunload` zera
+    o canvas (teto de memória de canvas do iOS); a repintura faz primeiro o
+    que está à vista e o resto em fatias de 8 ms. Com `updateWhenIdle` o
+    leaflet-rotate não liga a camada ao `rotate`: o `getEvents` dela escuta
+    `rotateend`. Sem dobrar em tela retina, e `keepBuffer: 1` (cada tile
+    guarda ~640 KB entre campos e canvas). Não portados: a camada de prévia em
+    baixa resolução e a "porteira" da página de lá.
+  - O service worker guarda os campos no cache de tiles (`/field/` na regra
+    dos `TILE_HOSTS`): recarregar não baixa tile nenhum e, sem rede, o relevo
+    já visto aparece, com a faixa tirada dos tiles.
+  - Quem muda parâmetro chama `refreshCameraTopo()`. "Fixar os valores desta
+    área" (modal) grava a MESMA medição nos campos.
 - **"Traçar até aqui" (`routeToRowHtml`).** Popups de ponto clicável (pino da
   busca, bicicletários, paraciclos, fotos, vídeos, Onde comer, estações) levam
   uma fila `.route-to` com `data-lat/lng/name` e dois botões, tratados por
@@ -2176,8 +2210,9 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   `python3 scripts/check-nojs.py http://127.0.0.1:<porta>` com o backend local
   no ar (ver "Conteúdo sem JavaScript").
 - `npm test` (tokens, cores, ícones, `safeUrl`, modos por trecho do Traçar,
-  facetas da galeria) se mexeu em `web/style.css`, `web/index.html`,
-  `web/app.js`, `web/lib/utils.js`, `web/lib/media-query.js`,
+  facetas da galeria, campos do relevo da Câmera Topográfica) se mexeu em
+  `web/style.css`, `web/index.html`, `web/app.js`, `web/sw.js`,
+  `web/lib/utils.js`, `web/lib/media-query.js`, `web/lib/ctopo-field.js`,
   `web/memoria.html` ou `design/`.
 - Ontology / shapes / data: parse with `rdflib` after editing `*.ttl`.
 

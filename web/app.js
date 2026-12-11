@@ -26,6 +26,15 @@ import {
   storage,
 } from './lib/utils.js';
 import { tokens } from './lib/tokens.js';
+import {
+  FIELD_SIZE,
+  FIELD_VERSION,
+  decodeField,
+  estimateRange,
+  makePaint,
+  paintField,
+  roundRange,
+} from './lib/ctopo-field.js';
 import { icon as uiIcon } from './lib/icons.js';
 
 // ─── Settings ────────────────────────────────────────────────────────────────
@@ -69,11 +78,10 @@ const SETTINGS_DEFAULTS = {
     gotoLocationChosen: false,
   },
   cameraTopo: {
-    // Câmera Topográfica: relevo servido como tiles XYZ por
-    // cameratopo.pedalhidrografi.co com a fonte Google Earth Engine (dem=ee —
-    // mesma composição elevação em cmocean.phase × declividade blend-multiply,
-    // renderizada pelo EE em qualquer zoom). null = automático: a faixa sai da
-    // área visível do mapa (ver "Auto que segue a tela").
+    // Câmera Topográfica: relevo do FABDEM (elevação em cmocean.phase ×
+    // declividade). cameratopo.pedalhidrografi.co manda os campos de cada tile
+    // e a cor é aplicada no aparelho (lib/ctopo-field.js). null = automático:
+    // a faixa sai da área visível do mapa (ver "Auto que segue a tela").
     minElev: null,     // m
     maxElev: null,     // m
     maxSlope: null,    // m/m
@@ -1907,14 +1915,18 @@ for (const kind of Object.keys(parkingLayers)) {
   });
 }
 
-// ─── Câmera Topográfica: relevo servido como tiles XYZ ───────────────────────
-// Igual ao sampasimu: elevação na paleta cmocean.phase (cíclica, perceptual)
-// multiplicada por um realce de declividade (branco→preto, γ-corrigido). O
-// render roda no servidor (cameratopo.pedalhidrografi.co/{z}/{x}/{y}.png) com
-// a fonte `dem=ee`: a composição construída como expressão Google Earth Engine
-// sobre o FABDEM — declividade nativa em qualquer zoom. A camada é um
-// L.tileLayer comum no pane reordenável 'camera-topo'; os parâmetros (min/max
-// de elevação, declividade máx., γ, ciclos da paleta) viram querystring do tile.
+// ─── Câmera Topográfica: relevo colorido NO NAVEGADOR ────────────────────────
+// Elevação na paleta cmocean.phase (cíclica, perceptual) multiplicada por um
+// realce de declividade (branco→preto, γ-corrigido) — o relevo do cameratopo.
+// Desde a v457 a COR é aplicada aqui, como na página de lá: o servidor manda
+// os CAMPOS de cada tile (cameratopo.pedalhidrografi.co/field/{z}/{x}/{y}.png
+// — elevação + declividade + máscara do FABDEM, sem cor nenhuma) e cada tile é
+// um <canvas> pintado por lib/ctopo-field.js. Mudar a faixa de elevação, a
+// declividade máxima, o γ ou os ciclos — inclusive o automático, a cada
+// arrasto — só REPINTA o que já foi baixado: nenhum pedido ao servidor, e o
+// mesmo tile serve qualquer pessoa (cache longo na borda e no service worker).
+// Até a v455 a camada pedia o PNG já colorido (fonte `ee`) e cada troca de
+// faixa baixava a grade inteira de novo.
 //
 // MORA AQUI EM CIMA, antes do registro de camadas, de propósito: o
 // restoreLayerState() do boot chama show()/setOpacity() no meio da avaliação
@@ -1926,51 +1938,56 @@ for (const kind of Object.keys(parkingLayers)) {
 //
 // ── Auto que segue a tela ──
 // Campo em branco (null) = automático, e automático é pela ÁREA VISÍVEL, como
-// no próprio cameratopo: GET /stats?bbox=… devolve os percentis de elevação e
-// de declividade da vista; arredondados (elevação → 5 m, declividade → 1 % —
-// estabiliza o cache dos tiles), vão como NÚMEROS na URL: adaptados à tela e
-// sem costura (os mesmos em toda a grade). O `auto` do SERVIDOR são percentis
-// fixos da Grande São Paulo — fora dela o relevo inteiro cai numa cor só (era
-// o que o amora mandava até a v454, justo onde a tela de início liga esta
-// camada). Ele fica só de reserva: /stats sem resposta ou sem cobertura.
-// Pra não piscar nem re-renderizar a grade a cada arrasto:
-//   • a faixa vigente só é trocada quando a da vista nova se afasta dela
-//     (CTOPO_AUTO_TOL × a faixa de elevação, CTOPO_AUTO_SLOPE_TOL na
-//     declividade);
-//   • na troca, os tiles novos carregam ESCONDIDOS e entram de uma vez — os
-//     antigos ficam na tela até lá (cada tile do Earth Engine leva 1–3 s);
-//   • ao ligar a camada, os tiles esperam a faixa da vista (até
-//     CTOPO_AUTO_WAIT_MS) em vez de carregar a faixa fixa e jogá-la fora.
+// no próprio cameratopo: GET /stats?bbox=… devolve os percentis da vista
+// (elevação p5 e p80, declividade p98), arredondados como lá (5 m, 1 %). A
+// cada vista nova a faixa é medida e os tiles são repintados — sem tolerância
+// nem troca de camada: repintar não custa nada ao servidor.
+//   • Ao ligar, os tiles baixam JÁ (não dependem da faixa) e esperam por ela
+//     pra ganhar cor, até CTOPO_AUTO_WAIT_MS.
+//   • Sem resposta do /stats (sem rede e com os tiles no cache, servidor
+//     mudo, área sem cobertura), a faixa sai dos próprios campos à vista
+//     (estimateRange, mesmos percentis) e é refeita a cada leva de tiles até o
+//     servidor voltar a responder.
 const CAMERATOPO_TILE_BASE = 'https://cameratopo.pedalhidrografi.co';
-// Cache-buster espelhando o TILE_VERSION da UI do cameratopo — bumpar junto
-// quando o render de lá mudar, senão CDN/navegador seguram tiles velhos até 7d.
+// Os parâmetros da URL do campo são os da página do cameratopo, na MESMA
+// ordem: o endereço sai igual e a borda (Cloudflare) entrega o tile que
+// alguém de lá já pediu. `v` = TILE_VERSION da página (RENDER_VERSION do
+// render.py — bumpar junto, senão CDN/navegador seguram tiles velhos por até
+// 7 dias); `fv` = FIELD_VERSION (lib/ctopo-field.js); `ss` = a superamostragem
+// padrão de lá.
 const CAMERATOPO_TILE_VERSION = '13';
+const CTOPO_FIELD_SS = 512;
+const CTOPO_MAX_NATIVE_ZOOM = 17;     // = RELIEF_MAX_NATIVE de lá; acima disso o Leaflet amplia o tile
 const CTOPO_AUTO_DEBOUNCE_MS = 600;   // depois do moveend, como no cameratopo
-const CTOPO_AUTO_WAIT_MS = 6000;      // ao ligar: espera pela faixa da vista
+const CTOPO_AUTO_WAIT_MS = 3000;      // ao ligar: quanto os tiles esperam a faixa do /stats
 const CTOPO_STATS_TIMEOUT_MS = 8000;
-const CTOPO_AUTO_TOL = 0.15;          // fração da faixa de elevação vigente
-const CTOPO_AUTO_SLOPE_TOL = 0.25;    // fração da declividade máx. vigente
-const CTOPO_SWAP_MAX_MS = 12000;      // teto da troca escondida
-const CTOPO_SLOPE_MAX_PCT = 120;      // teto do servidor (≈ 50°)
-let cameraTopoOn = false;             // ligada (os tiles podem estar esperando a faixa)
-let cameraTopoLayer = null;           // a camada da URL vigente
-let cameraTopoUrl = '';
-let cameraTopoOutgoing = null;        // a anterior, à vista enquanto a nova carrega
+let cameraTopoOn = false;
+let ctopoLayer = null;                // a CtopoFieldLayer no mapa (só enquanto ligada)
 let cameraTopoOpacity = settings.cameraTopo.opacityPct / 100;
-let ctopoAuto = null;                 // { elevMin, elevMax, slopeMax } da vista; null = sem estimativa
-let ctopoAutoKey = '';                // a vista (bbox) da última consulta
+// A faixa do automático: { elevMin, elevMax, slopeMax, key }. `key` = a vista
+// pra qual ela foi medida (ver cameraTopoViewKey). null = sem medida.
+let ctopoAuto = null;
+let ctopoAutoKey = '';                // a vista da última consulta ao /stats
 let ctopoAutoSeq = 0;
-let ctopoAutoInflight = false;
 let ctopoAutoTimer = null;
+let ctopoFromTiles = false;           // o /stats não respondeu: a faixa sai dos tiles à vista
 let ctopoShowSeq = 0;
+let ctopoPaint = null;                // estado da pintura; null = ainda sem faixa (os tiles esperam)
+let ctopoPaintKey = '';
+let ctopoPaintGen = 0;                // tile com _gen diferente está com a cor de antes
+let ctopoRepaintRaf = 0;
+let ctopoStale = [];                  // tiles fora da vista esperando a cor nova
+let ctopoStaleTimer = 0;
+let ctopoScratch = null;              // contexto 2D de 256 × 512: lê os bytes do PNG do campo
+let ctopoImage = null;                // ImageData de 256 × 256, o mesmo em toda pintura
 
 function cameraTopoIsAuto() {
   const c = settings.cameraTopo;
   return c.minElev == null || c.maxElev == null || c.maxSlope == null;
 }
 
-// Os três números que vão na URL: o que a pessoa fixou vale; o que está em
-// branco vem da faixa da vista (null = o `auto` do servidor).
+// Os três números da pintura: o que a pessoa fixou vale; o que está em branco
+// vem da faixa da vista (null = ainda não há).
 function cameraTopoRange() {
   const c = settings.cameraTopo, a = ctopoAuto;
   let elevMin = c.minElev ?? a?.elevMin ?? null;
@@ -1984,64 +2001,184 @@ function cameraTopoRange() {
   return { elevMin, elevMax, slopeMax: c.maxSlope ?? a?.slopeMax ?? null };
 }
 
-// slopeMax é em m/m (igual ao armazenado). `ss` (superamostragem do render
-// local) não se aplica à fonte ee — omitido.
-function cameraTopoTileUrl() {
-  const c = settings.cameraTopo;
-  const r = cameraTopoRange();
-  const val = (x) => (x != null ? String(x) : 'auto');
+function cameraTopoFieldUrl() {
   const qs = new URLSearchParams();
-  qs.set('elevMin', val(r.elevMin));
-  qs.set('elevMax', val(r.elevMax));
-  qs.set('slopeMax', val(r.slopeMax));
-  qs.set('slopeGamma', String(c.slopeGamma ?? 1.2));
-  qs.set('cycles', String(c.cycles ?? 1));
-  qs.set('dem', 'ee');
+  qs.set('dem', 'fabdem');
+  qs.set('ss', String(CTOPO_FIELD_SS));
   qs.set('v', CAMERATOPO_TILE_VERSION);
-  return `${CAMERATOPO_TILE_BASE}/{z}/{x}/{y}.png?${qs.toString()}`;
+  qs.set('fv', FIELD_VERSION);
+  return `${CAMERATOPO_TILE_BASE}/field/{z}/{x}/{y}.png?${qs.toString()}`;
 }
 
-// Põe no mapa a camada da URL vigente. Com relevo já na tela, a nova carrega
-// escondida e as duas trocam de uma vez.
-function syncCameraTopoLayer() {
-  if (!cameraTopoOn) return;
-  const url = cameraTopoTileUrl();
-  if (cameraTopoLayer && cameraTopoUrl === url) {
-    if (!map.hasLayer(cameraTopoLayer)) cameraTopoLayer.addTo(map);
-    return;
+// PNG do campo → elevação + código da declividade. Os bytes são lidos por um
+// canvas: o PNG é opaco de propósito (o canvas pré-multiplica alfa e perderia
+// bits) e o bitmap vem sem conversão de cor.
+function ctopoDecodeBitmap(bmp) {
+  if (bmp.width !== FIELD_SIZE || bmp.height !== 2 * FIELD_SIZE) {
+    throw new Error('campo do relevo com tamanho inesperado');
   }
-  const prev = cameraTopoLayer;
-  const next = L.tileLayer(url, {
-    opacity: cameraTopoOpacity,
-    pane: LAYER_PANE('camera-topo'),
-    // 19 como os mapas de fundo: com o padrão do Leaflet (18) o relevo sumia
-    // no último nível de zoom.
-    maxZoom: 19,
-    attribution: 'Câmera Topográfica · FABDEM · Google Earth Engine',
+  if (!ctopoScratch) {
+    const cv = document.createElement('canvas');
+    cv.width = FIELD_SIZE;
+    cv.height = 2 * FIELD_SIZE;
+    ctopoScratch = cv.getContext('2d', { willReadFrequently: true });
+  }
+  ctopoScratch.clearRect(0, 0, FIELD_SIZE, 2 * FIELD_SIZE);
+  ctopoScratch.drawImage(bmp, 0, 0);
+  return decodeField(ctopoScratch.getImageData(0, 0, FIELD_SIZE, 2 * FIELD_SIZE).data);
+}
+function ctopoPaintTile(c) {
+  if (!c._field || !ctopoPaint || !c.width) return;
+  if (!ctopoImage) ctopoImage = new ImageData(FIELD_SIZE, FIELD_SIZE);
+  paintField(c._field, ctopoPaint, ctopoImage.data);
+  c.getContext('2d').putImageData(ctopoImage, 0, 0);
+  c._gen = ctopoPaintGen;
+}
+
+// Tile de <canvas> em vez de <img>; o L.TileLayer segue cuidando de URL e
+// poda. Portado do FieldLayer/LeanTileLayer da página do cameratopo.
+const CtopoFieldLayer = L.TileLayer.extend({
+  createTile(coords, done) {
+    const c = document.createElement('canvas');
+    c.width = c.height = FIELD_SIZE;
+    c.setAttribute('role', 'presentation');
+    // `complete`, como no <img>: no zoom, o _abortLoading do Leaflet remove
+    // todo tile de outro nível com !complete — num canvas isso é undefined, e
+    // ele jogava fora os tiles PRONTOS (o zoom não reaproveitava pai/filhos).
+    c.complete = false;
+    const ctrl = new AbortController();
+    c._abort = () => ctrl.abort();
+    fetch(this.getTileUrl(coords), { signal: ctrl.signal })
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.blob();
+      })
+      .then((b) => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }))
+      .then((bmp) => {
+        try {
+          if (ctrl.signal.aborted) return;
+          c._field = ctopoDecodeBitmap(bmp);
+        } finally {
+          bmp.close?.();
+        }
+        ctopoPaintTile(c);
+        c.complete = true;
+        done(null, c);
+      })
+      .catch((err) => { if (err.name !== 'AbortError') done(err, c); });
+    return c;
+  },
+  // Com updateWhenIdle o leaflet-rotate não liga a camada ao `rotate`, e os
+  // cantos que o giro põe à vista ficavam sem tile até o próximo arrasto.
+  // `rotateend` é o do setupMapRotation (o giro assentou).
+  getEvents() {
+    const events = L.TileLayer.prototype.getEvents.call(this);
+    events.rotateend = this._onMoveEnd;
+    return events;
+  },
+  // Depois de cada _update, CANCELA o tile ainda carregando que saiu da vista
+  // (ou é de outro nível). O keepBuffer do Leaflet poupa também o que nem
+  // chegou: arrastar o mapa enfileirava tile fora da tela, renderizado à toa
+  // no servidor. Tile PRONTO no buffer fica — é o que faz o arrasto de volta
+  // ser instantâneo.
+  _update(center) {
+    L.TileLayer.prototype._update.call(this, center);
+    const range = this._viewRange(center);
+    if (!range) return;
+    let cancelled = false;
+    for (const key of Object.keys(this._tiles)) {
+      const t = this._tiles[key];
+      if (t.loaded) continue;
+      if (t.coords.z !== this._tileZoom || !range.contains(L.point(t.coords.x, t.coords.y))) {
+        this._removeTile(key);
+        cancelled = true;
+      }
+    }
+    // Os cancelados eram os últimos da leva: o Leaflet só fecha a leva
+    // (`load`) quando um tile CHEGA, e ela ficaria aberta pra sempre — a faixa
+    // tirada dos tiles espera esse `load`.
+    if (cancelled && this._loading && this._noTilesToLoad()) {
+      this._loading = false;
+      this.fire('load');
+    }
+  },
+  // A grade de tiles que está à vista agora — a mesma conta do _update.
+  _viewRange(center) {
+    const m = this._map;
+    if (!m || this._tileZoom === undefined) return null;
+    return this._pxBoundsToTileRange(this._getTiledPixelBounds(center || m.getCenter()));
+  },
+  _inView(tile, range) {
+    return !!range && tile.coords.z === this._tileZoom && range.contains(L.point(tile.coords.x, tile.coords.y));
+  },
+  // Pinta JÁ só o que está à vista; o resto (keepBuffer, outro nível) vai pra
+  // `stale`, a fila de fundo. Repintar tudo de uma vez travava o celular.
+  repaint(stale) {
+    const range = this._viewRange();
+    for (const key in this._tiles) {
+      const t = this._tiles[key], c = t.el;
+      if (!c._field || c._gen === ctopoPaintGen) continue;
+      if (this._inView(t, range)) ctopoPaintTile(c);
+      else stale.push(c);
+    }
+  },
+  visibleFields() {
+    const range = this._viewRange(), out = [];
+    for (const key in this._tiles) {
+      const t = this._tiles[key];
+      if (t.el._field && this._inView(t, range)) out.push(t.el._field);
+    }
+    return out;
+  },
+});
+CtopoFieldLayer.addInitHook(function () {
+  // Tile removido antes de chegar → aborta o fetch (o <img> fazia isso
+  // sozinho, trocando o src).
+  this.on('tileunload tileabort', (e) => { e.tile._abort?.(); });
+  // E solta a memória do tile removido JÁ: no iOS o canvas fora do DOM segue
+  // contando no teto de memória de canvas do WebKit até o GC passar.
+  this.on('tileunload', (e) => {
+    e.tile._field = null;
+    e.tile.width = e.tile.height = 0;
   });
-  cameraTopoLayer = next;
-  cameraTopoUrl = url;
-  if (!prev || !map.hasLayer(prev)) { next.addTo(map); return; }
-  // `prev` era ela mesma uma troca ainda escondida → descarta; quem segue à
-  // vista é a que já estava (cameraTopoOutgoing).
-  if (cameraTopoOutgoing) map.removeLayer(prev);
-  else cameraTopoOutgoing = prev;
-  next.addTo(map);
-  const box = next.getContainer();
-  if (box) box.style.visibility = 'hidden';
-  let timer = null;
-  const reveal = () => {
-    clearTimeout(timer);
-    map.off('zoomstart', reveal);
-    if (cameraTopoLayer !== next) return;   // veio outra troca (ou a camada saiu)
-    if (box) box.style.visibility = '';
-    if (cameraTopoOutgoing) { map.removeLayer(cameraTopoOutgoing); cameraTopoOutgoing = null; }
-  };
-  next.once('load', reveal);
-  // Zoom no meio da troca: os tiles antigos deixam de servir (é outro nível) e
-  // a camada que sai pediria a grade nova inteira à toa — troca já.
-  map.once('zoomstart', reveal);
-  timer = setTimeout(reveal, CTOPO_SWAP_MAX_MS);
+});
+
+// Repintura: num quadro só (arrastar um controle não empilha repinturas), o
+// que está à vista primeiro; o resto em fatias de ~8 ms (o Safari não tem
+// requestIdleCallback).
+function scheduleCtopoRepaint() {
+  if (ctopoRepaintRaf || !ctopoLayer) return;
+  ctopoRepaintRaf = requestAnimationFrame(() => {
+    ctopoRepaintRaf = 0;
+    if (!ctopoLayer) return;
+    ctopoPaintGen++;
+    ctopoStale = [];
+    ctopoLayer.repaint(ctopoStale);
+    clearTimeout(ctopoStaleTimer);
+    if (ctopoStale.length) ctopoStaleTimer = setTimeout(drainCtopoStale, 120);
+  });
+}
+function drainCtopoStale() {
+  const t0 = performance.now();
+  while (ctopoStale.length && performance.now() - t0 < 8) {
+    const c = ctopoStale.pop();
+    if (c._gen !== ctopoPaintGen) ctopoPaintTile(c);
+  }
+  if (ctopoStale.length) ctopoStaleTimer = setTimeout(drainCtopoStale, 16);
+}
+
+// Refaz o estado da pintura com a faixa vigente e, se algo mudou, repinta.
+// Sem faixa ainda, o que já está pintado fica como está.
+function updateCtopoPaint() {
+  const c = settings.cameraTopo, r = cameraTopoRange();
+  const ready = r.elevMin != null && r.elevMax != null && r.slopeMax != null;
+  const gamma = c.slopeGamma ?? 1.2, cycles = c.cycles ?? 1;
+  const key = ready ? [r.elevMin, r.elevMax, r.slopeMax, gamma, cycles].join('|') : '';
+  if (key === ctopoPaintKey) return;
+  ctopoPaintKey = key;
+  if (!ready) return;
+  ctopoPaint = makePaint({ ...r, gamma, cycles });
+  scheduleCtopoRepaint();
 }
 
 // A vista como bbox [oeste, sul, leste, norte] pro /stats — o getBounds do
@@ -2060,46 +2197,51 @@ function cameraTopoViewBbox() {
   }
   return [w, s, e, n];
 }
+// A vista em 3 casas (~100 m): a mesma vista não é medida duas vezes.
+function cameraTopoViewKey(bbox = cameraTopoViewBbox()) {
+  return bbox ? bbox.map((v) => v.toFixed(3)).join(',') : '';
+}
 
-// Percentis da área → os números da URL, com o MESMO arredondamento do
-// cameratopo. null = sem cobertura de DEM ali; erro de rede LANÇA.
+// Percentis da área, já arredondados como no cameratopo. null = sem cobertura
+// de DEM ali; erro de rede LANÇA.
 async function fetchCameraTopoStats(bbox) {
   const res = await fetch(
-    `${CAMERATOPO_TILE_BASE}/stats?bbox=${bbox.map((v) => v.toFixed(5)).join(',')}&dem=ee`,
+    `${CAMERATOPO_TILE_BASE}/stats?bbox=${bbox.map((v) => v.toFixed(5)).join(',')}&dem=fabdem`,
     { signal: typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(CTOPO_STATS_TIMEOUT_MS) : undefined },
   );
   const j = await res.json();
-  if (!j || !j.ok || ![j.elevMin, j.elevMax, j.slopeMax].every(Number.isFinite)) return null;
-  const elevMin = Math.round(j.elevMin / 5) * 5;
-  const elevMax = Math.max(elevMin + 5, Math.round(j.elevMax / 5) * 5);
-  const slopePct = Math.max(1, Math.min(CTOPO_SLOPE_MAX_PCT, Math.round(j.slopeMax * 100)));
-  return { elevMin, elevMax, slopeMax: slopePct / 100 };
+  return j && j.ok ? roundRange(j) : null;
 }
 
-// A faixa medida saiu da tolerância da vigente? (Senão a vigente fica: cor
-// estável ao arrastar por perto, e nenhum tile é pedido de novo.)
-function ctopoRangeMoved(cur, next) {
-  const tol = Math.max(5, CTOPO_AUTO_TOL * (cur.elevMax - cur.elevMin));
-  return Math.abs(next.elevMin - cur.elevMin) > tol
-      || Math.abs(next.elevMax - cur.elevMax) > tol
-      || Math.abs(next.slopeMax - cur.slopeMax) > CTOPO_AUTO_SLOPE_TOL * cur.slopeMax;
+// A faixa tirada dos campos que estão à vista (a reserva do /stats). null =
+// nada baixado ainda, ou nenhum dado ali.
+function cameraTopoRangeFromTiles() {
+  return ctopoLayer ? roundRange(estimateRange(ctopoLayer.visibleFields())) : null;
+}
+function useCtopoRangeFromTiles() {
+  const r = cameraTopoRangeFromTiles();
+  if (!r) return;
+  ctopoAuto = { ...r, key: cameraTopoViewKey() };
+  updateCtopoPaint();
+  syncCameraTopoPlaceholders();
+}
+// O /stats não respondeu: a faixa passa a sair dos tiles — da leva INTEIRA.
+// Com meia dúzia deles a faixa sai torta (só o fundo de vale, só a serra) e a
+// cor pularia de novo; quem ainda está carregando espera o `load` da camada.
+function fallBackToCtopoTiles() {
+  ctopoFromTiles = true;
+  if (ctopoLayer && !ctopoLayer.isLoading()) useCtopoRangeFromTiles();
 }
 
-// Mede a vista e, ao chegar, põe/troca os tiles. Uma consulta por vista; a
-// resposta de uma vista que já ficou pra trás é descartada.
+// Mede a vista e repinta ao chegar. Uma consulta por vista; a resposta de uma
+// vista que já ficou pra trás é descartada.
 async function estimateCameraTopoAuto() {
   if (!cameraTopoOn || !cameraTopoIsAuto()) return;
   const bbox = cameraTopoViewBbox();
-  const key = bbox ? bbox.map((v) => v.toFixed(3)).join(',') : '';
-  if (key === ctopoAutoKey) {
-    // Mesma vista: ou a consulta dela já voltou (monta com o que há), ou está
-    // em voo (ela monta ao chegar).
-    if (!ctopoAutoInflight) syncCameraTopoLayer();
-    return;
-  }
+  const key = cameraTopoViewKey(bbox);
+  if (key === ctopoAutoKey) return;      // já medida, ou a consulta dela está em voo
   ctopoAutoKey = key;
   const seq = ++ctopoAutoSeq;
-  ctopoAutoInflight = true;
   let got = null;
   let failed = false;
   try {
@@ -2108,12 +2250,15 @@ async function estimateCameraTopoAuto() {
     failed = true;
     console.warn('[camera] a faixa da área visível não veio:', err);
   }
-  if (seq !== ctopoAutoSeq) return;      // a vista já é outra: vale a consulta dela
-  ctopoAutoInflight = false;
+  if (seq !== ctopoAutoSeq || !cameraTopoOn) return;   // a vista já é outra, ou a camada saiu
   if (failed) ctopoAutoKey = '';         // rede: o próximo movimento tenta de novo
-  if (got && (!ctopoAuto || ctopoRangeMoved(ctopoAuto, got))) ctopoAuto = got;
-  if (!cameraTopoOn) return;
-  syncCameraTopoLayer();
+  if (got) {
+    ctopoFromTiles = false;
+    ctopoAuto = { ...got, key };
+  } else {
+    fallBackToCtopoTiles();
+  }
+  updateCtopoPaint();
   syncCameraTopoPlaceholders();
 }
 function scheduleCameraTopoAuto() {
@@ -2121,48 +2266,83 @@ function scheduleCameraTopoAuto() {
   clearTimeout(ctopoAutoTimer);
   ctopoAutoTimer = setTimeout(estimateCameraTopoAuto, CTOPO_AUTO_DEBOUNCE_MS);
 }
+function onCameraTopoMove() {
+  // O arrasto pôs à vista um tile que ainda esperava a cor nova na fila.
+  if (ctopoStale.length && ctopoLayer) ctopoLayer.repaint([]);
+  scheduleCameraTopoAuto();
+}
+// Chegou a leva de tiles e o /stats segue sem responder: refaz a faixa com ela.
+function onCtopoTilesLoaded() {
+  if (ctopoFromTiles && cameraTopoIsAuto()) useCtopoRangeFromTiles();
+}
 
 function showCameraTopo() {
   if (cameraTopoOn) return;
   cameraTopoOn = true;
+  // Uma faixa medida noutra vista (a camada ficou desligada enquanto o mapa
+  // andava) não serve: os tiles esperam a desta.
+  if (ctopoAuto && ctopoAuto.key !== cameraTopoViewKey()) ctopoAuto = null;
+  updateCtopoPaint();
+  ctopoLayer = new CtopoFieldLayer(cameraTopoFieldUrl(), {
+    opacity: cameraTopoOpacity,
+    pane: LAYER_PANE('camera-topo'),
+    // 19 como os mapas de fundo: com o padrão do Leaflet (18) o relevo sumia
+    // no último nível de zoom.
+    maxZoom: 19,
+    maxNativeZoom: CTOPO_MAX_NATIVE_ZOOM,
+    // Cada tile guarda os campos além do canvas (~640 KB): margem de 1 tile.
+    keepBuffer: 1,
+    updateWhenZooming: false,
+    // Só pede tile quando o arrasto PARA: pedir cada tile varrido no caminho
+    // punha o servidor pra renderizar o que ninguém ia ver.
+    updateWhenIdle: true,
+    attribution: 'Câmera Topográfica · FABDEM',
+  });
+  ctopoLayer.on('load', onCtopoTilesLoaded);
+  ctopoLayer.addTo(map);
   // `rotateend`: girar muda os cantos da vista.
-  map.on('moveend rotateend', scheduleCameraTopoAuto);
-  if (!cameraTopoIsAuto()) { syncCameraTopoLayer(); return; }
+  map.on('moveend rotateend', onCameraTopoMove);
+  syncCameraTopoPlaceholders();
+  if (!cameraTopoIsAuto()) return;
   const seq = ++ctopoShowSeq;
-  estimateCameraTopoAuto();   // monta ao chegar
-  // Sem resposta a tempo: entra com o que houver (a faixa anterior, ou o
-  // `auto` do servidor) e a consulta troca os tiles quando voltar.
+  estimateCameraTopoAuto();
+  // O /stats não respondeu a tempo: a cor entra com a faixa dos próprios
+  // tiles, e a do servidor a corrige quando (e se) chegar.
   setTimeout(() => {
-    if (cameraTopoOn && seq === ctopoShowSeq && !cameraTopoLayer) syncCameraTopoLayer();
+    if (cameraTopoOn && seq === ctopoShowSeq && !ctopoAuto) fallBackToCtopoTiles();
   }, CTOPO_AUTO_WAIT_MS);
 }
 function hideCameraTopo() {
   cameraTopoOn = false;
   ctopoShowSeq++;
+  ctopoAutoSeq++;                        // resposta do /stats em voo: descartada
+  ctopoAutoKey = '';
+  ctopoFromTiles = false;
   clearTimeout(ctopoAutoTimer);
   ctopoAutoTimer = null;
-  map.off('moveend rotateend', scheduleCameraTopoAuto);
-  for (const l of [cameraTopoLayer, cameraTopoOutgoing]) {
-    if (l && map.hasLayer(l)) map.removeLayer(l);
-  }
-  // Recriada no próximo show (uma troca interrompida deixaria o contêiner escondido).
-  cameraTopoLayer = null;
-  cameraTopoOutgoing = null;
-  cameraTopoUrl = '';
+  clearTimeout(ctopoStaleTimer);
+  ctopoStale = [];
+  if (ctopoRepaintRaf) { cancelAnimationFrame(ctopoRepaintRaf); ctopoRepaintRaf = 0; }
+  map.off('moveend rotateend', onCameraTopoMove);
+  // Sair do mapa descarrega cada tile (tileunload) — campos e canvas vão junto.
+  if (ctopoLayer) { map.removeLayer(ctopoLayer); ctopoLayer = null; }
+  ctopoPaint = null;
+  ctopoPaintKey = '';
   syncCameraTopoPlaceholders();
 }
 function setCameraTopoOpacity(frac) {
   cameraTopoOpacity = frac;
   settings.cameraTopo.opacityPct = Math.round(frac * 100);
   saveSettings();
-  for (const l of [cameraTopoLayer, cameraTopoOutgoing]) if (l) l.setOpacity(frac);
+  if (ctopoLayer) ctopoLayer.setOpacity(frac);
 }
-// Um parâmetro mudou. Com campo em automático, quem monta é a medição (na
-// hora, se a vista é a mesma de antes) — assim os tiles não carregam duas vezes.
+// Um parâmetro mudou: repinta com o que há e, com campo em automático, confere
+// a faixa da vista (não pede nada se ela já foi medida).
 function refreshCameraTopo() {
   if (!cameraTopoOn) return;
-  if (cameraTopoIsAuto()) estimateCameraTopoAuto();
-  else syncCameraTopoLayer();
+  if (cameraTopoIsAuto() && ctopoAuto && ctopoAuto.key !== cameraTopoViewKey()) ctopoAuto = null;
+  updateCtopoPaint();
+  estimateCameraTopoAuto();
   syncCameraTopoPlaceholders();
 }
 // Nos campos em branco do modal, o número que o automático está usando agora.
@@ -2298,9 +2478,10 @@ const OVERLAY_LAYERS = [
     trashAction: () => clearRouteHighlight(),
   },
   { id: 'rmsampa',  label: 'Topografia Colorida Grande Sampa', layer: rmsampa,  defaultVisible: true,  defaultPct: 85 },
-  // Câmera Topográfica: relevo do FABDEM em tiles do cameratopo (cmocean.phase
-  // × declividade). O "Configurar" da linha abre o modal de parâmetros (min/max
-  // de elevação, declividade máx., γ, ciclos; em branco = pela área visível).
+  // Câmera Topográfica: relevo do FABDEM (cmocean.phase × declividade), com os
+  // campos vindos do cameratopo e a cor aplicada aqui. O "Configurar" da linha
+  // abre o modal de parâmetros (min/max de elevação, declividade máx., γ,
+  // ciclos; em branco = pela área visível).
   {
     id: 'camera-topo',
     label: 'Relevo Colorido Câmera Topográfica',
@@ -17335,12 +17516,19 @@ if (ctopoModal) {
   document.getElementById('ctopo-estimate')?.addEventListener('click', async () => {
     // "Fixar os valores desta área": a MESMA medição do automático (/stats da
     // área visível), só que gravada nos campos — a faixa para de seguir o mapa.
+    // Sem resposta do servidor, vale a medida dos tiles que estão na tela.
     const btn = document.getElementById('ctopo-estimate');
     const prev = btn.textContent;
     btn.disabled = true; btn.textContent = 'Medindo…';
     try {
       const bbox = cameraTopoViewBbox();
-      const got = bbox ? await fetchCameraTopoStats(bbox) : null;
+      let got = null;
+      try {
+        got = bbox ? await fetchCameraTopoStats(bbox) : null;
+      } catch (e) {
+        got = cameraTopoRangeFromTiles();
+        if (!got) throw e;
+      }
       if (got) {
         Object.assign(settings.cameraTopo, { minElev: got.elevMin, maxElev: got.elevMax, maxSlope: got.slopeMax });
         saveSettings();
