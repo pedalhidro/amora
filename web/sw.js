@@ -25,7 +25,7 @@
 // origin) e v371/v372 saíram na `deploy` (busca de endereços, ⇄ inverter).
 // v373 fica acima de tudo que já circulou, que é o que importa: se a VERSION
 // não crescer, o service worker serve cache velho.
-const VERSION = 'phidro-v455';
+const VERSION = 'phidro-v456';
 const STATIC_CACHE = `${VERSION}-static`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
 const DATA_CACHE = 'phidro-data-v1';
@@ -74,6 +74,9 @@ const SHELL_ASSETS = [
   './lib/tokens.js',                // import do app.js (gerado de design/tokens)
   './lib/icons.js',                 // import do app.js (gerado de design/icons)
   './lib/poster.js',                // import() do app.js (🎨 Arte de anúncio) — versão casada com o app.js
+  './lib/mosaic.js',                // import() do app.js (camada "Mosaico de fotos") — versão casada com o app.js
+  './lib/mosaic-layout.js',         // import do mosaic.js e do worker dele
+  './lib/mosaic-worker.js',         // worker de módulo: o encaixe do mosaico
   './lib/busao/parking.js',         // import() do app.js (bicicletários/paraciclos) — vendorados do busão
   './lib/busao/schedule.js',
   './lib/busao/time.js',
@@ -272,6 +275,11 @@ const RUNTIME_HOSTS = [
   /(^|\.)routing\.openstreetmap\.de$/,
 ];
 
+function isMosaicUrl(url) {
+  return /(^|\.)telhas\.pedalhidrografi\.co$/.test(url.hostname)
+    && url.pathname.startsWith('/mosaico/');
+}
+
 function isGraphUrl(url) {
   return /(^|\.)telhas\.pedalhidrografi\.co$/.test(url.hostname)
     && url.pathname.endsWith('/sampa-viario-graph.bin');
@@ -372,6 +380,16 @@ self.addEventListener('fetch', (event) => {
   // outra cópia inteira em 2º plano a cada uso). Range passa direto.
   if (isGraphUrl(url)) {
     if (!req.headers.has('range')) event.respondWith(graphResponse(event));
+    return;
+  }
+
+  // Mosaico de fotos (lib/mosaic.js): arquivos estáticos em telhas/mosaico/. O
+  // índice é rede primeiro, com a última cópia de reserva offline; as folhas
+  // têm o hash do conteúdo no nome — cache-first, no cache de tiles (vêm por
+  // fetch(), não por <img>: não cairiam na regra de tiles logo abaixo).
+  if (isMosaicUrl(url)) {
+    if (url.pathname.endsWith('/index.json')) event.respondWith(mosaicIndexResponse(event));
+    else if (req.mode === 'cors') event.respondWith(tileResponse(event));
     return;
   }
 
@@ -586,6 +604,21 @@ async function tileResponse(event) {
     return hit;
   }
   return tileFetch(req, event);
+}
+// Índice do mosaico de fotos: sempre a rede (o app pede com no-cache — o
+// índice diz quais folhas valem); sem rede, a última cópia guardada.
+async function mosaicIndexResponse(event) {
+  const req = event.request;
+  const cache = await caches.open(DATA_CACHE);
+  try {
+    const res = await fetch(req);
+    if (res.ok && res.status === 200 && res.type === 'cors') {
+      extend(event, cache.put(req.url, res.clone()).catch(() => {}));
+    }
+    return res;
+  } catch (_) {
+    return (await cache.match(req.url)) || Response.error();
+  }
 }
 async function tileFetch(req, event = null) {
   const res = await fetch(req);
