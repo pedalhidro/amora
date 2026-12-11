@@ -122,6 +122,16 @@ const SETTINGS_DEFAULTS = {
     // ph:hasNewcomer) NÃO são afetados pelo toggle — só a renderização.
     list: false,
   },
+  mosaic: {
+    // Camada "Mosaico de fotos": com o mapa girado as fotos ficam DE PÉ (só o
+    // lugar delas acompanha o chão). Ligado, giram junto com o mapa.
+    rotateWithMap: false,
+    // Quantas mídias entram, sorteadas (0 = todas). Cada uma é uma thumb.jpg
+    // baixada (~13 kB): 2.500 ≈ 30 MB; o acervo inteiro passa de 130 MB.
+    sample: 2500,
+    // Lado maior de cada foto, em px com o mapa no zoom 14 (5–100).
+    maxDim: 20,
+  },
   liveLocation: {
     // Compartilhamento de localização ao vivo (opt-in, pseudônimo, efêmero).
     // `enabled` NUNCA persiste ligado entre sessões (resetado no boot, igual
@@ -423,6 +433,7 @@ const DEFAULT_LAYER_ORDER = [
   'saved-routes',              // rotas salvas no Traçar, logo abaixo das do censo
   'routes',                    // linhas das rotas, no topo das camadas de mapa
   'route-highlight',           // rota destacada (1,5×), acima das rotas normais
+  'mosaic',                    // mosaico de fotos: cobre tudo o que é camada de mapa
 ];
 const LAYER_ORDER_KEY = 'phidro:layerOrder';
 let layerOrder = DEFAULT_LAYER_ORDER.slice();
@@ -2181,6 +2192,100 @@ const BASE_LAYERS = [
 // Guarda cópias 1,5× mais grossas das rotas escolhidas; a linha "Rota destacada"
 // no painel de camadas (só aparece quando há destaque) tem 🗑 pra limpar.
 const routeHighlightGroup = L.featureGroup();
+
+// ─── Mosaico de fotos ────────────────────────────────────────────────────────
+// Uma amostra das mídias do acervo (com ou sem coordenada), pequenas e presas
+// ao chão, cada uma na vaga livre mais perto do lugar dela — o desenho, o
+// encaixe e a carga moram em lib/mosaic.js (+ mosaic-layout.js /
+// mosaic-worker.js), que só entra quando a camada é ligada. É tudo no
+// navegador: lê o catálogo (data/images.ttl) e a thumb.jpg de cada mídia da
+// amostra — nada assado, nada no servidor. Quantas mídias e o tamanho delas
+// são ajustes (settings.mosaic). O bloco mora ANTES do registro de camadas e
+// não lê const/let declarado abaixo dele fora de callbacks: o
+// restoreLayerState() do boot chama show() no meio da avaliação do módulo.
+const mosaicCtl = (() => {
+  let on = false, opacity = 1, inst = null, loading = null, paramsTimer = 0;
+  const load = () => (loading ??= import('./lib/mosaic.js').then((m) => {
+    inst = m.createMosaic({
+      map,
+      pane: LAYER_PANE('mosaic'),
+      coarse: isCoarsePointer(),
+      upright: () => settings.mosaic?.rotateWithMap !== true,
+      params: () => ({ count: settings.mosaic?.sample, longPx: settings.mosaic?.maxDim }),
+      // Mídia sem coordenada vai pra rota do passeio dela: o encaixe espera as
+      // rotas (routes.json) — sem elas o mosaico sairia todo errado.
+      routes: async () => {
+        await routesReady;
+        const out = new Map();
+        for (const [iri, r] of routes) if (r.entry?.latlngs?.length >= 2) out.set(iri, r.entry.latlngs);
+        return out;
+      },
+      onProblem: (what, err) => failToast(what, err),
+    });
+    inst.layer.setOpacity(opacity);
+    return inst;
+  }).catch((err) => { loading = null; throw err; }));
+  return {
+    isOn: () => on,
+    show() {
+      on = true;
+      // A 1ª vez lê o catálogo inteiro antes de aparecer a primeira foto.
+      if (!inst) showToast('Montando o mosaico de fotos…', 4000, 'working');
+      load().then((m) => { if (on && !map.hasLayer(m.layer)) m.layer.addTo(map); },
+        (err) => failToast('o mosaico de fotos', err));
+    },
+    hide() {
+      on = false;
+      if (inst && map.hasLayer(inst.layer)) map.removeLayer(inst.layer);
+    },
+    setOpacity(frac) {
+      opacity = frac;
+      inst?.layer.setOpacity(frac);
+    },
+    hitTest: (latlng) => (on && inst ? inst.hitTest(latlng) : null),
+    // Ajustes mudaram. O giro é lido a cada desenho; amostra e tamanho refazem
+    // o encaixe — com espera, porque o controle deslizante dispara a cada passo.
+    applySettings() {
+      if (!inst) return;
+      inst.redraw();
+      clearTimeout(paramsTimer);
+      paramsTimer = setTimeout(() => inst.applyParams(), 350);
+    },
+    debug: () => inst?.debug() || null,
+  };
+})();
+// Toque numa foto do mosaico abre a mídia na galeria (vale pra quem não tem
+// coordenada — não há marcador pra onde voar). O canvas não recebe eventos,
+// então o clique é lido na CAPTURA do contêiner, antes do Leaflet: assim a
+// foto ganha das linhas que ela cobre (rotas, cicloinfra). Quem está POR CIMA
+// do mosaico segue com o clique — marcadores, popups e as camadas que a pessoa
+// empilhou acima dele.
+const MOSAIC_OPEN_DELAY_MS = 280;
+let _mosaicOpenTimer = 0;
+map.getContainer().addEventListener('click', (ev) => {
+  if (!mosaicCtl.isOn() || drawingMode || document.body.classList.contains('poster-mode')) return;
+  if (map.dragging?.moved?.() || map.boxZoom?.moved?.()) return;   // fim de arraste não é toque
+  // Com as camadas sem eventos de ponteiro, o alvo é o próprio contêiner;
+  // controles e o que mais mora nele fora do mapPane ficam de fora.
+  const t = ev.target;
+  if (!(t instanceof Element) || (t !== ev.currentTarget && !t.closest('.leaflet-map-pane'))) return;
+  if (t.closest('.leaflet-marker-icon, .leaflet-popup, .leaflet-tooltip')) return;
+  const above = /leaflet-phlyr-([a-z0-9-]+)-pane/.exec(t.closest('.leaflet-pane')?.className || '');
+  if (above && layerOrder.indexOf(above[1]) > layerOrder.indexOf('mosaic')) return;
+  const hit = mosaicCtl.hitTest(map.mouseEventToLatLng(ev));
+  if (!hit) { clearTimeout(_mosaicOpenTimer); _mosaicOpenTimer = 0; return; }
+  ev.stopPropagation();
+  ev.preventDefault();
+  // Duplo clique / duplo toque é zoom (o `dblclick` segue pro Leaflet): a
+  // foto só abre se não vier um segundo clique logo em seguida.
+  const second = !!_mosaicOpenTimer;
+  clearTimeout(_mosaicOpenTimer);
+  _mosaicOpenTimer = second ? 0 : setTimeout(() => {
+    _mosaicOpenTimer = 0;
+    openImagensModalToMedia(hit.hash);
+  }, MOSAIC_OPEN_DELAY_MS);
+}, true);
+
 const OVERLAY_LAYERS = [
   {
     id: 'route-highlight',
@@ -2337,6 +2442,17 @@ const OVERLAY_LAYERS = [
     hide: () => hidePhotos(),
     setOpacity: (frac) => setPhotosOpacity(frac),
   },
+  // Mosaico de fotos: o acervo inteiro em blocos pequenos sobre o mapa (ver
+  // mosaicCtl acima). Desligado por padrão — cobre o mapa onde há muita foto.
+  {
+    id: 'mosaic',
+    label: 'Mosaico de fotos',
+    defaultVisible: false,
+    defaultPct: 100,
+    show: () => mosaicCtl.show(),
+    hide: () => mosaicCtl.hide(),
+    setOpacity: (frac) => mosaicCtl.setOpacity(frac),
+  },
   // Vídeo animado — o checkbox espelha `settings.clipsGhost.enabled`
   // (start/stop da reprodução); o slider controla a opacidade visual do
   // <video> sobreposto. Animação (botão da topbar) é o switch global.
@@ -2423,7 +2539,7 @@ const OVERLAY_LAYERS = [
 // aviso no console logo abaixo pega o esquecimento.
 const LAYER_GROUPS = [
   { id: 'amora', label: 'Amora', open: true,
-    ids: ['photos', 'clips-ghost', 'live-people', 'audio-loop'] },
+    ids: ['photos', 'mosaic', 'clips-ghost', 'live-people', 'audio-loop'] },
   { id: 'pedal', label: 'Pedal Hidrográfico', open: true,
     ids: ['osm-overpass', 'rmsampa', 'camera-topo', 'routes', 'route-highlight', 'saved-routes', 'onde-comer'] },
   { id: 'infra-material', label: 'Infraestrutura material',
@@ -6812,6 +6928,7 @@ function applyAllSettings() {
   applyAudioLoopSettings();
   applyImagesSettings();
   applyFovConeSettings();
+  mosaicCtl.applySettings();
   applyLiveLocation();   // liga/desliga transmissão + leitura de posições ao vivo
 }
 // Cone de visada: a opacidade pega efeito via CSS var (live), mas o

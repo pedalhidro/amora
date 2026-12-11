@@ -877,6 +877,24 @@
             </label>
             </details>
           </section>
+          <!-- Mosaico de fotos — com o mapa girado, as fotos ficam de pé ou giram junto -->
+          <section class="settings-section" data-section="mosaic">
+            <h3>Mosaico de fotos</h3>
+            <p class="muted">As fotos são sorteadas da galeria e baixadas quando a camada é ligada: 2.500 fotos são uns 30 MB; todas, mais de 130 MB.</p>
+            <label class="settings-row">
+              <span>Quantas fotos sortear (0 = todas)</span>
+              <input type="number" data-setting="mosaic.sample" min="0" max="100000" step="100" inputmode="numeric">
+            </label>
+            <label class="settings-row">
+              <span>Lado maior de cada foto (px, com o mapa no zoom 14)</span>
+              <input type="range" data-setting="mosaic.maxDim" min="5" max="100" step="1">
+              <output></output>
+            </label>
+            <label class="settings-row">
+              <span>Girar as fotos junto com o mapa (desligado, elas ficam de pé)</span>
+              <input type="checkbox" data-setting="mosaic.rotateWithMap">
+            </label>
+          </section>
           <!-- Acervo de imagens -->
           <section class="settings-section">
             <h3>Fotos e passeios</h3>

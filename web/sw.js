@@ -25,7 +25,7 @@
 // origin) e v371/v372 saíram na `deploy` (busca de endereços, ⇄ inverter).
 // v373 fica acima de tudo que já circulou, que é o que importa: se a VERSION
 // não crescer, o service worker serve cache velho.
-const VERSION = 'phidro-v455';
+const VERSION = 'phidro-v456';
 const STATIC_CACHE = `${VERSION}-static`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
 const DATA_CACHE = 'phidro-data-v1';
@@ -74,6 +74,9 @@ const SHELL_ASSETS = [
   './lib/tokens.js',                // import do app.js (gerado de design/tokens)
   './lib/icons.js',                 // import do app.js (gerado de design/icons)
   './lib/poster.js',                // import() do app.js (🎨 Arte de anúncio) — versão casada com o app.js
+  './lib/mosaic.js',                // import() do app.js (camada "Mosaico de fotos") — versão casada com o app.js
+  './lib/mosaic-layout.js',         // import do mosaic.js: amostra, atratores e encaixe
+  './lib/mosaic-worker.js',         // worker clássico: lê o catálogo pro mosaico (usa o n3.min.js)
   './lib/busao/parking.js',         // import() do app.js (bicicletários/paraciclos) — vendorados do busão
   './lib/busao/schedule.js',
   './lib/busao/time.js',
