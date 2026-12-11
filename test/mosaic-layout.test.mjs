@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   MOSAIC_LONG_UNITS, MOSAIC_HOW, blockSize, seededRandom, lngToUnit, latToUnit,
-  prepareMosaic, layoutMosaic,
+  prepareMosaic, layoutMosaic, createPacker, unitsPerWorld, MOSAIC_UNITS_PER_WORLD,
 } from '../web/lib/mosaic-layout.js';
 
 const hex = (i) => i.toString(16).padStart(16, '0');
@@ -111,4 +111,60 @@ test('sem rota nenhuma carregada, ninguém fica sem lugar', () => {
   const out = layoutMosaic(prep);
   assert.ok([...prep.ax].every(Number.isFinite) && [...prep.ay].every(Number.isFinite));
   assert.equal([...out.placed].reduce((a, b) => a + b, 0), items.length);
+});
+
+test('a amostra é sorteada pelo hash: a mesma sempre, e aumentar só acrescenta', () => {
+  const items = acervo(400);
+  const routes = new Map([[TOUR, ROUTE]]);
+  const pick = (count) => new Set([...prepareMosaic(items, routes, { count }).order].map((i) => items[i].hash));
+  const a = pick(50), b = pick(50), c = pick(120);
+  assert.equal(a.size, 50);
+  assert.deepEqual([...a].sort(), [...b].sort());
+  for (const h of a) assert.ok(c.has(h), 'quem estava na amostra de 50 segue na de 120');
+  assert.equal(pick(0).size, 400);            // 0 = todas
+  assert.equal(pick(9999).size, 400);
+  // Fora da amostra não é encaixado.
+  const prep = prepareMosaic(items, routes, { count: 50 });
+  const out = layoutMosaic(prep);
+  assert.equal(out.placed.reduce((n, v) => n + v, 0), 50);
+});
+
+test('o tamanho da foto muda a célula, não a contagem: o mesmo lugar no chão', () => {
+  assert.equal(unitsPerWorld(20), MOSAIC_UNITS_PER_WORLD);
+  assert.equal(unitsPerWorld(40), MOSAIC_UNITS_PER_WORLD / 2);
+  assert.equal(unitsPerWorld(1), unitsPerWorld(5));       // piso
+  assert.equal(unitsPerWorld(1000), unitsPerWorld(100));  // teto
+  const items = acervo(40);
+  const routes = new Map([[TOUR, ROUTE]]);
+  const a = prepareMosaic(items, routes), b = prepareMosaic(items, routes, { longPx: 60 });
+  assert.equal(b.longPx, 60);
+  assert.equal(b.unitPx, 5);
+  for (let i = 0; i < items.length; i++) {
+    if (MOSAIC_HOW[a.how[i]] !== 'geo' && MOSAIC_HOW[a.how[i]] !== 'route') continue;
+    // mesmo ponto do mundo: a coordenada em células escala com a grade
+    assert.ok(Math.abs(a.ax[i] / a.unitsPerWorld - b.ax[i] / b.unitsPerWorld) < 1e-9);
+    assert.ok(Math.abs(a.ay[i] / a.unitsPerWorld - b.ay[i] / b.unitsPerWorld) < 1e-9);
+  }
+  // Fotos pequenas: a grade fica 4× mais fina e o encaixe segue sem sobrepor.
+  const small = prepareMosaic(acervo(600), routes, { longPx: 5 });
+  const out = layoutMosaic(small);
+  const seen = new Set();
+  for (let i = 0; i < small.n; i++) {
+    assert.equal(out.placed[i], 1);
+    for (let dy = 0; dy < small.bh[i]; dy++) for (let dx = 0; dx < small.bw[i]; dx++) {
+      const k = `${out.x[i] + dx},${out.y[i] + dy}`;
+      assert.ok(!seen.has(k), 'célula ocupada duas vezes');
+      seen.add(k);
+    }
+  }
+});
+
+test('o encaixador incremental dá o mesmo resultado que o encaixe de uma vez', () => {
+  const prep = prepareMosaic(acervo(300), new Map([[TOUR, ROUTE]]));
+  const all = layoutMosaic(prep);
+  const packer = createPacker();
+  for (const i of prep.order) {
+    const at = packer.place(prep.ax[i], prep.ay[i], prep.bw[i], prep.bh[i]);
+    assert.deepEqual(at, [all.x[i], all.y[i]]);
+  }
 });

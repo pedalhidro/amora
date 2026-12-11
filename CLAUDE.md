@@ -353,9 +353,8 @@ one optional hosted deploy target, not a dependency.
   baixo, a "Morros e Águas" do FGB, com o crédito do OSM escrito. Só leitura
   no servidor; miniaturas em `ignore/mosaic-cache/`, saída em `ignore/`.
   Padrão = ensaio de 5000 px com 1.500 sorteadas de até 100 px; `--count 0`
-  = o acervo inteiro. **`--layer DIR`** é outro produto: assa os arquivos
-  estáticos da camada "Mosaico de fotos" do mapa — ver "Mosaico de fotos" em
-  Key flows),
+  = o acervo inteiro. A camada "Mosaico de fotos" do mapa NÃO usa este script
+  — ela faz tudo no navegador; ver "Mosaico de fotos" em Key flows),
   `mock_location.sh` (empurra posições de
   teste da localização ao vivo pro backend — random walk, 1 ponto/3 s; bate no
   remoto amora por padrão, `--local` p/ 127.0.0.1:8080; curl não precisa de
@@ -764,41 +763,49 @@ Key flows:
   591 / `bikeParkingPara` 590, just under the photos) — so these rows are
   content layers, outside `DEFAULT_LAYER_ORDER`; only in-view markers are
   added, bicicletários from zoom 12 and paraciclos from 14, like busão.
-- **Mosaico de fotos** (`mosaic`, desligada por padrão): toda mídia da galeria
-  desenhada pequena sobre o mapa, perto do ATRATOR dela (coordenada própria →
-  ponto sorteado na rota do passeio → perto de mídia do mesmo passeio com
-  coordenada → ponto de uma rota qualquer). Experimento de arte: a posição é
-  aproximada de propósito. **Não tem backend:**
-  - `scripts/build-mosaic.py --layer DIR` assa `index.json` (uma linha por
-    mídia: hash, tipo, largura, altura, casa na folha, passeio, lat/lng) e as
-    FOLHAS `<sha16>.jpg` (1024², 32×32 miniaturas de 32 px esticadas pra casa
-    inteira; nome = hash do conteúdo). Cada mídia mantém a casa do índice
-    anterior, então uma rodada nova só troca a folha que mudou. Publicar =
-    espelhar o DIR em `gs://telhas/mosaico` (comandos no docstring do script).
-    **Nada reassa sozinho:** foto nova só entra no mosaico, e foto apagada só
-    sai da folha publicada, na próxima rodada + espelho — depois de apagar
-    mídia por privacidade, reasse e espelhe.
-  - O navegador lê de `MOSAIC_BASE_URL` (app.js) e decide ONDE cada foto fica:
-    `lib/mosaic-layout.js` (puro, determinístico — sementes pelo hash; testado
-    em `test/mosaic-layout.test.mjs`) roda em `lib/mosaic-worker.js` (~0,5 s
-    pras 10 mil mídias) e `lib/mosaic.js` desenha num canvas só, no pane da
-    camada. Tamanho no chão: 20 px de lado maior no zoom 14
-    (`MOSAIC_REF_ZOOM`/`MOSAIC_LONG_PX`). De longe desenha das folhas; de perto
-    troca pela `thumb.jpg` das mais próximas do centro (teto por contagem e por
-    bytes, menor no toque). As rotas vêm do `routes.json` que o app já tem
-    (`routesReady`).
+- **Mosaico de fotos** (`mosaic`, desligada por padrão): uma amostra das
+  mídias da galeria desenhada pequena sobre o mapa, cada uma perto do ATRATOR
+  dela (coordenada própria → ponto sorteado na rota do passeio → perto de
+  mídia do mesmo passeio com coordenada → ponto de uma rota qualquer).
+  Experimento de arte: a posição é aproximada de propósito. **É tudo no
+  navegador — sem backend, sem arquivo assado, sem passo de publicação**
+  (decisão de 12/2026; uma versão com folhas de miniaturas assadas por script
+  foi descartada):
+  - `lib/mosaic-worker.js` (worker clássico, `importScripts` do `n3.min.js`)
+    baixa e parseia `data/images.ttl` — o dump COMPLETO, não o `images-geo.ttl`
+    (a maioria das mídias não tem coordenada) — e devolve hash, tipo,
+    coordenada, passeio e miniatura de vídeo. As rotas vêm do `routes.json` que
+    o app já tem (`routesReady`).
+  - `lib/mosaic-layout.js` (puro, testado em `test/mosaic-layout.test.mjs`)
+    sorteia a amostra e os atratores pelo hash (a mesma em toda visita;
+    aumentar a amostra só acrescenta) e tem o encaixador incremental
+    `createPacker` — espiral curta e depois busca por pedaços de 64×64 células
+    que MARCA os pedaços onde um bloco daquele tamanho não cabe mais (sem isso
+    o acervo inteiro a 100 px levava 80 s; com isso, 3 s).
+  - `lib/mosaic.js` busca a `thumb.jpg` de cada mídia da amostra (é ali que se
+    descobre a proporção — o catálogo não a tem), encolhe numa casa de 32 px
+    de um atlas em memória e encaixa. As miniaturas chegam fora de ordem, mas
+    o encaixe segue a ordem do sorteio (`commit`, em fatias de 8 ms), então o
+    desenho final é determinístico. De longe desenha do atlas; de perto troca
+    pela `thumb.jpg` das mais próximas do centro (teto por contagem e por
+    bytes, menor no toque). Camada desligada cancela o que está em voo e solta
+    tudo 30 s depois.
+  - **Custo de rede:** ~13 kB por mídia. `settings.mosaic.sample` (padrão
+    2.500 ≈ 30 MB; 0 = todas, > 130 MB e 10 mil requisições) e
+    `settings.mosaic.maxDim` (lado maior em px no zoom 14, 5–100, padrão 20 —
+    muda o tamanho da CÉLULA da grade, o lado maior tem sempre 12 células)
+    ficam em Ajustes › Mosaico de fotos; mudar um deles refaz só o encaixe (o
+    atlas é reaproveitado). As miniaturas passam pelo cache de mídia do SW
+    (FIFO de 3000 — um mosaico grande o renova inteiro).
   - **Mapa girado:** por padrão as fotos ficam DE PÉ (contra-giradas no
     desenho, redesenho a cada passo do giro; vizinhas se sobrepõem nos cantos
-    e o toque vale pra de cima); `settings.mosaic.rotateWithMap` (Ajustes ›
-    Mosaico de fotos) faz girarem junto. Desenho e `hitTest` mudam JUNTOS.
+    e o toque vale pra de cima); `settings.mosaic.rotateWithMap` faz girarem
+    junto. Desenho e `hitTest` mudam JUNTOS (os dois percorrem `order`).
   - O canvas não recebe eventos: o toque é um `click` na CAPTURA do contêiner
     do mapa (`mosaicCtl.hitTest`) que abre a mídia na Galeria depois de
     `MOSAIC_OPEN_DELAY_MS` (um 2º clique cancela — o zoom de duplo clique
     segue valendo); ignora o editor de traçado, a Arte de anúncio, fim de
     arraste e marcadores/popups.
-  - SW: `index.json` é network-first com cópia offline; as folhas vão pro cache
-    de telhas (`isMosaicUrl`). Folha 404 = índice velho → o cliente rebusca o
-    índice (≤ 1×/min).
 - **Onde comer** (`onde-comer`): places to eat read AT RUNTIME from the wiki
   page `pedalhidrografi.co/wiki/Onde_comer` through Kartographer's API
   (`prop=mapdata`, `origin=*`) — the wiki page is the single source, no copy

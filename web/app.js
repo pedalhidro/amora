@@ -126,6 +126,11 @@ const SETTINGS_DEFAULTS = {
     // Camada "Mosaico de fotos": com o mapa girado as fotos ficam DE PÉ (só o
     // lugar delas acompanha o chão). Ligado, giram junto com o mapa.
     rotateWithMap: false,
+    // Quantas mídias entram, sorteadas (0 = todas). Cada uma é uma thumb.jpg
+    // baixada (~13 kB): 2.500 ≈ 30 MB; o acervo inteiro passa de 130 MB.
+    sample: 2500,
+    // Lado maior de cada foto, em px com o mapa no zoom 14 (5–100).
+    maxDim: 20,
   },
   liveLocation: {
     // Compartilhamento de localização ao vivo (opt-in, pseudônimo, efêmero).
@@ -2189,25 +2194,24 @@ const BASE_LAYERS = [
 const routeHighlightGroup = L.featureGroup();
 
 // ─── Mosaico de fotos ────────────────────────────────────────────────────────
-// Toda mídia do acervo (com ou sem coordenada), pequena e presa ao chão, cada
-// uma na vaga livre mais perto do lugar dela — o desenho, o encaixe e a carga
-// moram em lib/mosaic.js (+ mosaic-layout.js / mosaic-worker.js), que só entra
-// quando a camada é ligada. SEM backend: a lista e as folhas de miniaturas são
-// arquivos estáticos assados por `scripts/build-mosaic.py --layer` e publicados
-// em MOSAIC_BASE_URL; mídia enviada depois da última rodada só aparece na
-// próxima. O bloco mora ANTES do registro de camadas e não lê const/let
-// declarado abaixo dele fora de callbacks: o restoreLayerState() do boot chama
-// show() no meio da avaliação do módulo.
-const MOSAIC_BASE_URL = 'https://telhas.pedalhidrografi.co/mosaico/';
+// Uma amostra das mídias do acervo (com ou sem coordenada), pequenas e presas
+// ao chão, cada uma na vaga livre mais perto do lugar dela — o desenho, o
+// encaixe e a carga moram em lib/mosaic.js (+ mosaic-layout.js /
+// mosaic-worker.js), que só entra quando a camada é ligada. É tudo no
+// navegador: lê o catálogo (data/images.ttl) e a thumb.jpg de cada mídia da
+// amostra — nada assado, nada no servidor. Quantas mídias e o tamanho delas
+// são ajustes (settings.mosaic). O bloco mora ANTES do registro de camadas e
+// não lê const/let declarado abaixo dele fora de callbacks: o
+// restoreLayerState() do boot chama show() no meio da avaliação do módulo.
 const mosaicCtl = (() => {
-  let on = false, opacity = 1, inst = null, loading = null;
+  let on = false, opacity = 1, inst = null, loading = null, paramsTimer = 0;
   const load = () => (loading ??= import('./lib/mosaic.js').then((m) => {
     inst = m.createMosaic({
       map,
       pane: LAYER_PANE('mosaic'),
-      baseUrl: MOSAIC_BASE_URL,
       coarse: isCoarsePointer(),
       upright: () => settings.mosaic?.rotateWithMap !== true,
+      params: () => ({ count: settings.mosaic?.sample, longPx: settings.mosaic?.maxDim }),
       // Mídia sem coordenada vai pra rota do passeio dela: o encaixe espera as
       // rotas (routes.json) — sem elas o mosaico sairia todo errado.
       routes: async () => {
@@ -2225,6 +2229,8 @@ const mosaicCtl = (() => {
     isOn: () => on,
     show() {
       on = true;
+      // A 1ª vez lê o catálogo inteiro antes de aparecer a primeira foto.
+      if (!inst) showToast('Montando o mosaico de fotos…', 4000, 'working');
       load().then((m) => { if (on && !map.hasLayer(m.layer)) m.layer.addTo(map); },
         (err) => failToast('o mosaico de fotos', err));
     },
@@ -2237,7 +2243,14 @@ const mosaicCtl = (() => {
       inst?.layer.setOpacity(frac);
     },
     hitTest: (latlng) => (on && inst ? inst.hitTest(latlng) : null),
-    redraw: () => inst?.redraw(),
+    // Ajustes mudaram. O giro é lido a cada desenho; amostra e tamanho refazem
+    // o encaixe — com espera, porque o controle deslizante dispara a cada passo.
+    applySettings() {
+      if (!inst) return;
+      inst.redraw();
+      clearTimeout(paramsTimer);
+      paramsTimer = setTimeout(() => inst.applyParams(), 350);
+    },
     debug: () => inst?.debug() || null,
   };
 })();
@@ -6915,7 +6928,7 @@ function applyAllSettings() {
   applyAudioLoopSettings();
   applyImagesSettings();
   applyFovConeSettings();
-  mosaicCtl.redraw();    // "girar as fotos junto com o mapa" é lido a cada desenho
+  mosaicCtl.applySettings();
   applyLiveLocation();   // liga/desliga transmissão + leitura de posições ao vivo
 }
 // Cone de visada: a opacidade pega efeito via CSS var (live), mas o

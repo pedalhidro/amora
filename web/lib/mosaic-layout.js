@@ -15,30 +15,49 @@
 // outras (a vaga pode mudar — quem chega disputa espaço).
 //
 // A grade é o mundo inteiro em Web Mercator, em células de UNIT_PX px do zoom
-// de referência (~15 m em São Paulo). Não há quadro: foto de fora de São Paulo
-// fica onde foi tirada.
+// de referência (~15 m em São Paulo no tamanho padrão). Não há quadro: foto de
+// fora de São Paulo fica onde foi tirada.
+//
+// Dois parâmetros vêm de Ajustes: o LADO MAIOR da foto (`longPx`, em px no zoom
+// de referência — muda o tamanho da célula, não a contagem: o lado maior tem
+// sempre MOSAIC_LONG_UNITS células) e QUANTAS mídias entram (`count`; 0 =
+// todas). A amostra é sorteada pelo hash: a mesma em toda visita, e aumentar a
+// contagem só ACRESCENTA mídia.
 
 export const MOSAIC_REF_ZOOM = 14;
 export const MOSAIC_LONG_PX = 20;
+export const MOSAIC_LONG_PX_MIN = 5;      // abaixo disso as chaves da grade (22 bits) não cobrem o mundo
+export const MOSAIC_LONG_PX_MAX = 100;
 // Lado maior em células. 12 acerta 1:1, 4:3 (9) e 3:2 (8) em cheio e erra
 // 16:9 (7) por 4 % — o único recorte do mosaico é esse arredondamento.
 export const MOSAIC_LONG_UNITS = 12;
 export const MOSAIC_UNIT_PX = MOSAIC_LONG_PX / MOSAIC_LONG_UNITS;
 export const MOSAIC_UNITS_PER_WORLD = (256 * 2 ** MOSAIC_REF_ZOOM) / MOSAIC_UNIT_PX;
 
+export function clampLongPx(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n) || n <= 0) return MOSAIC_LONG_PX;
+  return Math.min(MOSAIC_LONG_PX_MAX, Math.max(MOSAIC_LONG_PX_MIN, n));
+}
+/** Células por volta do mundo pra fotos de `longPx` px de lado maior no zoom de referência. */
+export function unitsPerWorld(longPx = MOSAIC_LONG_PX) {
+  return (256 * 2 ** MOSAIC_REF_ZOOM) / (clampLongPx(longPx) / MOSAIC_LONG_UNITS);
+}
+
 const HOW = { geo: 0, route: 1, tour: 2, any: 3 };
 export const MOSAIC_HOW = Object.keys(HOW);
 
-// Espalhamento (células) em volta da mídia georreferenciada do mesmo passeio.
+// Espalhamento em volta da mídia georreferenciada do mesmo passeio, em células
+// do tamanho padrão (~600 m): com outro tamanho de foto, é convertido.
 const TOUR_SPREAD_UNITS = 40;
 const SE = [-23.5503, -46.6339];   // sem rota nenhuma carregada: em volta da Sé
 
-export function lngToUnit(lng) {
-  return ((lng + 180) / 360) * MOSAIC_UNITS_PER_WORLD;
+export function lngToUnit(lng, upw = MOSAIC_UNITS_PER_WORLD) {
+  return ((lng + 180) / 360) * upw;
 }
-export function latToUnit(lat) {
+export function latToUnit(lat, upw = MOSAIC_UNITS_PER_WORLD) {
   const s = Math.sin((Math.max(-85.0511, Math.min(85.0511, lat)) * Math.PI) / 180);
-  return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * MOSAIC_UNITS_PER_WORLD;
+  return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * upw;
 }
 
 // Tamanho do bloco, em células, de uma imagem w×h. Sem dimensão conhecida
@@ -74,13 +93,13 @@ function gauss(rng) {
 }
 
 // Polilinha (em células) → sorteio de um ponto, proporcional ao comprimento.
-function makeSampler(latlngs) {
+function makeSampler(latlngs, upw) {
   const n = latlngs.length;
   if (n < 2) return null;
   const x = new Float64Array(n), y = new Float64Array(n), cum = new Float64Array(n);
   for (let i = 0; i < n; i++) {
-    x[i] = lngToUnit(latlngs[i][1]);
-    y[i] = latToUnit(latlngs[i][0]);
+    x[i] = lngToUnit(latlngs[i][1], upw);
+    y[i] = latToUnit(latlngs[i][0], upw);
     if (i) cum[i] = cum[i - 1] + Math.hypot(x[i] - x[i - 1], y[i] - y[i - 1]);
   }
   const total = cum[n - 1];
@@ -108,19 +127,25 @@ const validGeo = (lat, lng) => Number.isFinite(lat) && Number.isFinite(lng)
  * Atratores, tamanhos e ordem de encaixe.
  *   items  — [{hash, w, h, lat, lng, tour}] (lat/lng/tour podem faltar)
  *   routes — Map ou objeto: IRI do passeio → [[lat, lng], …]
- * Devolve arrays tipados, prontos pra ir pro worker: ax/ay (atrator, em
- * células), bw/bh (bloco), how (índice em MOSAIC_HOW) e order (ordem de
- * encaixe: quem tem coordenada primeiro — fica mais perto do lugar certo —,
- * depois o resto; dentro de cada leva, embaralhado pelo hash).
+ *   opts   — { longPx, count }: lado maior da foto e tamanho da amostra (0 = todas)
+ * Devolve arrays tipados: ax/ay (atrator, em células), bw/bh (bloco — só de
+ * quem já tem w/h; a camada do mapa só conhece a proporção quando a miniatura
+ * chega, e chama blockSize ali), how (índice em MOSAIC_HOW) e order (ordem de
+ * encaixe, SÓ com a amostra: quem tem coordenada primeiro — fica mais perto do
+ * lugar certo —, depois o resto; dentro de cada leva, embaralhado pelo hash).
  */
-export function prepareMosaic(items, routes) {
+export function prepareMosaic(items, routes, opts = {}) {
   const n = items.length;
+  const longPx = clampLongPx(opts.longPx);
+  const upw = unitsPerWorld(longPx);
+  const perDefault = MOSAIC_LONG_PX / longPx;     // células daqui por célula do tamanho padrão
+  const spread = TOUR_SPREAD_UNITS * perDefault;
   const ax = new Float64Array(n), ay = new Float64Array(n);
   const bw = new Uint8Array(n), bh = new Uint8Array(n), how = new Uint8Array(n);
   const samplers = new Map();
   const entries = routes instanceof Map ? routes.entries() : Object.entries(routes || {});
   for (const [iri, latlngs] of entries) {
-    const s = Array.isArray(latlngs) ? makeSampler(latlngs) : null;
+    const s = Array.isArray(latlngs) ? makeSampler(latlngs, upw) : null;
     if (s) samplers.set(iri, s);
   }
   // "Uma rota qualquer": proporcional ao comprimento, em ordem estável de IRI.
@@ -134,7 +159,7 @@ export function prepareMosaic(items, routes) {
     const it = items[i];
     [bw[i], bh[i]] = blockSize(it.w, it.h);
     if (validGeo(it.lat, it.lng)) {
-      ax[i] = lngToUnit(it.lng); ay[i] = latToUnit(it.lat); how[i] = HOW.geo;
+      ax[i] = lngToUnit(it.lng, upw); ay[i] = latToUnit(it.lat, upw); how[i] = HOW.geo;
       if (it.tour) {
         if (!tourGeo.has(it.tour)) tourGeo.set(it.tour, []);
         tourGeo.get(it.tour).push(i);
@@ -153,7 +178,7 @@ export function prepareMosaic(items, routes) {
     } else if (it.tour && tourGeo.has(it.tour)) {
       const g = tourGeo.get(it.tour);
       const j = g[Math.min(g.length - 1, Math.floor(rng() * g.length))];
-      p = [ax[j] + gauss(rng) * TOUR_SPREAD_UNITS, ay[j] + gauss(rng) * TOUR_SPREAD_UNITS];
+      p = [ax[j] + gauss(rng) * spread, ay[j] + gauss(rng) * spread];
       how[i] = HOW.tour;
     } else if (pool.length) {
       const d = rng() * poolTotal;
@@ -161,7 +186,7 @@ export function prepareMosaic(items, routes) {
       while (k < pool.length - 1 && poolCum[k] < d) k++;
       p = samplers.get(pool[k]).sample(rng); how[i] = HOW.any;
     } else {
-      p = [lngToUnit(SE[1]) + gauss(rng) * 400, latToUnit(SE[0]) + gauss(rng) * 400];
+      p = [lngToUnit(SE[1], upw) + gauss(rng) * 400 * perDefault, latToUnit(SE[0], upw) + gauss(rng) * 400 * perDefault];
       how[i] = HOW.any;
     }
     ax[i] = p[0]; ay[i] = p[1];
@@ -170,26 +195,40 @@ export function prepareMosaic(items, routes) {
   // Ordem: chave = (tem coordenada?, hash embaralhado, hash) — estável.
   const key = new Float64Array(n);
   for (let i = 0; i < n; i++) key[i] = (how[i] === HOW.geo ? 0 : 1) + seededRandom(`ordem:${items[i].hash}`)() * 0.999;
-  const order = new Uint32Array(n);
-  for (let i = 0; i < n; i++) order[i] = i;
-  order.sort((a, b) => key[a] - key[b] || (items[a].hash < items[b].hash ? -1 : 1));
-  return { n, ax, ay, bw, bh, how, order };
+  const byHash = (a, b) => (items[a].hash < items[b].hash ? -1 : items[a].hash > items[b].hash ? 1 : 0);
+  // Amostra: as `count` mídias de menor sorteio (semente = o hash).
+  const count = Math.floor(Number(opts.count)) || 0;
+  let chosen = new Uint32Array(n);
+  for (let i = 0; i < n; i++) chosen[i] = i;
+  if (count > 0 && count < n) {
+    const draw = new Float64Array(n);
+    for (let i = 0; i < n; i++) draw[i] = seededRandom(`amostra:${items[i].hash}`)();
+    chosen.sort((a, b) => draw[a] - draw[b] || byHash(a, b));
+    chosen = chosen.slice(0, count);
+  }
+  const order = chosen;
+  order.sort((a, b) => key[a] - key[b] || byHash(a, b));
+  return { n, ax, ay, bw, bh, how, order, longPx, unitsPerWorld: upw, unitPx: longPx / MOSAIC_LONG_UNITS };
 }
 
 // ─── Encaixe ────────────────────────────────────────────────────────────────
 // Ocupação em pedaços de 64×64 células criados sob demanda (o mundo tem
-// 2,5 milhões de células de lado; o acervo ocupa uns poucos milhares de
-// pedaços). A vaga de cada bloco é a posição livre mais próxima do atrator em
-// distância euclidiana: os deslocamentos possíveis são pré-ordenados por
-// distância e percorridos em ordem.
+// milhões de células de lado; o acervo ocupa uns poucos milhares de pedaços).
+// A vaga de cada bloco é a posição livre mais próxima do atrator em distância
+// euclidiana (do canto do bloco ao canto que ele teria centrado no atrator).
 //
-// O que segura o custo no centro denso: a ocupação só CRESCE. Se pra um bloco
-// w×h tudo estava cheio até a distância ρ de um atrator, continua cheio — e,
-// pra outro atrator a d células dali, tudo está cheio até ρ − d. Guardamos esse
-// raio por (região de 4×4 células, tamanho) e a busca seguinte começa dele em
-// vez de começar do zero.
+// A busca tem dois passos:
+//   1. espiral curta — os deslocamentos até SPIRAL_R células, pré-ordenados
+//      por distância. Resolve quase tudo onde o mosaico é ralo;
+//   2. por pedaços — anéis de pedaços em volta do atrator, do mais perto pro
+//      mais longe. Dentro de um pedaço a varredura parte do ponto mais perto do
+//      atrator e é podada pela melhor vaga já achada. A ocupação só CRESCE: um
+//      pedaço onde um bloco w×h não coube em posição nenhuma nunca mais vai
+//      caber, e fica marcado — no miolo cheio de um mosaico denso a busca
+//      atravessa os pedaços marcados sem olhar célula nenhuma. (Sem isso, o
+//      acervo inteiro com fotos grandes levava mais de um minuto.)
 const CHUNK_BITS = 6, CHUNK = 1 << CHUNK_BITS, CHUNK_MASK = CHUNK - 1;
-const FULL_BUCKET = 4;
+const SPIRAL_R = 24;
 
 function makeOffsets(rmax) {
   // Deslocamentos (dx, dy) do disco de raio rmax, ordenados por d² (counting sort).
@@ -213,24 +252,23 @@ function makeOffsets(rmax) {
       ox[k] = dx; oy[k] = dy;
     }
   }
-  // startOf[r] = índice do primeiro deslocamento com distância ≥ r.
-  const startOf = new Uint32Array(rmax + 2);
-  for (let r = 0; r <= rmax; r++) startOf[r] = counts[r * r];
-  startOf[rmax + 1] = total;
-  return { rmax, ox, oy, startOf, total };
+  return { ox, oy, total };
 }
+let SPIRAL = null;
 
 /**
- * Encaixa os blocos. Recebe o que prepareMosaic devolve; devolve o canto
- * superior esquerdo de cada bloco (x, y em células; -1 em `placed` = 0 pra
- * quem não coube — só acontece além de MAX_RADIUS células do atrator).
+ * Encaixador incremental: `place(ax, ay, w, h)` devolve o canto superior
+ * esquerdo [x, y] (em células) da vaga livre mais perto do atrator e a ocupa,
+ * ou null se não há vaga até `maxRadius` células dali. O resultado depende da
+ * ORDEM das chamadas — quem chama garante a ordem (a camada do mapa encaixa
+ * na ordem de prepareMosaic mesmo com as miniaturas chegando fora dela).
  */
-export function layoutMosaic({ n, ax, ay, bw, bh, order }, { maxRadius = 2048 } = {}) {
-  const x = new Int32Array(n), y = new Int32Array(n), placed = new Uint8Array(n);
+export function createPacker({ maxRadius = 2048 } = {}) {
+  SPIRAL ??= makeOffsets(SPIRAL_R);
   const chunks = new Map();
   let lastKey = -1, last = null;
   const chunkAt = (cx, cy, create) => {
-    const key = cy * 65536 + cx;
+    const key = cy * 1048576 + cx;
     if (key === lastKey && (last || !create)) return last;
     let c = chunks.get(key);
     if (!c && create) { c = new Uint8Array(CHUNK * CHUNK); chunks.set(key, c); }
@@ -254,45 +292,95 @@ export function layoutMosaic({ n, ax, ay, bw, bh, order }, { maxRadius = 2048 } 
     }
   };
 
-  let offs = makeOffsets(128);
-  const full = new Map();   // (região, tamanho) → raio até onde tudo está cheio
-  for (let k = 0; k < n; k++) {
-    const i = order[k];
-    const w = bw[i], h = bh[i];
-    const x0 = Math.round(ax[i] - w / 2), y0 = Math.round(ay[i] - h / 2);
-    const bx = Math.floor(x0 / FULL_BUCKET), by = Math.floor(y0 / FULL_BUCKET);
-    const fkey = (bx * 1048576 + by) * 256 + (w * 13 + h);
-    // Distância deste atrator ao centro da região (pra traduzir o raio guardado).
-    const dcx = x0 - (bx + 0.5) * FULL_BUCKET, dcy = y0 - (by + 0.5) * FULL_BUCKET;
-    const dc = Math.hypot(dcx, dcy);
-    const known = full.get(fkey) || 0;
-    let r = Math.max(0, Math.floor(known - dc));
-    let found = -1;
-    for (;;) {
-      if (r > offs.rmax) {
-        if (offs.rmax >= maxRadius) break;
-        offs = makeOffsets(Math.min(maxRadius, offs.rmax * 2));
+  // Pedaços onde um bloco deste tamanho não cabe em posição nenhuma.
+  const noRoom = new Set();
+  let bestD2 = 0, bestX = 0, bestY = 0;
+
+  // Procura no pedaço (cx, cy) uma posição mais perto de (x0, y0) que a melhor
+  // até aqui. Devolve true se TODAS as posições foram testadas e nenhuma serve.
+  const scanChunk = (cx, cy, x0, y0, w, h) => {
+    const c = chunks.get(cy * 1048576 + cx);
+    const left = cx << CHUNK_BITS, top = cy << CHUNK_BITS;
+    const nx = Math.min(left + CHUNK_MASK, Math.max(left, x0));
+    const ny = Math.min(top + CHUNK_MASK, Math.max(top, y0));
+    let skipped = false, fit = false;
+    // Linhas a partir da mais perto do atrator: ny, ny−1, ny+1, ny−2, …
+    for (let step = 0; step < 2 * CHUNK; step++) {
+      const yy = ny + ((step & 1) ? -((step + 1) >> 1) : (step >> 1));
+      if (yy < top || yy > top + CHUNK_MASK) continue;
+      const dy2 = (yy - y0) * (yy - y0);
+      if (dy2 >= bestD2) { skipped = true; continue; }
+      const row = (yy & CHUNK_MASK) << CHUNK_BITS;
+      // Em cada sentido a distância só cresce: a 1ª vaga achada é a melhor dele.
+      for (let dir = 1; dir >= -1; dir -= 2) {
+        for (let xx = dir > 0 ? nx : nx - 1; xx >= left && xx <= left + CHUNK_MASK; xx += dir) {
+          const d2 = (xx - x0) * (xx - x0) + dy2;
+          if (d2 >= bestD2) { skipped = true; break; }
+          if (c && c[row | (xx & CHUNK_MASK)]) continue;
+          if (blockFree(xx, yy, w, h)) { bestD2 = d2; bestX = xx; bestY = yy; fit = true; break; }
+        }
       }
-      const { ox, oy, startOf } = offs;
-      const end = startOf[offs.rmax + 1];
-      let j = startOf[r];
-      for (; j < end; j++) {
-        const c = chunkAt((x0 + ox[j]) >> CHUNK_BITS, (y0 + oy[j]) >> CHUNK_BITS, false);
-        // Teste barato primeiro: a célula do canto.
-        if (c && c[(((y0 + oy[j]) & CHUNK_MASK) << CHUNK_BITS) | ((x0 + ox[j]) & CHUNK_MASK)]) continue;
-        if (blockFree(x0 + ox[j], y0 + oy[j], w, h)) { found = j; break; }
-      }
-      if (found >= 0) break;
-      r = offs.rmax + 1;
     }
-    if (found < 0) continue;
-    const { ox, oy } = offs;
-    x[i] = x0 + ox[found]; y[i] = y0 + oy[found]; placed[i] = 1;
-    occupy(x[i], y[i], w, h);
-    // Tudo estritamente mais perto que a vaga achada estava cheio.
-    const dist = Math.hypot(ox[found], oy[found]);
-    const reach = dist - dc - 1e-9;
-    if (reach > known) full.set(fkey, reach);
+    return !skipped && !fit;
+  };
+
+  return {
+    place(axi, ayi, w, h) {
+      const x0 = Math.round(axi - w / 2), y0 = Math.round(ayi - h / 2);
+      // 1. espiral curta
+      const { ox, oy, total } = SPIRAL;
+      for (let j = 0; j < total; j++) {
+        const px = x0 + ox[j], py = y0 + oy[j];
+        const c = chunkAt(px >> CHUNK_BITS, py >> CHUNK_BITS, false);
+        // Teste barato primeiro: a célula do canto.
+        if (c && c[((py & CHUNK_MASK) << CHUNK_BITS) | (px & CHUNK_MASK)]) continue;
+        if (blockFree(px, py, w, h)) { occupy(px, py, w, h); return [px, py]; }
+      }
+      // 2. por pedaços, em anéis
+      const size = w * 16 + h;                         // w, h ≤ 12
+      const acx = x0 >> CHUNK_BITS, acy = y0 >> CHUNK_BITS;
+      const limit2 = maxRadius * maxRadius;
+      bestD2 = limit2 + 1;
+      const rings = Math.ceil(maxRadius / CHUNK) + 1;
+      for (let k = 0; k <= rings; k++) {
+        // Todo pedaço do anel k fica a pelo menos (k−1)·64 células do atrator.
+        if (k > 0) { const near = (k - 1) * CHUNK; if (near * near >= bestD2) break; }
+        for (let cy = acy - k; cy <= acy + k; cy++) {
+          if (cy < 0) continue;
+          const edgeRow = cy === acy - k || cy === acy + k;
+          for (let cx = acx - k; cx <= acx + k; cx += edgeRow ? 1 : 2 * k || 1) {
+            if (cx < 0) continue;
+            const flag = (cy * 1048576 + cx) * 256 + size;
+            if (noRoom.has(flag)) continue;
+            // Distância do atrator ao retângulo do pedaço.
+            const left = cx << CHUNK_BITS, top = cy << CHUNK_BITS;
+            const ddx = x0 < left ? left - x0 : x0 > left + CHUNK_MASK ? x0 - left - CHUNK_MASK : 0;
+            const ddy = y0 < top ? top - y0 : y0 > top + CHUNK_MASK ? y0 - top - CHUNK_MASK : 0;
+            if (ddx * ddx + ddy * ddy >= bestD2) continue;
+            if (scanChunk(cx, cy, x0, y0, w, h)) noRoom.add(flag);
+          }
+        }
+      }
+      if (bestD2 > limit2) return null;
+      occupy(bestX, bestY, w, h);
+      return [bestX, bestY];
+    },
+  };
+}
+
+/**
+ * Encaixa de uma vez o que prepareMosaic devolve (os blocos de `order`, na
+ * ordem). Devolve o canto superior esquerdo de cada bloco (x, y em células);
+ * `placed` = 0 pra quem ficou fora da amostra ou não coube.
+ */
+export function layoutMosaic({ n, ax, ay, bw, bh, order }, opts = {}) {
+  const x = new Int32Array(n), y = new Int32Array(n), placed = new Uint8Array(n);
+  const packer = createPacker(opts);
+  for (let k = 0; k < order.length; k++) {
+    const i = order[k];
+    const at = packer.place(ax[i], ay[i], bw[i], bh[i]);
+    if (!at) continue;
+    x[i] = at[0]; y[i] = at[1]; placed[i] = 1;
   }
   return { x, y, placed };
 }

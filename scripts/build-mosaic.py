@@ -29,29 +29,6 @@ Uso:
 Lê tudo do servidor (--base, produção por padrão): só leitura, nada é gravado
 lá. As miniaturas ficam em ignore/mosaic-cache/ — a 2ª rodada não baixa nada.
 Saída em ignore/ (a imagem, uma prévia JPEG e um .json com a posição de cada mídia).
-
---layer DIR é OUTRO produto: em vez da imagem, assa os arquivos estáticos que a
-camada "Mosaico de fotos" do mapa lê (web/lib/mosaic.js) — sem backend:
-
-  index.json      toda mídia com miniatura: [hash, tipo, largura, altura, casa,
-                  passeio, lat, lng(, miniatura do vídeo)] + a lista de folhas;
-  <sha16>.jpg     as FOLHAS: 1024×1024 px, 32×32 casas de 32 px, uma miniatura
-                  por casa (esticada pra casa inteira — o navegador a desenha na
-                  proporção certa). É o que o mapa mostra de longe; de perto ele
-                  troca pela thumb.jpg de cada mídia.
-
-ONDE cada foto fica não é decidido aqui: o navegador encaixa
-(web/lib/mosaic-layout.js). Cada mídia mantém a casa que tinha no índice
-anterior (o do DIR, senão o publicado em --layer-url), então numa nova rodada só
-muda a folha que ganhou ou perdeu mídia — o nome da folha é o hash do conteúdo.
-Mídia apagada do acervo sai do índice e da folha. Publicar = espelhar o DIR
-(com remoção do que sobrou lá — é o que tira do ar a folha antiga):
-
-  python scripts/build-mosaic.py --layer ignore/mosaico --refresh
-  gcloud storage rsync -r --delete-unmatched-destination-objects \
-      --cache-control="public,max-age=86400" ignore/mosaico gs://telhas/mosaico
-  gcloud storage objects update gs://telhas/mosaico/index.json \
-      --cache-control="public,max-age=300"
 """
 import argparse
 import hashlib
@@ -87,15 +64,6 @@ CREDIT = (150, 150, 150)
 OSM_IMAGE_CREDIT = "© OpenStreetMap · openstreetmap.org/copyright"
 
 Image.MAX_IMAGE_PIXELS = None
-
-# --layer: formato das folhas. Mudou aqui → mude o leitor (web/lib/mosaic.js lê
-# cell/cols/per do índice, mas confira) e suba LAYER_VERSION.
-LAYER_VERSION = 1
-LAYER_CELL = 32                 # lado da casa, px
-LAYER_COLS = 32                 # casas por linha (e linhas por folha)
-LAYER_QUALITY = 82
-LAYER_BG = (24, 26, 28)
-LAYER_URL = "https://telhas.pedalhidrografi.co/mosaico"
 
 
 def log(*a):
@@ -475,123 +443,6 @@ def draw_credit(canvas, lines, size):
 
 # ---------------------------------------------------------------- principal
 
-# ---------------------------------------------------------------- camada do mapa
-
-def layer_cell(path):
-    """Miniatura → (casa esticada, largura, altura). As dimensões são as da
-    miniatura como o navegador a mostra (orientação EXIF aplicada)."""
-    with Image.open(path) as im:
-        im.draft("RGB", (LAYER_CELL * 2, LAYER_CELL * 2))     # decodifica o JPEG já reduzido
-        im = ImageOps.exif_transpose(im).convert("RGB")
-        w, h = im.size
-        return im.resize((LAYER_CELL, LAYER_CELL), Image.LANCZOS), w, h
-
-
-def layer_dims(path):
-    with Image.open(path) as im:
-        w, h = im.size
-        if (im.getexif().get(0x0112) or 1) >= 5:
-            w, h = h, w
-        return w, h
-
-
-def previous_layer_index(out_dir, url):
-    """Índice da rodada anterior — é dele que saem as casas que cada mídia já
-    tinha. Do diretório de saída; senão, o publicado; senão, nenhum."""
-    local = out_dir / "index.json"
-    try:
-        if local.exists():
-            return json.loads(local.read_text(encoding="utf-8")), str(local)
-        if url:
-            data, _ = fetch(f"{url.rstrip('/')}/index.json", timeout=60)
-            return json.loads(data.decode("utf-8")), url
-    except (urllib.error.URLError, OSError, ValueError) as e:
-        log(f"  sem índice anterior ({e}) — casas novas pra todo mundo")
-    return None, None
-
-
-def bake_layer(media, out_dir, prev, workers):
-    """Grava index.json + folhas em out_dir. `media` já vem com `file`."""
-    per = LAYER_COLS * LAYER_COLS
-    out_dir.mkdir(parents=True, exist_ok=True)
-
-    def one(m):
-        try:
-            return layer_cell(m["file"])
-        except Exception as e:  # noqa: BLE001 — miniatura corrompida fica de fora
-            log(f"  miniatura ilegível {m['hash']}: {e}")
-            return None
-
-    with ThreadPoolExecutor(workers) as pool:
-        cells = list(pool.map(one, media))
-    good = [(m, c) for m, c in zip(media, cells) if c is not None]
-
-    # Casas: quem já tinha, mantém; mídia nova ocupa primeiro os buracos de
-    # mídia apagada, depois o fim. Assim só a folha que mudou muda de nome.
-    slot = {}
-    if (prev and prev.get("v") == LAYER_VERSION and prev.get("cell") == LAYER_CELL
-            and prev.get("cols") == LAYER_COLS):
-        alive = {m["hash"] for m, _ in good}
-        for row in prev.get("media", []):
-            if row[0] in alive and isinstance(row[4], int) and row[4] >= 0:
-                slot.setdefault(row[0], row[4])
-        if len(set(slot.values())) != len(slot):        # índice anterior inconsistente
-            slot = {}
-    taken = set(slot.values())
-    top = max(taken, default=-1)
-    holes = [s for s in range(top + 1) if s not in taken]
-    kept = len(slot)
-    for m, _ in good:
-        if m["hash"] not in slot:
-            if holes:
-                slot[m["hash"]] = holes.pop(0)
-            else:
-                top += 1
-                slot[m["hash"]] = top
-
-    n_pages = (max(slot.values(), default=-1) // per) + 1
-    sheets = [Image.new("RGB", (LAYER_COLS * LAYER_CELL,) * 2, LAYER_BG) for _ in range(n_pages)]
-    for m, (cell, _w, _h) in good:
-        pi, si = divmod(slot[m["hash"]], per)
-        sheets[pi].paste(cell, ((si % LAYER_COLS) * LAYER_CELL, (si // LAYER_COLS) * LAYER_CELL))
-    pages = []
-    for im in sheets:
-        buf = io.BytesIO()
-        # 4:4:4 e casas múltiplas do bloco do JPEG: nada vaza pra casa vizinha.
-        im.save(buf, "JPEG", quality=LAYER_QUALITY, subsampling=0, optimize=True)
-        data = buf.getvalue()
-        name = hashlib.sha1(data).hexdigest()[:16]
-        target = out_dir / f"{name}.jpg"
-        if not target.exists() or target.read_bytes() != data:
-            target.write_bytes(data)
-        pages.append(name)
-
-    tours, rows = {}, []
-    for m, (_cell, w, h) in good:
-        ti = tours.setdefault(m["tour"], len(tours)) if m["tour"] else -1
-        row = [m["hash"], 1 if m["kind"] == "video" else 0, w, h, slot[m["hash"]], ti,
-               None if m["lat"] is None else round(m["lat"], 6),
-               None if m["lng"] is None else round(m["lng"], 6)]
-        if m["kind"] == "video":
-            row.append(m["thumb"].removeprefix("clips/"))
-        rows.append(row)
-    index = {"v": LAYER_VERSION, "cell": LAYER_CELL, "cols": LAYER_COLS, "per": per,
-             "baked": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-             "pages": pages, "tours": list(tours), "media": rows}
-    (out_dir / "index.json").write_text(json.dumps(index, separators=(",", ":"), ensure_ascii=False),
-                                        encoding="utf-8")
-    # Folhas de rodadas anteriores que não valem mais: saem do diretório (é o
-    # que faz o espelhamento tirá-las do ar — uma delas pode ter foto apagada).
-    stale = [p for p in out_dir.glob("*.jpg") if p.stem not in set(pages)]
-    for p in stale:
-        p.unlink()
-    size = sum((out_dir / f"{k}.jpg").stat().st_size for k in set(pages))
-    log(f"camada: {len(rows)} mídias em {len(pages)} folhas ({size / 1e6:.1f} MB) · "
-        f"{kept} mantiveram a casa, {len(rows) - kept} novas · {len(stale)} folhas antigas removidas · "
-        f"índice {(out_dir / 'index.json').stat().st_size / 1e3:.0f} kB")
-    return index
-
-
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--base", default="https://amora.pedalhidrografi.co", help="servidor de onde ler catálogo, rotas e miniaturas")
@@ -613,10 +464,6 @@ def main():
     ap.add_argument("--out", type=Path, help="arquivo de saída (.png ou .jpg; padrão ignore/mosaico-<size>.jpg)")
     ap.add_argument("--preview", type=int, default=2000, help="lado da prévia JPEG (0 = sem)")
     ap.add_argument("--workers", type=int, default=32)
-    ap.add_argument("--layer", type=Path, metavar="DIR",
-                    help="em vez da imagem, assa os arquivos da camada \"Mosaico de fotos\" do mapa (índice + folhas) em DIR")
-    ap.add_argument("--layer-url", default=LAYER_URL,
-                    help="onde a camada está publicada — de onde sai o índice anterior quando DIR está vazio ('' = não buscar)")
     args = ap.parse_args()
 
     max_dim = args.max_dim or max(4, round(args.size / 50))
@@ -635,19 +482,7 @@ def main():
     everyone = load_media(ttl, not args.no_videos)
     log(f"  {len(everyone)} mídias, {len(routes)} rotas")
 
-    if args.layer:
-        # A camada do mapa leva o acervo inteiro e não tem quadro: quem encaixa
-        # é o navegador.
-        media, missing = download_thumbs(everyone, base, args.cache / "thumbs", args.workers)
-        if missing:
-            log(f"  {len(missing)} sem miniatura no servidor (ficam de fora)")
-        prev, where = previous_layer_index(args.layer, args.layer_url)
-        if prev:
-            log(f"  índice anterior: {where} ({len(prev.get('media', []))} mídias)")
-        bake_layer(media, args.layer, prev, args.workers)
-        print(args.layer / "index.json")
-        return
-
+    # O quadro sai do acervo INTEIRO — a amostra não muda o enquadramento.
     if args.center:
         lat, lng = (float(v) for v in args.center.split(","))
         span = args.span_km or 60.0
