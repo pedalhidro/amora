@@ -315,7 +315,7 @@
           </ul>
 
           <h3>Privacidade</h3>
-          <p>Sem conta, sem anúncios, sem rastreadores. O que você envia vira acervo público, e a localização ao vivo é opcional e passageira — os detalhes estão na <a href="./privacidade.html" target="_blank" rel="noopener">política de privacidade</a>.</p>
+          <p>Sem conta, sem anúncios, sem rastreamento. O amora só conta quanto cada parte é usada, em totais por dia que não identificam ninguém; dá para desligar em Ajustes. O que você envia vira acervo público, e a localização ao vivo é opcional e passageira — os detalhes estão na <a href="./privacidade.html" target="_blank" rel="noopener">política de privacidade</a>.</p>
           <h3>Custos</h3>
           <p><a href="./custos.html" target="_blank" rel="noopener"><svg class="icon" data-icon="coin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M14.8 9a2 2 0 0 0 -1.8 -1h-2a2 2 0 1 0 0 4h2a2 2 0 1 1 0 4h-2a2 2 0 0 1 -1.8 -1"/><path d="M12 7v10"/></svg> Quanto custa manter o amora no ar</a> — a conta do projeto, mês a mês.</p>
           <h3>Código-fonte</h3>
@@ -913,6 +913,16 @@
             </div>
           </section>
 
+          <!-- Contagem de uso (lib/atencao.js): a chave é deste aparelho, fora de data-setting -->
+          <section class="settings-section">
+            <h3>Contagem de uso</h3>
+            <p class="muted">O amora soma quanto tempo cada parte é usada, em totais por dia, sem saber quem usou. <a href="./privacidade.html#contagem" target="_blank" rel="noopener">Como funciona</a></p>
+            <label class="settings-row">
+              <span>Contar meu uso neste aparelho</span>
+              <input type="checkbox" id="contar-uso">
+            </label>
+          </section>
+
           <!-- O que pouca gente mexe: fica a um toque, fora da primeira leitura. -->
           <details class="settings-advanced">
             <summary>Avançado</summary>
@@ -1178,6 +1188,8 @@
          filtro SPARQL do mapa e pela galeria. Script clássico: define
          window.PhidroMediaQuery antes do app.js. -->
     <script src="lib/media-query.js"></script>
+    <script src="lib/atencao.js"></script>
+    <script src="lib/atencao-amora.js"></script>
     <script src="app.js" type="module"></script>
   </body>
 </html>

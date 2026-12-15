@@ -299,7 +299,8 @@ E o resto do shell (iOS):
 
 - **iOS:** assine com a conta Apple Developer, archive no Xcode, suba pelo App
   Store Connect, preencha o questionário de privacidade (coleta de localização
-  precisa, em background, não vinculada a identidade — é pseudônima e efêmera).
+  precisa, em background, não vinculada a identidade — é pseudônima e efêmera;
+  e dados de uso agregados, pra análise — ver `store/README.md`).
   Câmera, microfone e Fotos só são usados quando a pessoa escolhe tirar/salvar
   uma imagem.
 - **Android:** gere um AAB assinado, suba no Play Console, preencha a declaração

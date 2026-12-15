@@ -83,7 +83,7 @@ PARA O ACERVO
 • No app, o envio continua em segundo plano: dá pra apagar a tela ou ficar sem sinal no meio, que ele termina sozinho.
 • Tudo o que é enviado vira acervo público e aberto (licença CC BY-SA 4.0).
 
-O amora é software livre (GNU AGPL v3.0), feito por voluntários do coletivo: github.com/pedalhidro/amora. Não tem conta, anúncio nem rastreador.
+O amora é software livre (GNU AGPL v3.0), feito por voluntários do coletivo: github.com/pedalhidro/amora. Não tem conta nem anúncio, e não rastreia ninguém.
 ```
 
 ## Google Play — teste fechado
@@ -130,11 +130,14 @@ e-mail de contato; cada imagem também pode ser excluída no próprio app).
 | Fotos e vídeos → **fotos**, **vídeos** | sim | não¹ | sim | Funcionalidade do app (acervo) |
 | Informações pessoais → **nome** | sim | não¹ | sim | Funcionalidade do app (autoria, apelido ao vivo) |
 | IDs de dispositivo ou outros | sim² | não | sim | Funcionalidade do app (localização ao vivo) |
+| Atividade no app → **interações com o app** | sim³ | não | sim | Análise (contagem de uso) |
 
 ¹ O conteúdo fica **público** por escolha explícita de quem envia — o Play não
 conta isso como "compartilhamento com terceiros". ² Um identificador aleatório
 gerado pelo app ao ligar a localização ao vivo (não é o ID do aparelho).
-Nada é usado pra publicidade, análise ou personalização.
+³ Desde a v458: segundos de uso de cada parte do app, somados num total por
+dia, sem identificador; dá pra desligar em Ajustes ("Contar meu uso neste
+aparelho"). Nada é usado pra publicidade ou personalização.
 
 ### Permissões de serviço em primeiro plano
 
@@ -198,7 +201,8 @@ User-generated content: uploaded photos and videos join the collective's public 
 **Para a App Store (depois do beta):** capturas de iPhone 6,9" (1320×2868) e,
 se o app continuar universal, de iPad 13"; questionário de Privacidade do App
 (mesmo conteúdo da tabela de Segurança dos dados: localização exata, fotos/
-vídeos, nome, identificador — tudo "não vinculado a identidade" e "sem
+vídeos, nome, identificador e **dados de uso → interação com o produto**, este
+com a finalidade "Análise" — tudo "não vinculado a identidade" e "sem
 rastreamento"); classificação etária 4+ com "conteúdo gerado por usuários" e
 "compartilhamento de localização" sinalizados. **Atenção à diretriz 1.2
 (conteúdo gerado por usuários):** a App Store exige um jeito de **denunciar**

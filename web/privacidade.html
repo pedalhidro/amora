@@ -45,12 +45,12 @@
 <body>
 <header>
   <h1>Privacidade no amora</h1>
-  <div class="sub">Site <a href="https://amora.pedalhidrografi.co/">amora.pedalhidrografi.co</a> e app “Amora” (Android e iOS) do Pedal Hidrográfico · atualizada em 1º de outubro de 2026</div>
+  <div class="sub">Site <a href="https://amora.pedalhidrografi.co/">amora.pedalhidrografi.co</a> e app “Amora” (Android e iOS) do Pedal Hidrográfico · atualizada em 15 de dezembro de 2026</div>
 </header>
 
 <section class="resumo" aria-label="Resumo">
   <ul>
-    <li><strong>Sem conta, sem anúncios, sem rastreadores.</strong> O amora não usa ferramentas de análise nem vende ou compartilha dados para publicidade.</li>
+    <li><strong>Sem conta, sem anúncios, sem rastreamento.</strong> O amora não vende nem compartilha dados para publicidade. Ele conta quanto cada parte é usada, em totais por dia que não identificam ninguém — e dá para desligar (<a href="#contagem">Contagem de uso</a>).</li>
     <li><strong>O que você envia vira acervo público.</strong> Fotos e vídeos enviados são publicados abertamente (licença CC BY-SA 4.0), com data, local e autoria — inclusive o arquivo original, com seus metadados.</li>
     <li><strong>Localização ao vivo é opcional e passageira.</strong> Fica desligada até você ligar, é vista por quem abrir o mapa e some do servidor no prazo que você escolhe (no máximo 24 horas).</li>
   </ul>
@@ -76,11 +76,20 @@
   <li><strong>Localização ao vivo (opcional, desligada por padrão):</strong> ao ligar, o amora envia ao servidor a sua posição, a precisão e o rumo, junto com o apelido que você escolher e um identificador aleatório do aparelho. Quem abrir o mapa vê você e o seu rastro. No app, o envio continua com a tela apagada até você desligar. Esses dados ficam <strong>só na memória do servidor</strong> — não são gravados em disco nem no acervo — e são apagados no prazo de retenção que você escolhe (3 horas por padrão, no máximo 24 horas), ou antes, se o servidor reiniciar.</li>
 </ul>
 
+<h2 id="contagem">Contagem de uso</h2>
+<p>Para orientar o trabalho no amora, contamos quanto tempo cada parte dele é usada. Durante o uso, mais ou menos uma vez por minuto e ao sair, o seu aparelho envia a um servidor do próprio coletivo, hospedado na Cloudflare:</p>
+<ul>
+  <li>quantas vezes cada parte foi aberta e quantos segundos ficou em uso: mapa, passeio ou foto aberta, Memória, Censo, traçado, localização ao vivo e envio;</li>
+  <li>quais dessas partes foram usadas na mesma visita.</li>
+</ul>
+<p>Esses números são somados aos de todo mundo, e só o <strong>total do dia</strong> fica guardado. Nenhum cookie ou identificador vai junto, nem o lugar em que você está, nem o que você viu, escreveu ou enviou. O endereço IP é usado só na hora, para barrar excesso de envios, e a contagem não o guarda. Nenhuma ferramenta de análise de terceiros participa. Os totais são públicos: <a href="https://atencao.pedalhidrografi.co/totals?site=AMORA">atencao.pedalhidrografi.co</a>.</p>
+<p>Para não participar, desligue “Contar meu uso neste aparelho” em <strong>Ajustes</strong>.</p>
+
 <h2>Notificações</h2>
 <p>No Android, o app mostra uma notificação enquanto envia arquivos em segundo plano e outra quando termina. Não há notificações de outro tipo.</p>
 
 <h2>Dados guardados no seu aparelho</h2>
-<p>Preferências (camadas ligadas, opacidade, apelido da localização ao vivo), rascunhos de traçados e formulários e a fila de envios ficam no armazenamento do navegador ou do app, no seu aparelho. Apagar os dados do site ou desinstalar o app remove tudo isso.</p>
+<p>Preferências (camadas ligadas, opacidade, apelido da localização ao vivo), rascunhos de traçados e formulários, a fila de envios e, para a contagem de uso, o que foi usado na última visita e por quanto tempo ficam no armazenamento do navegador ou do app, no seu aparelho. Apagar os dados do site ou desinstalar o app remove tudo isso.</p>
 
 <h2>Registros técnicos</h2>
 <p>Como qualquer site, os servidores que hospedam o amora (Google Cloud e Cloudflare) registram, por segurança e funcionamento, o endereço IP, a data, a página acessada e o navegador de cada acesso. Esses registros são mantidos por tempo limitado pelos provedores e não são usados para identificar nem acompanhar ninguém.</p>

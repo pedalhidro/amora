@@ -25,7 +25,7 @@
 // origin) e v371/v372 saíram na `deploy` (busca de endereços, ⇄ inverter).
 // v373 fica acima de tudo que já circulou, que é o que importa: se a VERSION
 // não crescer, o service worker serve cache velho.
-const VERSION = 'phidro-v457';
+const VERSION = 'phidro-v458';
 const STATIC_CACHE = `${VERSION}-static`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
 const DATA_CACHE = 'phidro-data-v1';
@@ -83,6 +83,8 @@ const SHELL_ASSETS = [
   './lib/busao/time.js',
   './lib/n3.min.js',                // parser dos TTL (ensureN3): sem ele, nada de fotos/passeios
   './lib/media-query.js',
+  './lib/atencao.js',               // contagem de uso (cópia de pedalhidro/atencao)
+  './lib/atencao-amora.js',         // …e qual atividade está em curso
   './lib/leaflet/leaflet.css',
   './lib/leaflet/leaflet.js',
   './lib/leaflet/images/layers.png',

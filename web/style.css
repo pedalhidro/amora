@@ -3214,6 +3214,7 @@ body:has(#media-lists-editor:not([hidden])) .photo-nav-arrow { display: none; }
   margin: 0;
   font-size: var(--ui-text-small);
 }
+.settings-section a { color: var(--ui-accent-default); }
 .settings-row {
   display: grid;
   grid-template-columns: minmax(0,1fr) auto;

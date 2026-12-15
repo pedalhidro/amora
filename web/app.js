@@ -7462,6 +7462,11 @@ function wireSettingsControls() {
   }
 }
 
+// "Contar meu uso" fica fora do objeto de ajustes: é deste aparelho, e o
+// contador (lib/atencao.js) lê a própria chave.
+const contarUsoEl = document.getElementById('contar-uso');
+contarUsoEl?.addEventListener('change', () => window.Atencao?.setCounted(contarUsoEl.checked));
+
 function openSettings() {
   if (!settingsModal) return;
   closeOtherMobileDialogs('settings');
@@ -7474,6 +7479,7 @@ function openSettings() {
   for (const el of settingsModal.querySelectorAll('[data-setting]')) {
     syncSettingsControl(el);
   }
+  if (contarUsoEl) contarUsoEl.checked = window.Atencao?.counted() ?? false;
   settingsModal.hidden = false;
 }
 function closeSettings() {
@@ -19534,7 +19540,9 @@ async function copySavedRouteLink(slug) {
 // backend/garmin.py; o SW deixa /garmin/ passar direto pra rede.
 const GARMIN_CODE_KEY = 'phidro:garminCode';
 
+let _garminEm = 0;   // último toque no ⌚ (contagem de uso)
 function garminAction(kind, id) {
+  _garminEm = Date.now();
   const code = storage.get(GARMIN_CODE_KEY) || '';
   if (code) sendToGarmin(kind, id, code);
   else exportGarminFit(kind, id);
@@ -21189,3 +21197,23 @@ if (welcomeModal) {
     || new URLSearchParams(location.search).get('welcome') === '0';
   if (!skip) openWelcome();
 }
+
+// ── Contagem de uso ─────────────────────────────────────────────────────────
+// Uma atividade por vez, a da janela aberta por cima; sem nenhuma, o mapa.
+// `parado` = segundos desde o último toque. Com a localização ao vivo ligada, o
+// mapa conta como LIVE, e também qualquer janela esquecida aberta (o LIVE não
+// tem limite de tempo parado: a pessoa está pedalando). O resto da regra mora em
+// lib/atencao-amora.js.
+function atividadeAtual(parado) {
+  const aberta = (el) => !!el && !el.hidden;
+  const { daPagina, PARADO } = window.amoraAtencao;
+  let code = 'BROWSE';
+  if (aberta(uploadModal) || aberta(tourModal)) code = 'UPLOAD';
+  else if (aberta(censoModal)) code = daPagina(censoIframe.contentWindow) || 'CENSO';   // o Censo abre o form de passeio por dentro
+  else if (aberta(imagensModal)) code = daPagina(imagensIframe.contentWindow) || 'BROWSE';
+  else if (drawingMode || Date.now() - _garminEm < 60000) code = 'PLANROUTE';
+  else if (aberta(routeModal) || photoPreviewMarker) code = 'VIEWRIDE';
+  if (_liveSharing && (code === 'BROWSE' || parado > (PARADO[code] ?? 60))) code = 'LIVE';
+  return code;
+}
+window.amoraAtencao?.contar(atividadeAtual);

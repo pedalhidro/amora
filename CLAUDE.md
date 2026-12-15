@@ -1960,6 +1960,12 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   and app.js fetches the `<dl>` on first open (it was ~110 KB, more than half
   of the shell, shipped on every `/passeio/` page too). Since v416 this is
   STRICT: shell and pages are served cache-first from the version's precache.
+- **Contagem de uso (v458):** `web/lib/atencao.js` is a COPY of
+  `client/atencao.js` in `pedalhidro/atencao` (change it there; activity codes
+  and factors live in that repo's `config.json`). `web/lib/atencao-amora.js`
+  says which activity each page is; on the map it's `atividadeAtual()` at the
+  end of `app.js`. A new window or page that isn't plain map browsing goes in
+  one of the two. What it sends must stay within what `privacidade.html` says.
 - **Service worker = one precache per deploy (v416).** Every file that
   `index.html`/`app.js` loads at boot goes in `SHELL_ASSETS` — ONE atomic
   `cache.addAll` (`{cache:'no-cache'}`: fresh but 304 when unchanged), so a
