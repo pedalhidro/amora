@@ -615,8 +615,8 @@ def _load_validator():
 #  • o grafo VIVO (`_dump_graph`) só é tocado sob _state_lock — mutação E
 #    iteração (um add/remove concorrente a uma iteração estoura o store de
 #    memória do rdflib). Quem lê fora do lock usa o SNAPSHOT (`_load_catalog`),
-#    uma cópia imutável da união dos catálogos, refeita preguiçosamente depois
-#    de cada commit (~14k adds, dezenas de ms — nada de I/O nem parse).
+#    uma união imutável dos catálogos, posta em dia preguiçosamente depois de
+#    cada commit.
 #  • `_mutating(fname)` é o jeito de mutar: entrega o grafo vivo sob o lock e,
 #    ao sair, `_commit_dump` serializa, grava no store, atualiza o texto em
 #    cache e invalida o snapshot. Se o corpo ou a gravação falhar, o grafo vivo
@@ -625,14 +625,29 @@ def _load_validator():
 #  • Escritas fora de banda no bucket (state-history restore, deploy --state,
 #    edição manual) continuam exigindo POST /reload, que zera tudo
 #    (`_reset_dump_caches`). É o protocolo que já valia pro catálogo.
+#  • UMA GRAVAÇÃO NÃO CUSTA O TAMANHO DO CATÁLOGO (catalog_inc.py, 12/2026).
+#    Até a v458 cada commit re-serializava o dump inteiro e cada snapshot
+#    recopiava a união: com 164 mil triples no images.ttl eram ~15 s de CPU por
+#    foto no Cloud Run, que saturado devolvia 429 pra todo mundo. Agora o grafo
+#    vivo mora num store que anota os sujeitos tocados; o commit re-escreve só
+#    os blocos Turtle deles (o arquivo é byte a byte o do rdflib) e o snapshot
+#    relê só eles. Tudo o que sair disso cai na serialização/cópia completa —
+#    `_serialize_dump` e `refresh_snapshot` dizem quando.
 _dumps = {}                 # fname → {"text": str|None, "graph": Graph|None}
-_catalog_cache = None       # snapshot (união imutável dos CATALOG_DUMPS)
+_catalog_cache = None       # snapshot vigente (união imutável dos CATALOG_DUMPS); None = invalidado
+_catalog_last = None        # o último snapshot montado — base do próximo; None = recopiar tudo
+
+
+def _inc():
+    """backend/catalog_inc.py, importado na 1ª vez (puxa o rdflib)."""
+    import catalog_inc
+    return catalog_inc
 
 
 def _invalidate_catalog():
-    """Invalida SÓ o snapshot da união (barato de refazer a partir dos grafos
-    vivos). _commit_dump já chama; as chamadas explícitas dos handlers seguem
-    válidas (idempotente)."""
+    """Invalida SÓ o snapshot da união (barato de pôr em dia a partir dos
+    grafos vivos). _commit_dump já chama; as chamadas explícitas dos handlers
+    seguem válidas (idempotente)."""
     global _catalog_cache
     _catalog_cache = None
 
@@ -640,10 +655,10 @@ def _invalidate_catalog():
 def _reset_dump_caches():
     """Descarta texto E grafos de todos os dumps — a próxima leitura volta ao
     store. Pra depois de escritas fora de banda (POST /reload)."""
-    global _catalog_cache
+    global _catalog_cache, _catalog_last
     with _state_lock:
         _dumps.clear()
-        _catalog_cache = None
+        _catalog_cache = _catalog_last = None
 
 
 def _load_dump_text(fname):
@@ -674,25 +689,74 @@ def _dump_graph(fname):
     """Grafo rdflib VIVO do dump `fname` (parseado uma vez por processo). SÓ
     sob _state_lock (RLock — reentrante): é mutado in place pelos RMW.
     Leitura fora do lock → `_load_catalog()` (snapshot)."""
+    global _catalog_cache, _catalog_last
     with _state_lock:
         text = _load_dump_text(fname)
         e = _dumps[fname]
         if e["graph"] is None:
-            g = _load_validator()["Graph"]()
+            _load_validator()   # antes de qualquer parse: fixa os conversores de datatype
+            g = _inc().new_tracked_graph()
             if text:
                 g.parse(data=text, format="turtle")
+            g.store.reset_tracking()   # o parse "tocou" tudo; daqui pra frente, só mudanças
             e["graph"] = g
+            # Grafo novo: o snapshot anterior não foi montado sobre ele.
+            _catalog_cache = _catalog_last = None
         return e["graph"]
 
 
 def _discard_dump_graph(fname):
     """Joga fora o grafo vivo (o texto em cache fica): o próximo acesso
     re-parseia o último estado PERSISTIDO."""
+    global _catalog_last
     with _state_lock:
         e = _dumps.get(fname)
         if e is not None:
             e["graph"] = None
+        # O snapshot pode ter lido sujeitos do grafo descartado no meio da
+        # mutação que falhou: o próximo é copiado do zero.
+        _catalog_last = None
         _invalidate_catalog()
+
+
+def _serialize_dump(fname, graph):
+    """Turtle do grafo vivo `graph`, sob _state_lock. Incremental: mantém um
+    bloco de texto por sujeito (catalog_inc.DumpBlocks) e re-escreve só os dos
+    sujeitos tocados desde o último commit; o resultado é byte a byte o de
+    `graph.serialize(format="turtle")`. A 1ª gravação do dump no processo
+    monta todos os blocos (~4 s pro images.ttl de 12/2026 — menos que a
+    serialização completa); as seguintes custam dezenas de ms.
+
+    Volta pra serialização completa do rdflib — e fica nela até o grafo ser
+    recarregado — quando o grafo sai do que os blocos cobrem
+    (catalog_inc.NeedsFull: nó em branco compartilhado, lista RDF, contagem de
+    triples que não fecha…) ou se o código dos blocos falhar. É a rede de
+    segurança: um bloco errado seria um catálogo errado no bucket."""
+    inc = _inc()
+    store = graph.store
+    tracked = isinstance(store, inc.TrackedMemory)
+    if tracked and store.blocks is not False and inc.usable():
+        try:
+            blocks = store.blocks
+            if blocks is None:
+                blocks = inc.DumpBlocks(graph)
+            else:
+                blocks.sync(store.touched)
+            text = blocks.text()
+            store.blocks = blocks
+            store.touched.clear()
+            return text
+        except inc.NeedsFull as why:
+            print(f"[catalogo] {fname}: fora do que os blocos cobrem ({why}) — "
+                  f"serialização completa até o próximo reload")
+        except Exception as e:  # noqa: BLE001 — bug nos blocos não pode custar a gravação
+            print(f"[catalogo] {fname}: blocos falharam ({e!r}) — serialização "
+                  f"completa até o próximo reload")
+            traceback.print_exc()
+        store.blocks = False
+    if tracked:
+        store.touched.clear()
+    return graph.serialize(format="turtle")
 
 
 def _commit_dump(fname):
@@ -701,7 +765,7 @@ def _commit_dump(fname):
     falhar, o grafo vivo é descartado e a exceção sobe pro handler (500)."""
     with _state_lock:
         e = _dumps[fname]
-        text = e["graph"].serialize(format="turtle")
+        text = _serialize_dump(fname, e["graph"])
         try:
             STORE.write_text(f"data/{fname}", text)
         except Exception:
@@ -745,21 +809,35 @@ CATALOG_DUMPS = ("tours.ttl", "images.ttl", "identities.ttl", "lists.ttl")
 
 def _load_catalog():
     """SNAPSHOT imutável da união dos CATALOG_DUMPS — pra leitura fora do lock
-    (validadores, resolvers, checagens de existência). Refeito
+    (validadores, resolvers, checagens de existência). Posto em dia
     preguiçosamente a partir dos grafos vivos depois de cada commit; NUNCA
-    mutar o objeto devolvido."""
-    global _catalog_cache
+    mutar o objeto devolvido (o store dele recusa).
+
+    Cada snapshot é um objeto NOVO (quem guardou o anterior segue vendo o que
+    via), mas reaproveita a base do anterior e relê só os sujeitos tocados
+    desde ele (catalog_inc.refresh_snapshot) — a cópia completa da união,
+    ~2,6 s com 167 mil triples, só acontece no boot, depois de um grafo
+    descartado/recarregado e a cada SNAPSHOT_LAYER_MAX triples mudadas."""
+    global _catalog_cache, _catalog_last
     snap = _catalog_cache
     if snap is not None:
         return snap
     with _state_lock:
         if _catalog_cache is not None:
             return _catalog_cache
-        catalog = _load_validator()["Graph"]()
-        for fname in CATALOG_DUMPS:
-            catalog += _dump_graph(fname)
-        _catalog_cache = catalog
-        return catalog
+        inc = _inc()
+        graphs = [_dump_graph(fname) for fname in CATALOG_DUMPS]   # pode zerar _catalog_last
+        dirty = set()
+        for g in graphs:
+            dirty |= g.store.touched_subjects
+            g.store.touched_subjects.clear()
+        previous = _catalog_last
+        if inc.snapshot_needs_rebase(previous, len(dirty)):
+            # Solta a base antiga ANTES de copiar a nova: as duas juntas são
+            # ~2× a memória do catálogo (a instância tem 1 GiB).
+            previous = _catalog_last = None
+        _catalog_cache = _catalog_last = inc.refresh_snapshot(previous, graphs, dirty)
+        return _catalog_cache
 
 
 def _validation_universe(data, catalog, exclude, own_subjects, inverse_preds=()):
@@ -1087,10 +1165,9 @@ def _derived_subjects(graph, root):
     energy, measured, route) e hoje são IRIs derivadas com o IRI do pai como
     prefixo. O `_` final evita casar IRIs irmãs (phd:tour_1 não pega
     phd:tour_10). Substitui o antigo walk de bnodes alcançáveis."""
-    from rdflib import URIRef
-    prefix = str(root) + "_"
-    return {s for s in set(graph.subjects())
-            if isinstance(s, URIRef) and str(s).startswith(prefix)}
+    # Nos grafos do catálogo (vivo, snapshot) sai de um índice de sujeitos; a
+    # varredura das 164 mil triples a cada purge eram ~60 ms, 3× por foto.
+    return _inc().iri_subjects_with_prefix(graph, str(root) + "_")
 
 
 def _purge_subject(graph, root):
@@ -3094,19 +3171,90 @@ def media_page(local):
 # vai pro bucket — nada de sync; cache por digest do texto do images.ttl (o
 # mesmo padrão do _tours_graph), refeita depois de cada commit. A galeria,
 # o censo, pessoas.html e memoria.html seguem no images.ttl completo.
-_images_geo_cache = {"digest": None, "text": None}
+#
+# Depois da 1ª gravação do processo a fatia é MONTADA DOS BLOCOS de texto do
+# images.ttl (`_images_geo_from_blocks`: escolhe os sujeitos e junta os blocos
+# deles, dezenas de ms); antes dela — e sempre que os blocos não existem — sai
+# do snapshot, copiando as triples pra um grafo e serializando (~5 s com o
+# acervo de 12/2026, e era isso a cada foto enviada). As duas dão as mesmas
+# triples; só os prefixos do cabeçalho diferem.
+_images_geo_cache = {"digest": None, "text": None, "src": None}
 _images_geo_lock = threading.Lock()
 
 
 def _images_geo_text():
     import hashlib
-    from collections import defaultdict
-    from rdflib import RDF, URIRef, BNode
     full = _load_dump_text("images.ttl") or ""
+    with _images_geo_lock:
+        if _images_geo_cache["src"] is full:      # o mesmo texto: nem o digest de 7 MB
+            return _images_geo_cache["text"]
     digest = hashlib.sha1(full.encode("utf-8")).hexdigest()
     with _images_geo_lock:
         if _images_geo_cache["digest"] == digest:
+            _images_geo_cache["src"] = full
             return _images_geo_cache["text"]
+    got = _images_geo_from_blocks()
+    if got is None:
+        text = _images_geo_from_snapshot()
+    else:
+        src, text = got
+        if src is not full:                       # houve um commit no meio do caminho
+            full = src or ""
+            digest = hashlib.sha1(full.encode("utf-8")).hexdigest()
+    with _images_geo_lock:
+        _images_geo_cache.update(digest=digest, text=text, src=full)
+    return text
+
+
+def _images_geo_license_subject():
+    from rdflib import URIRef
+    return URIRef(f"{PUBLIC_BASE_URL or 'https://amora.pedalhidrografi.co'}/data/images.ttl")
+
+
+def _images_geo_from_blocks():
+    """(texto do images.ttl a que a fatia corresponde, a fatia) montada dos
+    blocos do grafo vivo — ou None se não há blocos em dia (nenhuma gravação
+    neste processo ainda, blocos desligados, mutação em curso)."""
+    from rdflib import RDF, URIRef
+    inc = _inc()
+    with _state_lock:
+        e = _dumps.get("images.ttl")
+        g = e.get("graph") if e else None
+        if g is None:
+            return None
+        store = g.store
+        blocks = getattr(store, "blocks", None)
+        if not isinstance(blocks, inc.DumpBlocks) or store.touched:
+            return None
+        media_types = (URIRef(PH_NS + "StillImage"), URIRef(PH_NS + "MotionImage"))
+        loc = URIRef(SCHEMA_NS + "locationCreated")
+        generated = URIRef("http://www.w3.org/ns/prov#generated")
+
+        def is_media(s):
+            return any((s, RDF.type, t) in g for t in media_types)
+
+        roots = {s for s in g.subjects(loc, None) if is_media(s)}
+        roots |= {s for s in g.subjects(RDF.type, URIRef(PH_NS + "GeoreferencedImage"))
+                  if is_media(s)}
+        wanted = set(roots)
+        root_iris = {str(r) for r in roots}
+        for s in blocks.subjects():               # os nós derivados `<raiz>_geo|_hash`
+            if (isinstance(s, URIRef) and "_" in s.rsplit("/", 1)[-1]
+                    and s.rsplit("_", 1)[0] in root_iris):
+                wanted.add(s)
+        for r in roots:                           # os ph:Upload que as geraram
+            wanted.update(g.subjects(generated, r))
+        wanted.add(_images_geo_license_subject()) # a licença do dump
+        try:
+            # Os nós em branco legados vêm DENTRO do bloco de quem os referencia.
+            return e["text"], blocks.slice_text(wanted)
+        except inc.NeedsFull:
+            return None
+
+
+def _images_geo_from_snapshot():
+    from collections import defaultdict
+    from rdflib import RDF, URIRef, BNode
     Graph = _load_validator()["Graph"]
     cat = _load_catalog()                     # snapshot imutável — fora do lock
     media_types = (URIRef(PH_NS + "StillImage"), URIRef(PH_NS + "MotionImage"))
@@ -3140,13 +3288,9 @@ def _images_geo_text():
         for act in cat.subjects(generated, r):
             _copia(act)
     # A licença do dump, como no images.ttl.
-    for t in cat.triples((URIRef(f"{PUBLIC_BASE_URL or 'https://amora.pedalhidrografi.co'}/data/images.ttl"), None, None)):
+    for t in cat.triples((_images_geo_license_subject(), None, None)):
         out.add(t)
-    text = out.serialize(format="turtle")
-    with _images_geo_lock:
-        _images_geo_cache["digest"] = digest
-        _images_geo_cache["text"] = text
-    return text
+    return out.serialize(format="turtle")
 
 
 @app.get("/data/<filename>")

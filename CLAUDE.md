@@ -1610,11 +1610,45 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   store nunca divergem); o grafo vivo (`_dump_graph`) só é tocado sob o lock,
   iteração inclusive (add/remove concorrente a uma iteração estoura o store
   de memória do rdflib); leitura fora do lock usa `_load_catalog()`, um
-  SNAPSHOT imutável da união refeito preguiçosamente depois de cada commit
-  (~14k adds, dezenas de ms). `_tours_graph()` (feed/SSR/route-sync) segue
+  SNAPSHOT imutável da união posto em dia preguiçosamente depois de cada
+  commit. `_tours_graph()` (feed/SSR/route-sync) segue
   cacheado por digest do texto. Escritas fora de banda no bucket
   (`state-history.sh restore`, `deploy --state`, edição manual) continuam
   exigindo `POST /reload`, que agora zera texto E grafos.
+- **Uma gravação não custa o tamanho do catálogo (`backend/catalog_inc.py`,
+  12/2026).** Com 164 mil triples no `images.ttl`, cada foto enviada
+  re-serializava o dump inteiro (~6 s), recopiava o snapshot (~2,6 s) e
+  refazia a fatia `images-geo.ttl` (~5 s): ~15 s de CPU por foto no Cloud Run
+  (1 vCPU, 1 instância), que saturado deixa as requisições na fila e devolve
+  **429** ("aborted after waiting too long for an available instance") pra
+  todo mundo — o resto do lote e quem só abria o mapa. Agora: o grafo vivo
+  mora num `TrackedMemory` (anota os nós tocados por add/remove);
+  `_serialize_dump` mantém um bloco Turtle por sujeito (`DumpBlocks`) e
+  re-escreve só os tocados — o arquivo é **byte a byte** o de
+  `graph.serialize(format="turtle")`; `_load_catalog()` reaproveita a base do
+  snapshot anterior e relê só os sujeitos tocados (`refresh_snapshot`; a base
+  é recopiada no boot, depois de um descarte/`/reload` e a cada
+  `SNAPSHOT_LAYER_MAX` triples mudadas); a fatia geo é montada dos blocos
+  (`_images_geo_from_blocks`); `_derived_subjects` sai de um índice de
+  sujeitos. Medido numa cópia do catálogo de produção: 6,5 s → ~0,15 s por
+  foto (a 1ª gravação de cada processo monta os blocos, ~4 s). Regras:
+  - **Fora do que os blocos cobrem, volta a serialização completa** — nó em
+    branco referenciado por mais de um lugar, lista RDF, instância de
+    `rdfs:Class`, contagem de triples que não fecha (`NeedsFull`), exceção no
+    código dos blocos, ou `catalog_inc.usable()` falso (auto-teste contra o
+    rdflib instalado: o `_BlockWriter` usa métodos internos do
+    `TurtleSerializer`). Fica nela até o grafo ser recarregado; o log diz
+    `[catalogo] … serialização completa`. Se isso aparecer em produção, as
+    gravações voltaram a custar segundos.
+  - **Mutar o grafo vivo só pela API do `Graph`** (`add`/`remove`/`+=`/`set`/
+    `update`): é o que passa pelo rastreio. Nada de mexer nos índices do store.
+  - O snapshot é só leitura (o store recusa `add`) e cada um é um objeto novo —
+    `_media_index` compara identidade.
+  - O `catalog_inc.py` está no `COPY` do Dockerfile por nome. Mudou nele ou no
+    miolo do catálogo em `main.py`: `python3 test/test_catalog_inc.py
+    [pasta com os .ttl de produção]` (diferencial: blocos × rdflib e snapshot ×
+    união, depois de levas de mutações sorteadas; com a pasta, roda nos
+    catálogos de verdade e mostra os tempos).
 - **Nunca deixar o owlrl trocar os conversores de datatype do rdflib.**
   `_load_validator` seta `owlrl.DeductiveClosure.improved_datatype_generic =
   True` + `use_RDFLib_lexical_conversions()`. Sem isso, cada closure rdfs do
