@@ -19,6 +19,42 @@ User-agent: meta-externalagent
 User-agent: Amazonbot
 Disallow: /
 
+# Em 12/2026 os indexadores de busca dos mesmos donos tomaram o lugar: o
+# meta-webindexer chegou a 86% das requisições num dia e o Amzn-SearchBot veio
+# junto. São tokens SEPARADOS dos de cima (caíam no grupo "*") e NÃO são
+# crawlers de treino — alimentam as respostas da Meta AI e da Alexa. Por isso
+# não são banidos: ficam com o que interessa pra busca (início, passeios,
+# séries, Memória, rotas) e fora do que só custava CPU. Numa amostra de 12 h,
+# 97% do tempo de servidor do meta-webindexer ia pra /midia/ (uma página por
+# foto ou vídeo, relida 3 vezes), pras prévias /imagens/og/ e pros dumps
+# (/data/images.ttl baixado 1.490 vezes); as páginas de passeio davam < 1%.
+# O conteúdo das páginas liberadas já vem no HTML (v443), então elas não
+# dependem dos dumps pra serem lidas.
+# DIFERENTE do grupo "*": aqui galeria, mídia, pessoas e censo SÃO bloqueados.
+# O preço é o do primeiro parágrafo — o robô deixa de ver o noindex dessas
+# páginas, e uma URL linkada pode aparecer "sem conteúdo" — em troca de não
+# pagar o rastreio diário de ~8 mil páginas que já eram noindex.
+# O grupo com nome substitui o "*", então os Disallow de lá estão repetidos
+# aqui: regra nova no "*" entra nos dois. O Amzn-SearchBot obedece ao
+# robots.txt (documentado pela Amazon); do meta-webindexer não há confirmação
+# — se ele ignorar, o passo seguinte é servir os robôs de um cache na borda.
+User-agent: meta-webindexer
+User-agent: Amzn-SearchBot
+Disallow: /midia/
+Disallow: /imagens
+Disallow: /listas/
+Disallow: /pessoas
+Disallow: /censo
+Disallow: /data/
+Disallow: /routes.json
+Disallow: /upload_images.html
+Disallow: /upload_tour.html
+Disallow: /upload_videos.html
+Disallow: /subir
+Disallow: /photos/
+Disallow: /clips/
+Disallow: /tour_assets/
+
 User-agent: *
 Allow: /
 Allow: /data/data_graphs.ttl
