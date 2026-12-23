@@ -45,7 +45,7 @@
 <body>
 <header>
   <h1>Privacidade no amora</h1>
-  <div class="sub">Site <a href="https://amora.pedalhidrografi.co/">amora.pedalhidrografi.co</a> e app “Amora” (Android e iOS) do Pedal Hidrográfico · atualizada em 15 de dezembro de 2026</div>
+  <div class="sub">Site <a href="https://amora.pedalhidrografi.co/">amora.pedalhidrografi.co</a> e app “Amora” (Android e iOS) do Pedal Hidrográfico · atualizada em 23 de dezembro de 2026</div>
 </header>
 
 <section class="resumo" aria-label="Resumo">
@@ -85,11 +85,21 @@
 <p>Esses números são somados aos de todo mundo, e só o <strong>total do dia</strong> fica guardado. Nenhum cookie ou identificador vai junto, nem o lugar em que você está, nem o que você viu, escreveu ou enviou. O endereço IP é usado só na hora, para barrar excesso de envios, e a contagem não o guarda. Nenhuma ferramenta de análise de terceiros participa. Os totais são públicos: <a href="https://atencao.pedalhidrografi.co/totals?site=AMORA">atencao.pedalhidrografi.co</a>.</p>
 <p>Para não participar, desligue “Contar meu uso neste aparelho” em <strong>Ajustes</strong>.</p>
 
+<h2 id="creditos">Créditos públicos e recarga por Pix</h2>
+<p>A nuvem que mantém o amora e os outros sites do coletivo no ar é paga por uma caixa comum de créditos. Para mostrar quanto resta nela (e pôr em espera o que gasta nuvem quando ela acaba), a página principal do amora consulta o saldo em <a href="https://atencao.pedalhidrografi.co/pool">atencao.pedalhidrografi.co</a>, o mesmo servidor do coletivo que faz a contagem de uso, ao abrir e depois a cada poucos minutos. Essa consulta não leva cookie, identificador nem nada sobre você. O saldo é um número só, igual para todo mundo: não existe saldo por pessoa.</p>
+<p>Recarregar é opcional. Se você abrir a recarga e gerar um Pix, o formulário envia a esse servidor:</p>
+<ul>
+  <li>o <strong>valor</strong> da recarga;</li>
+  <li>um <strong>e-mail</strong>, que o Mercado Pago, a empresa que processa o Pix, exige. Ele é repassado ao Mercado Pago para criar a cobrança e <strong>não fica guardado</strong> pelo coletivo;</li>
+  <li>se você quiser preencher, um nome em <strong>“Agradecer a”</strong> e uma <strong>mensagem</strong>. Esses dois <strong>ficam públicos</strong>, ao lado do valor, nos agradecimentos: escreva só o que pode aparecer em público, ou deixe em branco.</li>
+</ul>
+<p>O endereço IP é usado só na hora, para barrar excesso de pedidos, e não é repassado ao Mercado Pago. O pagamento em si acontece no aplicativo do seu banco. O amora não vê nem recebe os dados da sua conta; o Mercado Pago trata os dados do pagamento conforme a política de privacidade dele.</p>
+
 <h2>Notificações</h2>
 <p>No Android, o app mostra uma notificação enquanto envia arquivos em segundo plano e outra quando termina. Não há notificações de outro tipo.</p>
 
 <h2>Dados guardados no seu aparelho</h2>
-<p>Preferências (camadas ligadas, opacidade, apelido da localização ao vivo), rascunhos de traçados e formulários, a fila de envios e, para a contagem de uso, o que foi usado na última visita e por quanto tempo ficam no armazenamento do navegador ou do app, no seu aparelho. Apagar os dados do site ou desinstalar o app remove tudo isso.</p>
+<p>Preferências (camadas ligadas, opacidade, apelido da localização ao vivo), rascunhos de traçados e formulários, a fila de envios, o último saldo dos créditos públicos que a página leu, a marca de que você fechou o aviso deles, o código de um Pix que você gerou e ainda não foi pago (para a página saber quando ele for confirmado) e, para a contagem de uso, o que foi usado na última visita e por quanto tempo ficam no armazenamento do navegador ou do app, no seu aparelho. Apagar os dados do site ou desinstalar o app remove tudo isso.</p>
 
 <h2>Registros técnicos</h2>
 <p>Como qualquer site, os servidores que hospedam o amora (Google Cloud e Cloudflare) registram, por segurança e funcionamento, o endereço IP, a data, a página acessada e o navegador de cada acesso. Esses registros são mantidos por tempo limitado pelos provedores e não são usados para identificar nem acompanhar ninguém.</p>
@@ -100,9 +110,10 @@
   <li>mapas e camadas: OpenStreetMap, Esri (imagem de satélite), GeoSampa (Prefeitura de São Paulo), OpenInfraMap e Bici Busão Sampa;</li>
   <li>busca de endereços: Photon (Komoot), que recebe o texto buscado;</li>
   <li>roteamento no editor de traçado: OSRM (routing.openstreetmap.de), que recebe os pontos do traçado;</li>
-  <li>altitude dos pontos de um traçado (quando o relevo próprio não cobre a região): Open-Meteo, que recebe as coordenadas desses pontos;</li>
+  <li>altitude dos pontos de um traçado (quando o relevo próprio não cobre a região ou não está disponível, o que inclui o período com os créditos públicos esgotados): Open-Meteo, que recebe as coordenadas desses pontos;</li>
   <li>bibliotecas de código: jsDelivr.</li>
 </ul>
+<p>A recarga dos créditos públicos por Pix é processada pelo Mercado Pago, mas o seu aparelho não conversa com ele: o valor e o e-mail chegam lá pelo servidor do coletivo, e o seu endereço IP não vai junto (<a href="#creditos">Créditos públicos e recarga por Pix</a>).</p>
 
 <h2>Seus direitos</h2>
 <p>Pela Lei Geral de Proteção de Dados (LGPD), você pode pedir acesso, correção ou exclusão dos seus dados, e informações sobre como são tratados. Escreva para <a href="mailto:contato@abiru.to">contato@abiru.to</a>.</p>

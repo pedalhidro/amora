@@ -4489,3 +4489,87 @@ body .trace-controls .trace-metrics:hover { background: var(--ui-state-hover); b
   .modal-content header .header-action .icon { width: 18px; height: 18px; }
 }
 .saved-route-band { margin-left: 2px; vertical-align: baseline; }
+
+/* ═══ v459 — créditos públicos da Abirutolândia (lib/creditos.css) ═══════════
+   O aviso, o saldo e a recarga por Pix são do lib/creditos.js (cópia de
+   pedalhidro/atencao: as cores e o desenho deles ficam lá). Aqui só o LUGAR de
+   cada um nesta página e o que fica em espera com os créditos esgotados
+   (body.pool-empty; a regra está em "Créditos públicos", no app.js). */
+.creditos-bar, .creditos-dialog { font-family: var(--ui-font-text); }
+/* O aviso. Com os créditos esgotados ele não tem como ser fechado, então não
+   pode ficar em cima de nada que se usa:
+   - os avisos do amora (.toast, .action-toasts) ocupam os 22 px do pé no
+     desktop: ele sobe pra cima deles;
+   - com uma folha ou modal aberto (body.modal-open) e na Arte de anúncio (o
+     mapa vira o palco) ele sai; a lista de passeios do celular o cobre. */
+.creditos-bar { --creditos-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+body.poster-mode .creditos-bar,
+body.modal-open .creditos-bar { display: none; }   /* a folha aberta é mais estreita que o aviso: sobravam as pontas */
+@media (min-width: 761px) {
+  /* Desktop: no meio do MAPA, não da janela — fora da lista de passeios (os
+     320 px da grade do body) e da folha do passeio ancorada à direita. */
+  body:not(.sidebar-hidden) .creditos-bar {
+    left: calc((100vw - 320px) / 2);
+    max-width: calc(100vw - 344px);
+  }
+  body.ride-docked.sidebar-hidden .creditos-bar {
+    left: calc((100vw - var(--ride-dock-cover, 0px)) / 2);
+    max-width: calc(100vw - var(--ride-dock-cover, 0px) - 24px);
+  }
+  body.ride-docked:not(.sidebar-hidden) .creditos-bar {
+    left: calc((100vw - 320px - var(--ride-dock-cover, 0px)) / 2);
+    max-width: calc(100vw - 344px - var(--ride-dock-cover, 0px));
+  }
+}
+/* O painel de camadas aberto termina acima do aviso (e rola por dentro): 54 px
+   do canto até o topo dele + os 76 px do pé + até duas linhas de aviso. Na
+   Arte de anúncio o painel muda de lugar e o aviso some: nada a encolher. */
+@media (min-width: 761px) and (min-height: 561px) {
+  body:has(.creditos-bar:not([hidden])):not(.layers-hidden):not(.poster-mode):not(.modal-open) .layer-panel { max-height: calc(100% - 216px); }
+}
+/* Janela baixa em layout de desktop (celular deitado): não cabem os dois. */
+@media (min-width: 761px) and (max-height: 560px) {
+  body:not(.layers-hidden) .creditos-bar { display: none; }
+}
+@media (max-width: 760px) {
+  /* No celular: acima da navegação (56 px), do "+ Novo" (até 120 px) e do chip
+     de filtro de fotos (até ~142 px). Com o chip de estado do ao vivo à vista
+     (132 px acima do pé do mapa, até três linhas), acima dele. */
+  .creditos-bar { --creditos-bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
+  body:has(#live-status-chip) .creditos-bar { --creditos-bottom: calc(270px + env(safe-area-inset-bottom, 0px)); }
+  /* O painel de camadas é uma folha dentro do mapa (o aviso ficaria por cima
+     dela) e a barra do Traçar ocupa o pé do mapa (o "+ Novo" também sai). */
+  body:not(.layers-hidden) .creditos-bar,
+  body.drawing .creditos-bar { display: none; }
+}
+
+/* O saldo ("restam R$ …"), ao lado do crédito do mapa (poolBadgeSlot no
+   app.js): os dois na mesma linha no desktop; no celular, um sob o outro, à
+   direita, sob o botão de camadas. */
+.leaflet-bottom.leaflet-left { display: flex; flex-wrap: wrap-reverse; align-items: flex-end; }
+.leaflet-container .pool-badge {
+  margin: 0 0 5px 6px;
+  font-family: var(--ui-font-text);
+  font-size: var(--ui-text-small);
+  line-height: 1.3;
+  color: var(--ui-content-primary);
+}
+.pool-badge .creditos-badge {
+  --creditos-badge-line: transparent;
+  --creditos-badge-bg: color-mix(in srgb, var(--ui-surface-panel) 88%, transparent);
+  padding: 1px 9px;
+}
+@media (hover: hover) {
+  .pool-badge .creditos-badge:hover { --creditos-badge-bg: var(--ui-surface-panel); }
+}
+@media (max-width: 760px) {
+  .leaflet-container .pool-badge { margin: 4px 10px 0 0; }
+  .pool-badge .creditos-badge { --creditos-badge-bg: var(--ui-surface-panel); padding: 5px 11px; }
+}
+
+/* Em espera sem créditos: as camadas marcadas com data-pool e os envios do
+   "+ Novo" esmaecem, mas seguem tocáveis — o toque explica o motivo e leva à
+   recarga (poolNotice). */
+body.pool-empty .layer-row[data-pool] > label > span,
+body.pool-empty :is(#subir-imagens-btn, #subir-upload-media, #subir-new-tour, #imagens-send) { opacity: 0.55; }
+body.pool-empty .layer-row[data-pool] > label > span::after { content: " · sem créditos"; }

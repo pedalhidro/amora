@@ -37,6 +37,36 @@ import {
 } from './lib/ctopo-field.js';
 import { icon as uiIcon } from './lib/icons.js';
 
+// ─── Créditos públicos da Abirutolândia ──────────────────────────────────────
+// A caixa comum que paga a nuvem dos sites (lib/creditos.js e lib/creditos.css,
+// cópias de pedalhidro/atencao: mude lá). O widget lê o saldo, mostra o aviso e
+// a recarga por Pix, e conta o nível ao applyPool (no fim do arquivo, onde ele é
+// ligado). Com o nível "empty" o amora desliga SÓ o que gasta nuvem — cada
+// trava é um `if (poolEmpty)` no ponto de entrada:
+//   envio de fotos e vídeos, passeio novo ..... openUploadModal / openTourModal
+//                                               (editar o que já existe passa)
+//   publicar o passeio da Arte de anúncio ..... poolHold → saveCenso (lib/poster.js)
+//   vídeo animado e loop de áudio (clipes) .... ghostShouldSuspend / startAudioLoop
+//   Relevo Colorido Câmera Topográfica ........ showCameraTopo / fetchCameraTopoStats
+//   Morros e Águas, Cicloinfra e Viário (FGB) . refresh() do makeOsmFgbLayer
+//   fundo d'água das miniaturas de rota ....... fillThumbHidro
+//   altitude pelo FABDEM ...................... sampleFabdemBatch (vale a fonte seguinte)
+//   menor energia fora do grafo do viário ..... energyRouteInner (o trecho fica reto)
+// Mapa e camadas de base, passeios, fotos e miniaturas (e o vídeo que a pessoa
+// abre), páginas de passeio, salvar rota e a localização ao vivo NÃO passam por
+// aqui. A escolha da pessoa (o checkbox da camada, a Animação) fica como está
+// — nunca desmarque uma camada pra travá-la: o persistLayerState gravaria isso
+// por cima do que ela escolheu. Quando o nível sai de "empty" o applyPool religa
+// tudo, sem recarregar. `poolEmpty` nasce do último estado que ESTE navegador
+// viu (até um dia): a visita que começa sem créditos não busca nada disso antes
+// de a rede responder. Sem leitura nenhuma, nada é desligado. Quem toca em algo
+// em espera recebe o motivo e a recarga (poolNotice); as linhas do painel
+// marcadas `pool` no registro esmaecem (body.pool-empty, style.css).
+let poolEmpty = window.Creditos?.cached()?.level === 'empty';
+let creditos = null;   // { open, refresh, state }, do Creditos.start (fim do arquivo)
+let _poolNoticeTimer = 0;
+let _poolElevNoted = false;   // o aviso do relevo do traçado sai uma vez por período sem créditos
+
 // ─── Settings ────────────────────────────────────────────────────────────────
 // Tudo aqui é tunável pelo modal de Configurações (gear no topbar). Defaults
 // vivem em SETTINGS_DEFAULTS; o objeto `settings` é o estado vivo, persistido
@@ -412,6 +442,26 @@ const mapCredit = (() => {
       render();
     },
   };
+})();
+
+// Saldo dos créditos públicos ("restam R$ …"): o botão é do lib/creditos.js,
+// que o põe nesta caixa quando lê a caixa comum (ver "Créditos públicos" no
+// topo e o Creditos.start no fim). Mora ao lado do crédito do mapa e muda de
+// canto com ele: embaixo à esquerda no desktop; no celular, sob o botão de
+// camadas — longe da navegação, do "+ Novo" e dos chips do pé do mapa. É um nó
+// irmão do crédito, nunca filho: o mapCredit reescreve o innerHTML dele.
+const poolBadgeSlot = (() => {
+  const el = L.DomUtil.create('div', 'leaflet-control pool-badge');
+  L.DomEvent.disableClickPropagation(el);   // o toque no saldo não vira clique no mapa (nem ponto no Traçar)
+  const box = map.getContainer();
+  const place = () => {
+    const phone = window.matchMedia('(max-width: 760px)').matches;
+    const host = box.querySelector(phone ? '.leaflet-top.leaflet-right' : '.leaflet-bottom.leaflet-left');
+    if (host && el.parentNode !== host) host.appendChild(el);
+  };
+  place();
+  window.addEventListener('resize', place);
+  return el;
 })();
 
 // ─── Ordem de empilhamento das camadas (z-index por pane) ────────────────────
@@ -1962,6 +2012,9 @@ const CTOPO_AUTO_DEBOUNCE_MS = 600;   // depois do moveend, como no cameratopo
 const CTOPO_AUTO_WAIT_MS = 3000;      // ao ligar: quanto os tiles esperam a faixa do /stats
 const CTOPO_STATS_TIMEOUT_MS = 8000;
 let cameraTopoOn = false;
+// A pessoa ligou a camada (o checkbox do painel). Sem créditos públicos ela não
+// vai pro mapa (`cameraTopoOn` fica false) e volta sozinha quando eles voltam.
+let cameraTopoWanted = false;
 let ctopoLayer = null;                // a CtopoFieldLayer no mapa (só enquanto ligada)
 let cameraTopoOpacity = settings.cameraTopo.opacityPct / 100;
 // A faixa do automático: { elevMin, elevMax, slopeMax, key }. `key` = a vista
@@ -2205,6 +2258,7 @@ function cameraTopoViewKey(bbox = cameraTopoViewBbox()) {
 // Percentis da área, já arredondados como no cameratopo. null = sem cobertura
 // de DEM ali; erro de rede LANÇA.
 async function fetchCameraTopoStats(bbox) {
+  if (poolEmpty) return null;   // créditos públicos esgotados: nada de pedir ao cameratopo
   const res = await fetch(
     `${CAMERATOPO_TILE_BASE}/stats?bbox=${bbox.map((v) => v.toFixed(5)).join(',')}&dem=fabdem`,
     { signal: typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(CTOPO_STATS_TIMEOUT_MS) : undefined },
@@ -2277,7 +2331,10 @@ function onCtopoTilesLoaded() {
 }
 
 function showCameraTopo() {
-  if (cameraTopoOn) return;
+  cameraTopoWanted = true;
+  // Créditos públicos esgotados: os campos (/field/) e o /stats são renderizados
+  // na nuvem. A camada fica só marcada; o applyPool a liga quando eles voltam.
+  if (cameraTopoOn || poolEmpty) return;
   cameraTopoOn = true;
   // Uma faixa medida noutra vista (a camada ficou desligada enquanto o mapa
   // andava) não serve: os tiles esperam a desta.
@@ -2313,6 +2370,11 @@ function showCameraTopo() {
   }, CTOPO_AUTO_WAIT_MS);
 }
 function hideCameraTopo() {
+  cameraTopoWanted = false;
+  dropCameraTopo();
+}
+// Tira a camada do mapa sem mexer na escolha da pessoa (créditos esgotados).
+function dropCameraTopo() {
   cameraTopoOn = false;
   ctopoShowSeq++;
   ctopoAutoSeq++;                        // resposta do /stats em voo: descartada
@@ -2488,6 +2550,10 @@ const OVERLAY_LAYERS = [
     defaultVisible: false,
     defaultPct: settings.cameraTopo.opacityPct,
     gear: true,
+    // `pool`: a camada gasta créditos públicos e fica em espera quando eles
+    // acabam; o texto completa o aviso ("Créditos … esgotados: <isto> quando
+    // alguém recarregar."). A trava em si mora em cada show/refresh.
+    pool: 'o Relevo Colorido Câmera Topográfica volta',
     show: () => showCameraTopo(),
     hide: () => hideCameraTopo(),
     setOpacity: (frac) => setCameraTopoOpacity(frac),
@@ -2525,6 +2591,7 @@ const OVERLAY_LAYERS = [
     label: 'Morros e Águas',
     defaultVisible: false,
     defaultPct: 100,
+    pool: 'a camada Morros e Águas volta',
     show: () => hidroLayer.show(),
     hide: () => hidroLayer.hide(),
     setOpacity: (frac) => hidroLayer.setOpacity(frac),
@@ -2535,6 +2602,7 @@ const OVERLAY_LAYERS = [
     label: 'Cicloinfra OSM',
     defaultVisible: false,
     defaultPct: 100,
+    pool: 'a camada Cicloinfra OSM volta',
     show: () => cicloinfraLayer.show(),
     hide: () => cicloinfraLayer.hide(),
     setOpacity: (frac) => cicloinfraLayer.setOpacity(frac),
@@ -2607,6 +2675,7 @@ const OVERLAY_LAYERS = [
     label: 'Viário OSM',
     defaultVisible: false,
     defaultPct: 100,
+    pool: 'a camada Viário OSM volta',
     show: () => viarioLayer.show(),
     hide: () => viarioLayer.hide(),
     setOpacity: (frac) => viarioLayer.setOpacity(frac),
@@ -2642,6 +2711,7 @@ const OVERLAY_LAYERS = [
     label: 'Vídeo animado',
     defaultVisible: true,
     defaultPct: 70,
+    pool: 'o vídeo animado volta',
     show: () => {
       if (settings.clipsGhost) settings.clipsGhost.enabled = true;
       saveSettings();
@@ -2676,6 +2746,7 @@ const OVERLAY_LAYERS = [
     label: 'Loop de áudio',
     defaultVisible: false,
     defaultPct: 80,
+    pool: 'o loop de áudio volta',
     show: () => {
       if (settings.audioLoop) settings.audioLoop.enabled = true;
       saveSettings();
@@ -3057,6 +3128,15 @@ function makeOsmFgbLayer({ id, label, sources,
 
   async function refresh() {
     if (!active) return;
+    // Créditos públicos esgotados: a camada segue ligada (a escolha é da
+    // pessoa), mas não lê o FGB — cada bloco é uma leitura paga do armazém.
+    // O ++seq aposenta a carga em voo; o applyPool chama de novo na volta.
+    if (poolEmpty) {
+      ++seq;
+      clear();
+      loaded = null;
+      return;
+    }
     const b = map.getBounds();
     const view = {
       west: b.getWest(), south: b.getSouth(),
@@ -3161,6 +3241,8 @@ function makeOsmFgbLayer({ id, label, sources,
         else l.setStyle({ opacity: frac });
       }
     },
+    // Os créditos públicos acabaram ou voltaram (applyPool): limpa ou recarrega.
+    refresh,
   };
 }
 
@@ -3994,6 +4076,7 @@ async function toggleAnimation() {
   settings.spotlight.enabled = enabling;
   saveSettings();
   applyPhotoAnim();
+  if (enabling && poolEmpty && settings.clipsGhost?.enabled !== false) poolNotice('o vídeo animado volta');
   if (enabling) await startClipsGhost();
   else stopClipsGhost();
 }
@@ -4639,7 +4722,10 @@ function ghostShouldSuspend() {
   for (const el of _otherMediaPlaying) {
     if (!el.isConnected || el.paused) _otherMediaPlaying.delete(el);
   }
-  return _otherMediaPlaying.size > 0 || mapCoveredByModal();
+  // Créditos públicos esgotados: os clipes saem do bucket, e cada troca de
+  // clipe é download pago. O fantasma fica suspenso e o applyPool o reconcilia
+  // quando o nível muda (a Animação dos marcadores, local, segue).
+  return poolEmpty || _otherMediaPlaying.size > 0 || mapCoveredByModal();
 }
 function reconcileGhostSuspension() {
   const want = ghostShouldSuspend();
@@ -6478,6 +6564,11 @@ let _uploadDirty = false;   // o form avisou (phidro-media-changed) que salvou/e
 // por postMessage (phidro-media-changed), então o reload ao fechar é o mesmo.
 function openUploadModal(page = 'upload_images.html') {
   if (!uploadModal) return;
+  // Créditos públicos esgotados: nada de envio novo (armazenar e converter
+  // mídia é o que mais gasta). O ✎ Editar (?edit=) passa: só mexe na ficha, os
+  // arquivos não são reenviados. Form com lote em curso ou cards guardados
+  // (fechado sem descartar) também: reabrir é o único jeito de voltar a eles.
+  if (!/[?&]edit=/.test(page) && !formPending(uploadIframe) && poolBlocksSending()) return;
   closeOtherMobileDialogs('upload');
   // Lazy-load: só navega o iframe quando a página pedida não é a que ele JÁ
   // mostra (senão mantém o estado do form). Compara com a página DE FATO
@@ -6572,6 +6663,9 @@ const tourIframe     = document.getElementById('tour-iframe');
 let _tourDirty = false;     // o form avisou (phidro-tour-changed) que salvou/apagou um passeio
 function openTourModal(tourId) {
   if (!tourModal) return;
+  // Créditos públicos esgotados: passeio NOVO espera (rota, arte e o que vem
+  // com ele); editar um passeio que já existe (tourId) segue valendo.
+  if (!tourId && poolBlocksSending('o cadastro de passeios volta')) return;
   closeOtherMobileDialogs('tour');
   if (closeRouteModal && !routeModal?.hidden) closeRouteModal();
   const src = tourId
@@ -6867,6 +6961,7 @@ document.getElementById('rides-btn')?.addEventListener('click', (e) => {
 document.getElementById('galeria-btn')?.addEventListener('click', () => openImagensModal());
 // "Enviar fotos" mora onde as fotos estão: na faixa da própria Galeria.
 document.getElementById('imagens-send')?.addEventListener('click', () => {
+  if (!formPending(uploadIframe) && poolBlocksSending()) return;   // sem créditos: avisa sem fechar a Galeria
   closeImagensModal();
   openUploadModal('subir');
 });
@@ -6957,6 +7052,13 @@ async function openPosterEditor(opts = {}) {
       editRoute: editRouteForPoster,
       nextSeriesNumber,
       onTourChanged: () => { _tourDirty = true; scheduleBackgroundReload(); },
+      // Créditos públicos esgotados: o "publicar no Censo" da arte espera
+      // (null = pode publicar). O motivo sai no próprio passo, com a recarga.
+      poolHold: () => (poolEmpty ? {
+        text: 'Créditos da Abirutolândia esgotados: publicar o passeio volta quando alguém recarregar. A arte fica guardada neste aparelho.',
+        action: 'Recarregar com Pix',
+        open: () => creditos?.open(),
+      } : null),
       // Passeio que usa a rota salva (routes.json espelha o slug dela no `id`
       // das entradas provider "amora") — o mais recente, pra pré-preencher a caixa.
       findTourEntry: (slug, id) => {
@@ -7279,8 +7381,9 @@ function pickNextAudioClipIndex() {
 async function startAudioLoop() {
   if (audioLoopActive) return;
   if (!settings.audioLoop?.enabled) return;
+  if (poolEmpty) return;   // créditos públicos esgotados: as trilhas saem do bucket (applyPool religa)
   await loadClipsCatalog();
-  if (audioLoopActive || !settings.audioLoop?.enabled) return;   // mudou durante a carga
+  if (audioLoopActive || !settings.audioLoop?.enabled || poolEmpty) return;   // mudou durante a carga
   if (!clipsCatalog || clipsCatalog.length === 0) return;
   audioLoopActive = true;
   // iOS: o fantasma no ar passa a tocar mudo (ver playClipAt) — com som ele
@@ -9317,6 +9420,7 @@ layerPanel.onAdd = function () {
     const row = document.createElement('div');
     row.className = 'layer-row';
     row.dataset.id = l.id;
+    if (l.pool) row.dataset.pool = '';   // esmaece com body.pool-empty (créditos públicos esgotados)
     // "Rota destacada" só aparece quando há destaque (setRouteHighlightRow).
     if (l.id === 'route-highlight') row.classList.add('layer-row-hidden');
     // Botões da linha num mini-grid fixo 3 colunas (sempre 3 col → checkboxes
@@ -9370,6 +9474,13 @@ layerPanel.onAdd = function () {
 
     row.querySelector('input[type="checkbox"]').addEventListener('change', (e) => {
       const o = byId(l.id); if (!o) return;
+      // Sem créditos públicos a camada fica marcada e em espera (a trava é do
+      // show/refresh dela): quem a liga agora fica sabendo por quê. No boot,
+      // restaurando as camadas lembradas, quem avisa é a faixa dos créditos.
+      if (o.pool && e.target.checked && poolEmpty && !_restoringLayers) {
+        // O vídeo animado só toca com a Animação ligada: sem ela não há o que avisar.
+        if (o.id !== 'clips-ghost' || settings.spotlight?.enabled) poolNotice(o.pool);
+      }
       if (o.show && o.hide) { if (e.target.checked) o.show(); else o.hide(); }
       else if (o.layer) {
         if (e.target.checked) o.layer.addTo(map);
@@ -14592,6 +14703,15 @@ async function energyRouteInner(fromLatLng, toLatLng, mode, signal) {
     }
   }
 
+  // Créditos públicos esgotados: daqui pra baixo o trecho lê o armazém de
+  // relevo (mosaico do FABDEM, viário e água em FGB). Fica a reta, com o
+  // motivo — o mesmo desfecho de quando nenhuma fonte de relevo responde. O
+  // grafo pré-cozido do viário (acima) não passa por aqui: ele não lê o armazém.
+  if (poolEmpty) {
+    poolNotice('o traçado por menor energia volta', 'Este trecho ficou em linha reta.');
+    return straightPath(fromLatLng, toLatLng);
+  }
+
   try {
     await ensureGeoTIFF();
   } catch (e) {
@@ -15712,6 +15832,14 @@ function bilinearAt(px, u, v, nodata) {
 async function sampleFabdemBatch(points /* [[lat, lng], …] */, signal) {
   const out = new Array(points.length).fill(null);
   if (!points.length) return out;
+  // Créditos públicos esgotados: o FABDEM não é lido. `unavailable` faz a
+  // fonte seguinte responder como PROVISÓRIA — os pontos são refeitos quando
+  // os créditos voltam (applyPool → onDemRecovered), como numa queda de rede.
+  if (poolEmpty) {
+    out.unavailable = true;
+    notePoolElevation();
+    return out;
+  }
   const groups = new Map();   // "latLo_lonLo" → { latLo, lonLo, idxs: [origIdx,…] }
   points.forEach(([lat, lng], i) => {
     const latLo = Math.floor(lat);
@@ -15982,12 +16110,16 @@ function armDemRetry() {
 
 function onDemRecovered(label) {
   console.info(`[dem] ${label} de volta`);
-  if (!elevationProvisional.size) return;
-  // Os pontos que caíram pra fonte pior durante a queda são reamostrados.
+  if (resampleProvisionalElevations()) showToast(`${label} de volta — recalculando o perfil.`, 2500);
+}
+// Os pontos que caíram pra fonte pior (queda de rede, créditos públicos
+// esgotados) são reamostrados. Devolve false se não havia nenhum.
+function resampleProvisionalElevations() {
+  if (!elevationProvisional.size) return false;
   for (const k of elevationProvisional) elevationCache.delete(k);
   elevationProvisional.clear();
-  showToast(`${label} de volta — recalculando o perfil.`, 2500);
   scheduleElevationFetch();
+  return true;
 }
 
 // Grade de tiles de um nível (IFD0 = resolução cheia; overviews = mais grossos).
@@ -17524,6 +17656,7 @@ if (ctopoModal) {
     // área visível), só que gravada nos campos — a faixa para de seguir o mapa.
     // Sem resposta do servidor, vale a medida dos tiles que estão na tela.
     const btn = document.getElementById('ctopo-estimate');
+    if (poolEmpty) { poolNotice('o Relevo Colorido Câmera Topográfica volta'); return; }
     const prev = btn.textContent;
     btn.disabled = true; btn.textContent = 'Medindo…';
     try {
@@ -19834,6 +19967,9 @@ async function fillThumbHidro(svgEl, proj, cacheKey, gen = _savedRoutesGen) {
   // Modal fechado/re-renderizado enquanto esta miniatura esperava a vez.
   const stale = () => gen !== _savedRoutesGen || !g.isConnected;
   if (stale()) return;
+  // Créditos públicos esgotados: a miniatura fica sem o fundo d'água (uma
+  // leitura do FGB por cartão). Nada entra no cache: reabrir depois o desenha.
+  if (poolEmpty) return;
   const bb = proj.bb;
   const areaKm2 = bboxAreaKm2(bb);
   if (areaKm2 > OSM_FGB_MAX_BBOX_KM2) return;   // rota continental — sem fundo
@@ -20492,6 +20628,7 @@ let _syncModalBackdrop = null;   // setupModalA11y expõe o seu syncBackdrop aqu
   const bgEls = () => Array.from(document.body.children).filter((el) =>
     !el.classList.contains('modal') &&
     !el.classList.contains('photo-nav-arrow') &&   // setas de navegação de foto ficam ativas sobre o preview
+    !el.classList.contains('creditos-dialog') &&   // a recarga (<dialog> nativo) abre POR CIMA de uma folha: inerte, ninguém digitava o Pix
     el.id !== 'toast' && el.id !== 'route-tooltip' &&
     el.tagName !== 'SCRIPT' && el.tagName !== 'TEMPLATE');
 
@@ -21217,3 +21354,70 @@ function atividadeAtual(parado) {
   return code;
 }
 window.amoraAtencao?.contar(atividadeAtual);
+
+// ── Créditos públicos da Abirutolândia ──────────────────────────────────────
+// (O estado, a regra e a lista das travas estão no topo do arquivo.) O
+// lib/creditos.js desenha o aviso (.creditos-bar; o lugar dele é do style.css),
+// o saldo (no poolBadgeSlot, junto do crédito do mapa) e a recarga por Pix, e
+// chama o applyPool quando o nível é conhecido e a cada mudança — inclusive
+// quando um Pix é confirmado, que é quando tudo volta.
+//
+// Faixa com o motivo e o botão da recarga, pra quem toca em algo que está em
+// espera: "Créditos da Abirutolândia esgotados: <o quê> volta quando alguém
+// recarregar." Uma só (o mesmo id), que some sozinha.
+function poolNotice(what, after = '') {
+  showActionToast({
+    id: 'pool',
+    text: `Créditos da Abirutolândia esgotados: ${what} quando alguém recarregar.${after ? ` ${after}` : ''}`,
+    action: 'Recarregar com Pix',
+    onAction: () => { hideActionToast('pool'); creditos?.open(); },
+  });
+  clearTimeout(_poolNoticeTimer);
+  _poolNoticeTimer = setTimeout(() => hideActionToast('pool'), 12000);
+}
+// Trava dos envios (openUploadModal, openTourModal, "Enviar fotos" da Galeria).
+function poolBlocksSending(what = 'o envio de fotos e vídeos volta') {
+  if (!poolEmpty) return false;
+  poolNotice(what);
+  return true;
+}
+// O FABDEM ficou de fora de uma leitura de altitude (sampleFabdemBatch).
+function notePoolElevation() {
+  if (_poolElevNoted) return;
+  _poolElevNoted = true;
+  poolNotice('o relevo mais preciso do traçado volta');
+}
+function applyPool(level) {
+  const empty = level === 'empty';
+  document.body.classList.toggle('pool-empty', empty);
+  if (empty === poolEmpty) return;   // o boot já tinha decidido pelo último estado visto
+  poolEmpty = empty;
+  _poolElevNoted = false;
+  // Relevo da Câmera Topográfica: sai do mapa, ou volta se a pessoa o tinha ligado.
+  if (empty) { if (cameraTopoOn) dropCameraTopo(); } else if (cameraTopoWanted) showCameraTopo();
+  // Camadas de FGB: as ligadas limpam o desenho, ou recarregam a vista.
+  for (const l of [hidroLayer, cicloinfraLayer, viarioLayer]) l.refresh();
+  // Clipes: o vídeo animado (pela suspensão de sempre) e o loop de áudio.
+  reconcileGhostSuspension();
+  if (empty) { if (audioLoopActive) stopAudioLoop(); } else applyAudioLoopSettings();
+  if (!empty) {
+    hideActionToast('pool');
+    resampleProvisionalElevations();   // altitudes que vieram de uma fonte pior
+    showToast('Créditos da Abirutolândia recarregados: está tudo de volta.', 4000, 'done');
+  }
+}
+// A recarga é um <dialog> nativo aberto com showModal(): fica por cima de tudo,
+// folha aberta inclusive (é de dentro do "+ Novo" que se chega nela pelo aviso).
+// Enquanto está aberta o teclado é dela — sem isto o Esc fecharia também a
+// folha (ou o Traçar) de baixo e o focus trap dos modais puxaria o Tab pra
+// fora. Na janela e na captura: roda antes de todo keydown do documento. O que
+// o navegador faz sozinho (fechar no Esc, andar o foco, escrever) não depende
+// de listener, e o lib/creditos.js não escuta teclado.
+window.addEventListener('keydown', (e) => {
+  if (document.querySelector('dialog.creditos-dialog[open]')) e.stopPropagation();
+}, true);
+document.body.classList.toggle('pool-empty', poolEmpty);
+creditos = window.Creditos?.start({ badge: poolBadgeSlot, onLevel: applyPool }) ?? null;
+// Pro console e pros testes de navegador (app.js é módulo: nada disto é global).
+// Ex.: __phidroCreditos.refresh(true) relê a caixa; .state() é a última leitura.
+window.__phidroCreditos = creditos;

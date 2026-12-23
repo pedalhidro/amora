@@ -25,7 +25,7 @@
 // origin) e v371/v372 saíram na `deploy` (busca de endereços, ⇄ inverter).
 // v373 fica acima de tudo que já circulou, que é o que importa: se a VERSION
 // não crescer, o service worker serve cache velho.
-const VERSION = 'phidro-v458';
+const VERSION = 'phidro-v459';
 const STATIC_CACHE = `${VERSION}-static`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
 const DATA_CACHE = 'phidro-data-v1';
@@ -85,6 +85,8 @@ const SHELL_ASSETS = [
   './lib/media-query.js',
   './lib/atencao.js',               // contagem de uso (cópia de pedalhidro/atencao)
   './lib/atencao-amora.js',         // …e qual atividade está em curso
+  './lib/creditos.css',             // créditos públicos da Abirutolândia (cópias de pedalhidro/atencao):
+  './lib/creditos.js',              // aviso, saldo e recarga por Pix — <link> e <script> do index.html
   './lib/leaflet/leaflet.css',
   './lib/leaflet/leaflet.js',
   './lib/leaflet/images/layers.png',
@@ -292,6 +294,12 @@ self.addEventListener('fetch', (event) => {
   // Localização ao vivo: NUNCA cachear. As posições mudam a cada segundo e
   // o GET sai com Cache-Control: no-store — deixa passar direto pra rede.
   if (url.pathname.includes('/live-location')) return;  // cobre /live-locations tb
+
+  // Contagem de uso e créditos públicos (atencao.pedalhidrografi.co): o saldo
+  // da caixa comum e o estado de um Pix têm que ser os de AGORA — um saldo
+  // velho desligaria (ou religaria) recursos à toa. Nunca pelo cache daqui;
+  // fica antes de qualquer regra por host de propósito.
+  if (url.hostname === 'atencao.pedalhidrografi.co') return;
 
   // Garmin (/garmin/…): o percurso .fit é gerado na hora a partir da rota
   // salva, que muda a cada re-salvar — pelo stale-while-revalidate lá de

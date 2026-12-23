@@ -1934,6 +1934,15 @@ export function createPoster(ctx) {
       if (goto) res.append(' ', el('button', { type: 'button', class: 'linkbtn', onclick: () => goStep(goto) }, 'ir pro passo'));
     };
     if (!i.name.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(i.date)) { fail('Falta o nome ou a data do passeio.', 2); return; }
+    // Créditos públicos esgotados ("Créditos públicos" no app.js): publicar
+    // grava a rota, o passeio e a arte na nuvem — espera. A arte segue no
+    // rascunho deste aparelho e o "Baixar" continua valendo.
+    const hold = ctx.poolHold?.();
+    if (hold) {
+      fail(hold.text);
+      res.append(' ', el('button', { type: 'button', class: 'linkbtn', onclick: hold.open }, hold.action));
+      return;
+    }
     busy = 'censo';
     renderPublish();
     const btn = q('[data-act="censo"]');

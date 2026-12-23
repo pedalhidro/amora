@@ -2000,6 +2000,49 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   says which activity each page is; on the map it's `atividadeAtual()` at the
   end of `app.js`. A new window or page that isn't plain map browsing goes in
   one of the two. What it sends must stay within what `privacidade.html` says.
+- **Créditos públicos (v459):** `web/lib/creditos.js` + `creditos.css` are
+  byte-for-byte COPIES of `client/creditos.{js,css}` in `pedalhidro/atencao`
+  (never edit them here; re-sync by copying both, then `cmp`): the pool of
+  public credits that pays the sites' cloud — alert bar, balance badge
+  ("🪙 restam R$ …") and Pix recharge dialog, read from
+  `atencao.pedalhidrografi.co/pool`. Loaded ONLY by `index.html` (both in
+  `SHELL_ASSETS`), never by the iframe pages. Rules:
+  - **State at the top of `app.js`, start on its last lines.** `poolEmpty`
+    (seeded from `Creditos.cached()`) sits right after the imports because
+    `restoreLayerState()` calls layer `show()` mid-module;
+    `window.__phidroCreditos` is the handle for the console and browser tests.
+  - **At level `empty` only what spends cloud money waits**, each behind an
+    `if (poolEmpty)` at its entry point — the list is the comment at the top
+    of `app.js`: new uploads / new tours (`openUploadModal`, `openTourModal`;
+    edits and a form with a pending batch pass), the poster's publish
+    (`poolHold` → `saveCenso` in `lib/poster.js`), ghost video and audio loop,
+    the Câmera Topográfica relief, the three FGB map layers (`refresh()` in
+    `makeOsmFgbLayer`), `fillThumbHidro`, FABDEM elevation
+    (`sampleFabdemBatch`: the next source answers, provisional) and energy
+    routing outside the baked graph (`energyRouteInner`: straight segment,
+    which does NOT re-route by itself later). Map, rides, existing media,
+    saving a route and live location are never gated; standalone `/subir` and
+    the forms inside iframes are not gated either.
+  - **Gate inside the function, never through the checkbox** — unchecking a
+    row would make `persistLayerState` overwrite the person's choice.
+    `applyPool` puts everything back when the level leaves `empty`, no reload.
+    A new gated layer: `pool: '<o quê> volta'` in its registry entry (dims the
+    row, feeds the notice) + a line in `applyPool`. Every gated action answers
+    with `poolNotice('<o quê> volta')`: the reason + "Recarregar com Pix".
+  - **Placement lives in `style.css` ("v459 — créditos públicos")**, by
+    setting `--creditos-*` / overriding `.creditos-bar` (reading those vars
+    there fails `npm test`). At `empty` the bar cannot be dismissed, so it
+    must not sit on anything in use: centred on the MAP above the toasts
+    (desktop, where the open layer panel ends above it), above the nav / "+
+    Novo" / map chips (phone); hidden under a modal, in the poster editor and,
+    on phones, with the layer sheet open or in Traçar. The badge is a SIBLING
+    Leaflet control of the map credit (`poolBadgeSlot`), moving corners with it.
+  - **The recharge is a native `<dialog>`** that opens over app sheets: it is
+    excluded from the modal controller's inert pass (`bgEls`) and a `window`
+    capture listener keeps Esc/Tab from reaching the app while it is open.
+  - **`sw.js` never answers `atencao.pedalhidrografi.co` from cache** (early
+    return in the fetch handler). What the page reads and what the Pix form
+    sends must stay within `privacidade.html#creditos`.
 - **Service worker = one precache per deploy (v416).** Every file that
   `index.html`/`app.js` loads at boot goes in `SHELL_ASSETS` — ONE atomic
   `cache.addAll` (`{cache:'no-cache'}`: fresh but 304 when unchanged), so a
