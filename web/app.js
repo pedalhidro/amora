@@ -21366,12 +21366,13 @@ window.amoraAtencao?.contar(atividadeAtual);
 // espera: "Créditos da Abirutolândia esgotados: <o quê> volta quando alguém
 // recarregar." Uma só (o mesmo id), que some sozinha.
 function poolNotice(what, after = '') {
-  showActionToast({
+  const bar = showActionToast({
     id: 'pool',
     text: `Créditos da Abirutolândia esgotados: ${what} quando alguém recarregar.${after ? ` ${after}` : ''}`,
     action: 'Recarregar com Pix',
     onAction: () => { hideActionToast('pool'); creditos?.open(); },
   });
+  window.Creditos?.link?.(bar);   // "Abirutolândia" leva à página dela
   clearTimeout(_poolNoticeTimer);
   _poolNoticeTimer = setTimeout(() => hideActionToast('pool'), 12000);
 }
@@ -21404,6 +21405,8 @@ function applyPool(level) {
     hideActionToast('pool');
     resampleProvisionalElevations();   // altitudes que vieram de uma fonte pior
     showToast('Créditos da Abirutolândia recarregados: está tudo de volta.', 4000, 'done');
+    const toast = document.getElementById('toast');
+    if (toast) window.Creditos?.link?.(toast);
   }
 }
 // A recarga é um <dialog> nativo aberto com showModal(): fica por cima de tudo,
