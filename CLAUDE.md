@@ -2005,8 +2005,9 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   (never edit them here; re-sync by copying both, then `cmp`): the pool of
   public credits that pays the sites' cloud — alert bar, balance badge
   ("🪙 restam R$ …") and Pix recharge dialog, read from
-  `atencao.pedalhidrografi.co/pool`. Loaded ONLY by `index.html` (both in
-  `SHELL_ASSETS`), never by the iframe pages. Rules:
+  `atencao.pedalhidrografi.co/pool`. Loaded by `index.html` (both in
+  `SHELL_ASSETS`), and by the Galeria opened outside the app only while the
+  pool is empty; never inside an iframe. Rules:
   - **State at the top of `app.js`, start on its last lines.** `poolEmpty`
     (seeded from `Creditos.cached()`) sits right after the imports because
     `restoreLayerState()` calls layer `show()` mid-module;
@@ -2020,9 +2021,18 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
     `makeOsmFgbLayer`), `fillThumbHidro`, FABDEM elevation
     (`sampleFabdemBatch`: the next source answers, provisional) and energy
     routing outside the baked graph (`energyRouteInner`: straight segment,
-    which does NOT re-route by itself later). Map, rides, existing media,
-    saving a route and live location are never gated; standalone `/subir` and
-    the forms inside iframes are not gated either.
+    which does NOT re-route by itself later), and **photos and videos on
+    display** (v461, `photosOnHold`): map dots (`applyPhotoVisibility`), the
+    ride sheet's strip (`renderRoutePhotos`), `galleryShowMedia` / `#midia=`,
+    the mosaic, the Galeria (`openImagensModal…`) and the whole-archive .zip.
+    `loadPhotos()` itself is NOT gated: ride stats and clips come from the same
+    catalog; only the image files wait. Photos from a local kit are not held.
+    The Galeria opened outside the app (album / media links) asks the pool by
+    itself (`poolCredits` in `imagens.html`) and loads the widget only when it
+    is empty. Still showing thumbnails: `/memoria`, `/pessoas` and the HTML the
+    server sends to who has no JS. Map, rides, saving a route and live location
+    are never gated; standalone `/subir` and the forms inside iframes are not
+    gated either.
   - **Gate inside the function, never through the checkbox** — unchecking a
     row would make `persistLayerState` overwrite the person's choice.
     `applyPool` puts everything back when the level leaves `empty`, no reload.

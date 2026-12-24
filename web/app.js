@@ -52,9 +52,16 @@ import { icon as uiIcon } from './lib/icons.js';
 //   fundo d'água das miniaturas de rota ....... fillThumbHidro
 //   altitude pelo FABDEM ...................... sampleFabdemBatch (vale a fonte seguinte)
 //   menor energia fora do grafo do viário ..... energyRouteInner (o trecho fica reto)
-// Mapa e camadas de base, passeios, fotos e miniaturas (e o vídeo que a pessoa
-// abre), páginas de passeio, salvar rota e a localização ao vivo NÃO passam por
-// aqui. A escolha da pessoa (o checkbox da camada, a Animação) fica como está
+//   fotos e vídeos à vista (12/2026) .......... photosOnHold: as bolinhas do mapa
+//                                               (applyPhotoVisibility), a tira do passeio
+//                                               (renderRoutePhotos), "Ver no mapa" e #midia=
+//                                               (galleryShowMedia), o mosaico, a Galeria
+//                                               (openImagensModal…) e o .zip de tudo
+// O catálogo continua carregando (loadPhotos: dele saem também as contas dos
+// passeios); o que espera são os arquivos de imagem. A galeria aberta fora do
+// app (link de álbum ou de foto) lê a caixa por conta própria (imagens.html).
+// Mapa e camadas de base, passeios, páginas de passeio, salvar rota e a
+// localização ao vivo NÃO passam por aqui. A escolha da pessoa (o checkbox da camada, a Animação) fica como está
 // — nunca desmarque uma camada pra travá-la: o persistLayerState gravaria isso
 // por cima do que ela escolheu. Quando o nível sai de "empty" o applyPool religa
 // tudo, sem recarregar. `poolEmpty` nasce do último estado que ESTE navegador
@@ -2471,20 +2478,27 @@ const mosaicCtl = (() => {
     isOn: () => on,
     show() {
       on = true;
+      if (poolEmpty) return;   // sem créditos públicos: ligado, em espera (applyPool religa)
       // A 1ª vez lê o catálogo inteiro antes de aparecer a primeira foto.
       if (!inst) showToast('Montando o mosaico de fotos…', 4000, 'working');
-      load().then((m) => { if (on && !map.hasLayer(m.layer)) m.layer.addTo(map); },
+      load().then((m) => { if (on && !poolEmpty && !map.hasLayer(m.layer)) m.layer.addTo(map); },
         (err) => failToast('o mosaico de fotos', err));
     },
     hide() {
       on = false;
       if (inst && map.hasLayer(inst.layer)) map.removeLayer(inst.layer);
     },
+    // Os créditos acabaram ou voltaram (poolEmpty já mudou): a escolha fica.
+    applyPool() {
+      if (!on) return;
+      if (!poolEmpty) this.show();
+      else if (inst && map.hasLayer(inst.layer)) map.removeLayer(inst.layer);
+    },
     setOpacity(frac) {
       opacity = frac;
       inst?.layer.setOpacity(frac);
     },
-    hitTest: (latlng) => (on && inst ? inst.hitTest(latlng) : null),
+    hitTest: (latlng) => (on && inst && map.hasLayer(inst.layer) ? inst.hitTest(latlng) : null),
     // Ajustes mudaram. O giro é lido a cada desenho; amostra e tamanho refazem
     // o encaixe — com espera, porque o controle deslizante dispara a cada passo.
     applySettings() {
@@ -2688,6 +2702,7 @@ const OVERLAY_LAYERS = [
     label: 'Imagens contribuídas',
     defaultVisible: true,
     defaultPct: 100,
+    pool: 'as fotos e os vídeos voltam',
     show: () => showPhotos(),
     hide: () => hidePhotos(),
     setOpacity: (frac) => setPhotosOpacity(frac),
@@ -2699,6 +2714,7 @@ const OVERLAY_LAYERS = [
     label: 'Mosaico de fotos',
     defaultVisible: false,
     defaultPct: 100,
+    pool: 'o mosaico de fotos volta',
     show: () => mosaicCtl.show(),
     hide: () => mosaicCtl.hide(),
     setOpacity: (frac) => mosaicCtl.setOpacity(frac),
@@ -5630,6 +5646,7 @@ function downloadTtl() {
 // confirmação com a estimativa antes de começar.
 if (COARSE_POINTER) document.getElementById('photos-export-kit-btn')?.setAttribute('hidden', '');
 async function downloadKit() {
+  if (poolBlocksPhotos()) return;
   if (!photoMarkers.length) { showToast('Carregue um catálogo primeiro.'); return; }
   if (!lastTtlText) { showToast('TTL não disponível para o kit.'); return; }
   const n = photoMarkers.filter((m) => m._photo?.phash).length;
@@ -5671,7 +5688,17 @@ async function downloadKit() {
 // diz "Fotos: PH 113 (87)" e o mapa tem que mostrar as 87 — com a lista Padrão
 // (default) sobravam 0 no mapa. O marcador com preview aberto (aberto pela tira
 // do passeio ou pela galeria mesmo fora do filtro) fica enquanto o preview durar.
+// Sem créditos públicos nenhuma foto do servidor aparece (as de um .zip deste
+// aparelho não gastam nuvem). Só leitura de estado: o checkbox não muda.
+function photosOnHold() { return poolEmpty && photoSource !== 'local'; }
+// Pra quem pede uma foto enquanto isso: o motivo e a recarga.
+function poolBlocksPhotos(what = 'as fotos e os vídeos voltam') {
+  if (!photosOnHold()) return false;
+  poolNotice(what);
+  return true;
+}
 function applyPhotoVisibility() {
+  const hold = photosOnHold();
   for (const m of photoMarkers) {
     const ph = m._photo;
     let shouldShow;
@@ -5690,7 +5717,8 @@ function applyPhotoVisibility() {
       }
       shouldShow = photosVisible && matchesDate && mediaMatchesFilter(ph.id, ph.lists);
     }
-    if (!shouldShow && m === photoPreviewMarker) continue;
+    if (hold) shouldShow = false;
+    else if (!shouldShow && m === photoPreviewMarker) continue;
     if (shouldShow && !map.hasLayer(m)) m.addTo(map);
     else if (!shouldShow && map.hasLayer(m)) map.removeLayer(m);
   }
@@ -5730,14 +5758,15 @@ function clipsAnimationActive() {
   return !!(settings.spotlight?.enabled && settings.clipsGhost?.enabled);
 }
 function applyClipMarkersVisibility() {
-  const animOn = clipsAnimationActive();
+  const hold = photosOnHold();
+  const animOn = clipsAnimationActive() && !poolEmpty;   // sem créditos o vídeo animado está suspenso
   for (const e of clipsMarkers) {
     if (!e) continue;
     const m = e.marker;
     // O dot estático respeita o filtro de listas; a animação (ghost-video)
     // ignora o filtro e toca todos os clipes.
     const matchesList = mediaMatchesFilter(e.clip.iri, e.clip.lists);
-    const showStatic = photosVisible && (matchesList || m === photoPreviewMarker);
+    const showStatic = !hold && photosVisible && (matchesList || m === photoPreviewMarker);
     const onMap = showStatic || animOn;
     if (onMap && !map.hasLayer(m)) m.addTo(map);
     else if (!onMap && map.hasLayer(m)) map.removeLayer(m);
@@ -5778,6 +5807,7 @@ function setPhotosOpacity(frac) {
 
 // Liga a camada já filtrada para um pedal (usado pelo modal de rota).
 function showPhotosForRide(date, label) {
+  if (poolBlocksPhotos()) return;
   photoRideFilter = { date, label: label || date };
   photosVisible = true;
   const cb = document.querySelector(
@@ -6151,6 +6181,7 @@ function makeStripThumb(src, alt) {
 // Fecha o modal, põe o marcador no mapa (o filtro pode tê-lo escondido) e
 // abre o preview nele.
 function openStripMarker(marker) {
+  if (poolBlocksPhotos()) return;
   closeRouteModal();
   revealMediaMarker(marker);
   map.setView(marker.getLatLng(), Math.max(map.getZoom(), 15));
@@ -6161,11 +6192,23 @@ function openStripMarker(marker) {
 // `_routePhotosReq`: com o catálogo ainda carregando (boot lento no 4G), fechar
 // um passeio e abrir outro despejava a tira do ANTERIOR no modal do novo.
 let _routePhotosReq = 0;
+let _routePhotosEntry = null;   // o passeio da folha aberta: o applyPool refaz a tira dele
 function renderRoutePhotos(entry) {
   const box = document.getElementById('route-modal-photos');
   box.innerHTML = '';
   const req = ++_routePhotosReq;
+  _routePhotosEntry = entry;
   if (!entry.date) return;
+  if (photosOnHold()) {
+    const wait = document.createElement('p');
+    wait.className = 'ride-photos-empty';
+    wait.innerHTML = 'Fotos e vídeos em pausa: falta verba na Abirutolândia. ' +
+      '<button type="button" class="linkbtn">Recarregar com Pix</button>';
+    window.Creditos?.link?.(wait);
+    wait.querySelector('button').addEventListener('click', () => creditos?.open());
+    box.appendChild(wait);
+    return;
+  }
   const label = entry.number?.value
     ? `${entry.number.source} ${entry.number.value}`
     : buildLabel(entry);
@@ -6778,6 +6821,7 @@ const imagensIframe     = document.getElementById('imagens-iframe');
 const IMAGENS_URL = './imagens.html';
 function openImagensModal() {
   if (!imagensModal) return;
+  if (poolEmpty) { poolNotice('a Galeria volta'); return; }   // sem créditos públicos
   closeOtherMobileDialogs('imagens');
   let needsReset = true;
   try {
@@ -6800,6 +6844,7 @@ function closeImagensModal() {
 // Fora dela (iframe vazio, esvaziado por ociosidade ou noutra página), navega.
 function openImagensModalToMedia(hash) {
   if (!imagensModal || !hash) return;
+  if (poolEmpty) { poolNotice('a Galeria volta'); return; }
   closeOtherMobileDialogs('imagens');
   let onGallery = false;
   try { onGallery = /\/imagens\.html$/.test(imagensIframe.contentWindow?.location?.pathname || ''); } catch (_) {}
@@ -6847,8 +6892,10 @@ imagensModal?.addEventListener('click', (e) => {
 async function galleryShowMedia(iri) {
   closeImagensModal();
   if (!iri) return;
+  if (poolBlocksPhotos()) return;
   try { await loadPhotos(); } catch (_) {}
   try { await loadClipsCatalog(); } catch (_) {}   // makeClipMarkers já está encadeado no boot
+  if (poolBlocksPhotos()) return;   // a caixa respondeu enquanto o catálogo carregava
   let marker = photoMarkers.find((m) => m._photo && m._photo.id === iri) || null;
   if (!marker) {
     const cm = clipsMarkers.find((x) => x && x.clip && x.clip.iri === iri);
@@ -11709,6 +11756,7 @@ function closeRouteModal() {
   document.getElementById('route-modal-photos').innerHTML = '';
   _routeModalReqId++;  // invalida qualquer _renderTourSummary pendente
   _routePhotosReq++;   // …e a tira de fotos ainda esperando o catálogo
+  _routePhotosEntry = null;
   _clearTourUrl();
 }
 
@@ -21398,6 +21446,12 @@ function applyPool(level) {
   if (empty) { if (cameraTopoOn) dropCameraTopo(); } else if (cameraTopoWanted) showCameraTopo();
   // Camadas de FGB: as ligadas limpam o desenho, ou recarregam a vista.
   for (const l of [hidroLayer, cicloinfraLayer, viarioLayer]) l.refresh();
+  // Fotos e vídeos à vista: o preview e a Galeria abertos fecham; as bolinhas, o
+  // mosaico e a tira do passeio aberto saem ou voltam, conforme o que está ligado.
+  if (empty) { if (photosOnHold() && photoPreviewMarker) closePhotoPreview(); closeImagensModal(); }
+  applyPhotoVisibility();
+  mosaicCtl.applyPool();
+  if (_routePhotosEntry) renderRoutePhotos(_routePhotosEntry);
   // Clipes: o vídeo animado (pela suspensão de sempre) e o loop de áudio.
   reconcileGhostSuspension();
   if (empty) { if (audioLoopActive) stopAudioLoop(); } else applyAudioLoopSettings();

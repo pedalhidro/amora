@@ -4573,3 +4573,5 @@ body.modal-open .creditos-bar { display: none; }   /* a folha aberta é mais est
 body.pool-empty .layer-row[data-pool] > label > span,
 body.pool-empty :is(#subir-imagens-btn, #subir-upload-media, #subir-new-tour, #imagens-send) { opacity: 0.55; }
 body.pool-empty .layer-row[data-pool] > label > span::after { content: " · sem créditos"; }
+/* Passeio sem rota: a folha dele é o HTML do servidor, que traz a faixa de fotos. */
+body.pool-empty #tour-article :is(img[src*="/photos/"], img[src*="/clips/"]) { display: none; }

@@ -3421,10 +3421,37 @@ async function pickFromParent(hash) {
   openLightbox(rec);
 }
 
+// ── Créditos públicos ────────────────────────────────────────────────────────
+// Sem créditos na caixa comum, o amora não mostra fotos nem vídeos. Embutida, quem
+// trava é o app (openImagensModal, em app.js). Aberta sozinha (link de álbum ou de
+// foto), a galeria pergunta à caixa e só monta a grade quando há créditos: a promessa
+// fica pendente enquanto o saldo não volta. Sem resposta, nada é travado. O widget
+// (lib/creditos.js: aviso, saldo e recarga por Pix) só é carregado nesse caso; ele
+// relê a caixa sozinho e avisa quando um Pix é confirmado, sem recarregar a página.
+async function poolCredits() {
+  if (EMBEDDED) return;
+  try {
+    const res = await fetch('https://atencao.pedalhidrografi.co/pool', { signal: AbortSignal.timeout(2500) });
+    const pool = await res.json();
+    if (pool.level !== 'empty' || pool.pix === false) return;
+    const css = document.createElement('link');
+    css.rel = 'stylesheet'; css.href = './lib/creditos.css';
+    document.head.append(css);
+    await import('./lib/creditos.js');   // script clássico: publica window.Creditos
+  } catch (e) { console.warn('[creditos]', e); return; }
+  const status = $('#status');
+  status.textContent = 'Fotos e vídeos em pausa: falta verba na Abirutolândia. Voltam quando o saldo ficar positivo.';
+  window.Creditos.link(status);
+  status.hidden = false;
+  await new Promise((ok) => window.Creditos.start({ onLevel: (level) => { if (level !== 'empty') ok(); } }));
+  status.textContent = '';   // vazio, o CSS volta a dizer que está carregando
+}
+
 // ── Boot ─────────────────────────────────────────────────────────────────────
 (async () => {
   try {
     embeddedSetup();
+    await poolCredits();
     // O catálogo carrega no worker enquanto o Tom Select baixa; o N3 da página
     // só entra se o worker falhar ou na consulta Avançado.
     await Promise.all([loadAndBuild(), loadTomSelect()]);
