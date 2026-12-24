@@ -2043,6 +2043,28 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   - **`sw.js` never answers `atencao.pedalhidrografi.co` from cache** (early
     return in the fetch handler). What the page reads and what the Pix form
     sends must stay within `privacidade.html#creditos`.
+  - **Live use is the SERVER's side of it (`backend/creditos.py`, 12/2026; no
+    web change).** `_pool_count` (a `before_request` in `main.py`) counts every
+    request that reaches the server — what Cloud Run bills — and the module
+    tells the pool the TOTAL since the process started, with a random process
+    `ID` (`POST /pool/use` in atencao, site `amora`). There only what is new is
+    charged, so the balance falls with amora's real requests instead of a daily
+    average, and a repeated, late or lost report neither doubles nor loses use.
+    Same design as cameratopo's `creditos.py` (here `fine` is always 0: the
+    PAGE reads the elevation store, not this server). No secret: the identity
+    token of the Cloud Run service account comes from the metadata server and
+    the pool checks it against `METER_AMORA` in atencao's `wrangler.toml` —
+    changed the deploy's service account, change it there. `phidro` runs as the
+    project's DEFAULT compute account, shared with other services of the
+    project: the token proves "a service of this project", not "amora". Cloud
+    Run only gives CPU during a request, so the report leaves on a thread
+    started by a request (at most every `FLUSH_S`, 15 s) and at process exit;
+    it never delays or fails a request (3 s timeout, errors swallowed, one JSON
+    log line a minute: "amora pool report failed"). Off outside Cloud Run (no
+    `K_SERVICE`); `AMORA_POOL=off` turns it off there, `AMORA_POOL=<url>` +
+    `AMORA_POOL_TOKEN_URL` are for tests (`test/live.test.mjs` in atencao). One
+    `ID` per process: keep `--workers 1` (or never `--preload`). The module is
+    in the Dockerfile's `COPY` by name.
 - **Service worker = one precache per deploy (v416).** Every file that
   `index.html`/`app.js` loads at boot goes in `SHELL_ASSETS` — ONE atomic
   `cache.addAll` (`{cache:'no-cache'}`: fresh but 304 when unchanged), so a

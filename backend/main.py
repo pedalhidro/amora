@@ -43,6 +43,7 @@ from pathlib import Path
 from datetime import datetime, timedelta, timezone
 from flask import Flask, Response, abort, jsonify, redirect, request, send_from_directory
 
+import creditos
 import mdhtml
 from storage import make_store_from_env
 
@@ -161,6 +162,17 @@ MAX_PER_UPLOAD = int(os.environ.get("MAX_UPLOAD_BYTES") or (256 * 1024 * 1024))
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = MAX_PER_UPLOAD
+
+
+@app.before_request
+def _pool_count():
+    # Uso ao vivo → créditos públicos da Abirutolândia (creditos.py): todo pedido
+    # que chega aqui é uso (é o que o Cloud Run cobra) e, de tempos em tempos, a
+    # caixa comum fica sabendo. Só conta e, no máximo, dispara uma thread: nunca
+    # atrasa nem derruba o pedido. Fora do Cloud Run não faz nada.
+    creditos.hit()
+    creditos.nudge()
+
 
 # Compressão transparente (gzip/brotli) — routes.json sai de ~2 MB pra
 # ~210 KB e app.js de ~280 KB pra ~90 KB. Import best-effort (mesmo
