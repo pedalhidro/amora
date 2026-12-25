@@ -700,6 +700,13 @@ Key flows:
     viário FGB and the baked graph are NOT in the weekly path —
     `workflow_dispatch` has a `viario` input for the FGB (it first copies the
     published one to `gs://telhas/viario/anterior/`, dated).
+  - **The rest of the world, for Simujaules** (amora does not read these):
+    `scripts/build-mundo.py`, run monthly by `.github/workflows/build-mundo.yml`,
+    one continent per job: `world-viario-<parte>.fgb`, `world-water-areas-…`,
+    `world-water-rivers-…` (13 parts) and, by hand only, `world-population.fgb`
+    (Kontur, CC BY 4.0). Published on R2 only (`scripts/publicar-r2.sh`, which
+    refuses a file under half the published size). The `PARTES` boxes are also the
+    table of Simujaules' `lib/cloud-files.js`: change both together.
   - **The SW keeps a block cache of FGB range requests** (`FGB_CACHE =
     'phidro-fgb-blocks-v1'` in `web/sw.js`). Nothing else stores them: the
     Cache API refuses 206, Cloudflare BYPASSes (file too big for its cache —

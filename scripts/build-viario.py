@@ -178,6 +178,9 @@ Os arquivos desta pasta são extraídos do OpenStreetMap:
   south-america-water-areas.fgb   corpos d'água (polígonos) da América do Sul
   south-america-water-rivers.fgb  rios (linhas) da América do Sul
   world-sea.fgb                   oceano, polígonos do mundo
+  world-viario-*.fgb              vias (highway=*) do resto do mundo, em partes
+  world-water-areas-*.fgb         corpos d'água do resto do mundo, em partes
+  world-water-rivers-*.fgb        rios do resto do mundo, em partes
   sampa-viario-graph.bin          grafo viário da Grande São Paulo (a malha é
                                   do OpenStreetMap; as altitudes vêm de modelos
                                   de elevação, que têm licença própria)
@@ -186,7 +189,7 @@ Você pode copiar, distribuir e adaptar estes dados, desde que dê o crédito ao
 OpenStreetMap e a quem contribui com ele. Se alterar os dados ou construir
 sobre eles, o resultado só pode ser distribuído sob a mesma licença.
 
-Origem: extrato da América do Sul da Geofabrik (download.geofabrik.de); o
+Origem: extratos por continente da Geofabrik (download.geofabrik.de); o
 oceano vem dos "water polygons" do osmdata.openstreetmap.de (FOSSGIS).
 Gerado por scripts/build-viario.py, em https://github.com/pedalhidro/amora
 Este aviso foi escrito em {date} (UTC).
@@ -307,12 +310,16 @@ def download_pbf(url: str, dest: Path) -> None:
 def build_viario_fgb(pbf: Path, out: Path) -> None:
     """south-america-viario.fgb: linhas highway com as VIARIO_COLUMNS."""
     hw_pbf = IGNORE / (pbf.stem + "-highways.osm.pbf")
-    conf = IGNORE / "osmconf-viario.ini"
-    conf.write_text(OSMCONF)
     if hw_pbf.exists() and hw_pbf.stat().st_mtime >= pbf.stat().st_mtime:
         print(f"→ reusando {hw_pbf.name} (apague pra re-filtrar)")
     else:
         _run(["osmium", "tags-filter", pbf, "w/highway", "-o", hw_pbf, "--overwrite"])
+    viario_fgb_from_highways(hw_pbf, out, "Vias da América do Sul (OpenStreetMap)")
+
+
+def viario_fgb_from_highways(hw_pbf: Path, out: Path, title: str) -> None:
+    """Um pbf só de vias → FGB com as VIARIO_COLUMNS (também o build-mundo.py)."""
+    conf = _write_osmconf()
     out.unlink(missing_ok=True)
     # OSM_MAX_TMPFILE_SIZE (MB): cache de nós do driver OSM num tempfile só.
     # TEMPORARY_DIR: o sort Hilbert do driver FGB escreve temporários grandes —
@@ -323,7 +330,7 @@ def build_viario_fgb(pbf: Path, out: Path) -> None:
           "-where", "highway IS NOT NULL",
           "-nlt", "LINESTRING",
           "-lco", f"TEMPORARY_DIR={IGNORE}",
-          *_licence_lco("Vias da América do Sul (OpenStreetMap)"),
+          *_licence_lco(title),
           "--config", "OSM_MAX_TMPFILE_SIZE", "4000"])
     print(f"→ {out.name}: {out.stat().st_size / 1e6:.0f} MB")
 
@@ -334,31 +341,40 @@ def build_water_fgbs(pbf: Path) -> None:
     pode duplicar como linha). O app rasteriza: polígono→preenche, linha→barreira."""
     ar_pbf = IGNORE / "water-area.osm.pbf"
     rv_pbf = IGNORE / "water-river.osm.pbf"
+    filter_water(pbf, ar_pbf, rv_pbf)
+    water_fgbs_from(ar_pbf, rv_pbf, OUT_WATER_AREAS, OUT_WATER_RIVERS, "da América do Sul")
+    for tmp in (ar_pbf, rv_pbf):
+        tmp.unlink(missing_ok=True)
+
+
+def filter_water(pbf: Path, ar_pbf: Path, rv_pbf: Path) -> None:
+    """Do extrato inteiro, só a água: áreas num pbf, rios no outro."""
     _run(["osmium", "tags-filter", pbf, "-o", ar_pbf, "--overwrite",
           "nwr/natural=water", "nwr/landuse=reservoir", "nwr/waterway=riverbank"])
     _run(["osmium", "tags-filter", pbf, "-o", rv_pbf, "--overwrite", "w/waterway=river"])
-    conf = IGNORE / "osmconf-viario.ini"
-    conf.write_text(OSMCONF)
-    OUT_WATER_AREAS.unlink(missing_ok=True)
-    _run(["ogr2ogr", "-f", "FlatGeobuf", OUT_WATER_AREAS, ar_pbf, "multipolygons",
+
+
+def water_fgbs_from(ar_pbf: Path, rv_pbf: Path, out_areas: Path, out_rivers: Path, where: str) -> None:
+    """Os dois pbfs de água → os dois FGBs (também o build-mundo.py)."""
+    conf = _write_osmconf()
+    out_areas.unlink(missing_ok=True)
+    _run(["ogr2ogr", "-f", "FlatGeobuf", out_areas, ar_pbf, "multipolygons",
           "-oo", f"CONFIG_FILE={conf}",
           "-select", "natural",
           "-nlt", "MULTIPOLYGON",
           "-lco", f"TEMPORARY_DIR={IGNORE}",
-          *_licence_lco("Corpos d'água da América do Sul (OpenStreetMap)"),
+          *_licence_lco(f"Corpos d'água {where} (OpenStreetMap)"),
           "--config", "OSM_MAX_TMPFILE_SIZE", "4000"])
-    OUT_WATER_RIVERS.unlink(missing_ok=True)
-    _run(["ogr2ogr", "-f", "FlatGeobuf", OUT_WATER_RIVERS, rv_pbf, "lines",
+    out_rivers.unlink(missing_ok=True)
+    _run(["ogr2ogr", "-f", "FlatGeobuf", out_rivers, rv_pbf, "lines",
           "-oo", f"CONFIG_FILE={conf}",
           "-select", "waterway",
           "-nlt", "LINESTRING",
           "-lco", f"TEMPORARY_DIR={IGNORE}",
-          *_licence_lco("Rios da América do Sul (OpenStreetMap)"),
+          *_licence_lco(f"Rios {where} (OpenStreetMap)"),
           "--config", "OSM_MAX_TMPFILE_SIZE", "4000"])
-    for tmp in (ar_pbf, rv_pbf):
-        tmp.unlink(missing_ok=True)
-    print(f"→ {OUT_WATER_AREAS.name}: {OUT_WATER_AREAS.stat().st_size / 1e6:.0f} MB · "
-          f"{OUT_WATER_RIVERS.name}: {OUT_WATER_RIVERS.stat().st_size / 1e6:.0f} MB")
+    print(f"→ {out_areas.name}: {out_areas.stat().st_size / 1e6:.0f} MB · "
+          f"{out_rivers.name}: {out_rivers.stat().st_size / 1e6:.0f} MB")
 
 
 def build_sea_fgb() -> None:

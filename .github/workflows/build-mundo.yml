@@ -1,0 +1,64 @@
+name: Assar os arquivos do mundo (ruas, águas, população)
+
+# Os arquivos que o Simujaules lê FORA da América do Sul (a América do Sul é do
+# build-fgb.yml, toda semana). Uma vez por mês, um continente por job; a
+# população (Kontur) só sai quando alguém pede, porque o Kontur publica uma
+# versão nova de tempos em tempos (o endereço está no build-mundo.py).
+# Só o R2 recebe estes arquivos: ver scripts/publicar-r2.sh.
+
+on:
+  schedule:
+    - cron: '20 7 3 * *'
+  workflow_dispatch:
+    inputs:
+      alvo:
+        description: 'O que assar'
+        type: choice
+        default: continentes
+        options: [continentes, population, africa, asia, australia-oceania, central-america, europe, north-america]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-mundo-${{ inputs.alvo || 'continentes' }}
+  cancel-in-progress: false
+
+jobs:
+  mundo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false      # um continente que falha fica com a versão anterior
+      max-parallel: 2       # sem pressa: são ~77 GB pedidos à Geofabrik
+      matrix:
+        alvo: ${{ fromJSON((inputs.alvo || 'continentes') == 'continentes' && '["central-america","australia-oceania","africa","asia","north-america","europe"]' || format('["{0}"]', inputs.alvo)) }}
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+      AWS_DEFAULT_REGION: auto
+      # o AWS CLI ≥ 2.23 manda checksums novos que S3-compatíveis podem recusar
+      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+    steps:
+      - uses: actions/checkout@v7
+      - name: Conferir os segredos do R2 e o espaço em disco
+        run: |
+          set -euo pipefail
+          if [ -z "${R2_ENDPOINT:-}" ] || [ -z "${AWS_ACCESS_KEY_ID:-}" ]; then echo "::error::Segredos R2_* ausentes"; exit 1; fi
+          sudo mkdir -p /mnt/ignore && sudo chown "$USER" /mnt/ignore && ln -s /mnt/ignore ignore
+          df -h / /mnt
+      - name: Instalar osmium e GDAL
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool gdal-bin
+      - name: Assar e publicar
+        run: python3 -u scripts/build-mundo.py ${{ matrix.alvo }} --then scripts/publicar-r2.sh
+      - name: Publicar o aviso de licença
+        run: |
+          set -euo pipefail
+          for f in ignore/LICENSE.txt ignore/LICENSE-population.txt; do
+            if [ -e "$f" ]; then scripts/publicar-r2.sh "$f"; fi
+          done
+      - name: Espaço em disco no fim
+        if: always()
+        run: df -h / /mnt
