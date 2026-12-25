@@ -34,7 +34,9 @@
 # ATENÇÃO (sem rede de segurança no bucket): `gs://telhas` está SEM Object
 # Versioning (diferente do `gs://phidro-state`), então sobrescrever um .fgb bom
 # com um ruim é irreversível. Por isso o passo "Conferir tamanhos" abaixo aborta
-# se um arquivo novo vier muito menor que o que já está publicado.
+# se um arquivo novo vier muito menor que o que já está publicado — e, no caso
+# do viário (reassado só à mão, meses depois), "Guardar o viário atual" copia
+# antes o que está no ar pra viario/anterior/.
 
 name: Rebuild FlatGeobuf layers
 
@@ -132,6 +134,24 @@ jobs:
             fi
           done
           exit $fail
+
+      # O viário no ar pode ser o único exemplar daquela geração (o extrato da
+      # Geofabrik de meses atrás não se baixa de novo). Cópia dentro do próprio
+      # bucket, com a data do objeto no nome: ~4,5 GB, ~US$ 0,10/mês cada — apague
+      # as velhas à mão. Se a cópia falhar, não publica. Pra voltar atrás: copie
+      # de volta pra viario/ e pros dois R2, com o mesmo Cache-Control `private`.
+      - name: Guardar o viário atual
+        if: ${{ inputs.viario }}
+        run: |
+          set -euo pipefail
+          src="gs://telhas/viario/south-america-viario.fgb"
+          read -r size day < <(gcloud storage ls -l "$src" | awk 'NR==1{print $1, substr($2, 1, 10)}')
+          [[ "$size" =~ ^[0-9]+$ && "$day" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]
+          dst="gs://telhas/viario/anterior/south-america-viario-$day.fgb"
+          gcloud storage cp --no-clobber "$src" "$dst"
+          kept=$(gcloud storage ls -l "$dst" | awk 'NR==1{print $1}')
+          [ "$kept" = "$size" ] || { echo "::error::a cópia tem $kept B, o original $size B — não publico"; exit 1; }
+          echo "→ guardado: $dst ($kept B)"
 
       # SEM -Z nos .fgb: `Content-Encoding: gzip` faz o GCS decodificar na
       # entrega e IGNORAR o header Range — o que quebra exatamente o mecanismo
@@ -246,7 +266,7 @@ jobs:
           fail=0
           for f in south-america-hidro south-america-cicloinfra \
                    south-america-water-areas south-america-water-rivers \
-                   world-sea; do
+                   south-america-viario world-sea; do
             url="https://fabdem.pedalhidrografi.co/viario/$f.fgb"   # R2: de onde o navegador lê
             hdr=$(curl -sI -H 'Range: bytes=0-15' "$url")
             echo "→ $f: $(printf '%s' "$hdr" | head -1 | tr -d '\r')"

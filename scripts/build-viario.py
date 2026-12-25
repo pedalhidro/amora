@@ -13,11 +13,14 @@ Pipeline (fonte = south-america-latest.osm.pbf, ~4 GB, cacheado em ignore/):
 
   - `osmium tags-filter w/highway` pré-filtra o pbf (load-bearing: sem isso o
     driver OSM do ogr2ogr varre o continente inteiro por camada);
-  - ogr2ogr → `south-america-viario.fgb` com geometria + 3 colunas finas
-    (`bridge`, `tunnel`, `layer`) promovidas a campo via um osmconf.ini
-    mínimo escrito pelo script (substitui o antigo instr/substr no hstore
-    `other_tags`). Valores CRUS do OSM — o cliente já trata
-    (`bridge && bridge !== 'no'`, `tunnel === 'yes'`, `parseInt(layer)`);
+  - ogr2ogr → `south-america-viario.fgb` com geometria + colunas finas
+    (VIARIO_COLUMNS) promovidas a campo via um osmconf.ini mínimo escrito
+    pelo script (substitui o antigo instr/substr no hstore `other_tags`).
+    Valores CRUS do OSM — o cliente já trata (`bridge && bridge !== 'no'`,
+    `tunnel === 'yes'`, `parseInt(layer)`). `bridge`/`tunnel`/`layer` servem
+    ao roteamento; o tipo da via (`highway`) e a cicloinfra (`bicycle`,
+    `cycleway*`) são o que o Simujaules lê pra deixar de fora vias expressas
+    e avenidas principais sem cicloinfra (custam ~8 % no tamanho);
   - `--water`: `osmium tags-filter` de água → dois FGBs (FGB é mono-camada):
     `south-america-water-areas.fgb` (polígonos: natural=water /
     landuse=reservoir / waterway=riverbank) e
@@ -241,6 +244,11 @@ def _licence_lco(title: str) -> list[str]:
 CYCLEWAY_LANE_VALUES = ("lane", "track", "opposite_lane", "opposite_track",
                         "shared_lane", "share_busway")
 
+# Colunas do south-america-viario.fgb, com os nomes SANEADOS pelo GDAL (ver
+# OSMCONF). Um nome que não exista no OSMCONF derruba o ogr2ogr, e o build.
+VIARIO_COLUMNS = ("bridge", "tunnel", "layer", "highway", "bicycle",
+                  "cycleway", "cycleway_left", "cycleway_right", "cycleway_both")
+
 # osmconf.ini mínimo pro driver OSM do GDAL. `attributes=` é a UNIÃO do que
 # todas as saídas precisam (highway fica implícito no pré-filtro, mas entra
 # como campo pra permitir -where "highway IS NOT NULL" — proteção contra um
@@ -297,7 +305,7 @@ def download_pbf(url: str, dest: Path) -> None:
 
 
 def build_viario_fgb(pbf: Path, out: Path) -> None:
-    """south-america-viario.fgb: linhas highway com bridge/tunnel/layer."""
+    """south-america-viario.fgb: linhas highway com as VIARIO_COLUMNS."""
     hw_pbf = IGNORE / (pbf.stem + "-highways.osm.pbf")
     conf = IGNORE / "osmconf-viario.ini"
     conf.write_text(OSMCONF)
@@ -311,7 +319,7 @@ def build_viario_fgb(pbf: Path, out: Path) -> None:
     # aponta pra ignore/ (o /tmp do sandbox/laptop pode ser pequeno).
     _run(["ogr2ogr", "-f", "FlatGeobuf", out, hw_pbf, "lines",
           "-oo", f"CONFIG_FILE={conf}",
-          "-select", "bridge,tunnel,layer",
+          "-select", ",".join(VIARIO_COLUMNS),
           "-where", "highway IS NOT NULL",
           "-nlt", "LINESTRING",
           "-lco", f"TEMPORARY_DIR={IGNORE}",

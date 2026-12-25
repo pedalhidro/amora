@@ -175,8 +175,11 @@ one optional hosted deploy target, not a dependency.
   **FlatGeobuf** `south-america-viario.fgb` from Geofabrik's
   `south-america-latest.osm.pbf` (~4 GB, cached in `ignore/`) via
   `osmium tags-filter w/highway` + `ogr2ogr -f FlatGeobuf` with a
-  script-written minimal osmconf that promotes `bridge`/`tunnel`/`layer` to
-  real columns (raw OSM values — the client normalizes); `--water` emits two
+  script-written minimal osmconf that promotes `VIARIO_COLUMNS` to
+  real columns (raw OSM values — the client normalizes): `bridge`/`tunnel`/
+  `layer` for routing, and `highway`/`bicycle`/`cycleway*` for Simujaules' "leave
+  out main roads without cycling infrastructure" (its `lib/road-filter.js` uses
+  the values of `CYCLEWAY_LANE_VALUES`: change both or neither); `--water` emits two
   more FGBs (`south-america-water-areas.fgb` polygons +
   `south-america-water-rivers.fgb` river lines; FGB is single-layer);
   **`--layers`** emits the two MAP-LAYER FGBs that replaced Overpass —
@@ -684,8 +687,8 @@ Key flows:
     and ~80 kB per km², ~50× the hidro — zoom 12 on a laptop = 37 MB, full
     HD = 62 MB — hence its own limits (`maxKm2` 3200 = full-HD zoom 12,
     `maxFeatures` 400k; on touch 800 km² / 120k — the iPhone opens it from
-    zoom 12) and no `DETAIL_MAIN` (that FGB has no `highway`
-    column). The driver hands `load(bb, {maxParts, isStale})` so a
+    zoom 12) and no `DETAIL_MAIN` (that FGB had no `highway`
+    column until 12/2026). The driver hands `load(bb, {maxParts, isStale})` so a
     superseded pan or the cap stops the DOWNLOAD, not just the result.
   - The driver's `show()` defers the first `refresh` to a microtask:
     `restoreLayerState()` runs mid-module, before `_flatgeobufPromise` /
@@ -695,7 +698,8 @@ Key flows:
     is public). It reuses deploy.yml's keyless WIF and is inert until those
     repo vars exist. It runs `--no-viario --water --layers --sea`, so the 4.5 GB
     viário FGB and the baked graph are NOT in the weekly path —
-    `workflow_dispatch` has a `viario` input for those.
+    `workflow_dispatch` has a `viario` input for the FGB (it first copies the
+    published one to `gs://telhas/viario/anterior/`, dated).
   - **The SW keeps a block cache of FGB range requests** (`FGB_CACHE =
     'phidro-fgb-blocks-v1'` in `web/sw.js`). Nothing else stores them: the
     Cache API refuses 206, Cloudflare BYPASSes (file too big for its cache —
