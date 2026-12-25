@@ -304,7 +304,7 @@ def download_pbf(url: str, dest: Path) -> None:
         print(f"→ reusando {dest.name} ({dest.stat().st_size / 1e6:.0f} MB) — apague pra re-baixar")
         return
     print(f"→ baixando extrato Geofabrik → {dest.name}")
-    _run(["curl", "-fL", "--retry", "4", "-C", "-", "-o", dest, url])
+    _run(["curl", "-fL", "--retry", "10", "--retry-delay", "60", "--retry-all-errors", "-C", "-", "-o", dest, url])
 
 
 def build_viario_fgb(pbf: Path, out: Path) -> None:
