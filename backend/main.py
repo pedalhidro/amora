@@ -3978,7 +3978,8 @@ img {{ max-width: 100%; height: auto; border-radius: 8px; }}
 # "Morros e Águas" (águas e cristas do MESMO FGB de hidrografia que a camada do
 # mapa, lidas por range request com bbox via o pacote flatgeobuf) — com o nome
 # da rota no canto superior esquerdo, o logo do amora no superior direito e o
-# badge de energia (kJ + faixa de intensidade do censo) no inferior direito.
+# badge de energia (kJ + faixa de intensidade do censo) no inferior direito e
+# a agulha apontando pro sul no inferior esquerdo.
 # 1200×630 (proporção padrão de og:image), renderizado a 2× e reduzido com
 # LANCZOS (anti-aliasing).
 #
@@ -3993,8 +3994,9 @@ _ROUTE_OG_KEY = "route_og/{rid}.png"
 # guardado sem a marca atual é de um desenho antigo e é refeito no próximo GET
 # — sem trocar a chave nem deixar órfão no bucket. v4: nome da rota e NENHUMA
 # nota de crédito (decisão do coletivo, apesar das diretrizes de atribuição).
-_ROUTE_OG_MARK = ("amora", "og-v4")
-_ROUTE_OG_MARK_BYTES = b"amora\x00og-v4"
+# v5: agulha pro sul.
+_ROUTE_OG_MARK = ("amora", "og-v5")
+_ROUTE_OG_MARK_BYTES = b"amora\x00og-v5"
 # Margem de cima maior que as outras: o nome da rota mora ali (o app.js usa os
 # mesmos números pra enquadrar o fundo).
 _ROUTE_OG_PAD, _ROUTE_OG_PAD_TOP = 90, 130
@@ -4086,6 +4088,19 @@ def _draw_route_name(d, name, ss, max_w):
     d.rounded_rectangle([x0, y0, x1, y1], radius=18 * ss,
                         fill=(255, 255, 255), outline=(52, 60, 70), width=2 * ss)
     d.text((x0 + px_, y0 + py_), text, font=font, fill=(36, 42, 51))
+
+
+def _draw_south_needle(d, cx, cy, ss):
+    """Agulha apontando pro SUL, com "S" (convenção do coletivo — a mesma da
+    Arte de anúncio). O card é sempre norte pra cima: o sul é pra baixo."""
+    ink, r = (36, 42, 51), 36 * ss
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(255, 255, 255),
+              outline=(52, 60, 70), width=2 * ss)
+    waist, half = cy - 9 * ss, 8 * ss
+    d.polygon([(cx, cy - 29 * ss), (cx + half, waist), (cx - half, waist)], fill=(176, 184, 194))
+    d.polygon([(cx, cy + 9 * ss), (cx + half, waist), (cx - half, waist)], fill=ink)
+    d.text((cx, cy + 22 * ss), "S", font=_og_font(19 * ss, "fredoka-600.woff2"),
+           fill=ink, anchor="mm")
 
 
 def _fetch_og_hidro(bb):
@@ -4307,6 +4322,11 @@ def _render_route_og(entry, background=None):
             d.text((x0 + px_ - tb[0], y0 + py_ - tb[1]), text, font=font, fill=fg_rgb)
         except Exception as e:  # noqa: BLE001 — sem fontTools/brotli, card sai sem badge
             print(f"[route-og] badge de energia falhou: {e}")
+
+    try:        # canto inferior esquerdo (o direito é do badge)
+        _draw_south_needle(d, (36 + 36) * ss, h - (36 + 36) * ss, ss)
+    except Exception as e:  # noqa: BLE001 — sem fontTools/brotli, card sai sem agulha
+        print(f"[route-og] agulha do sul falhou: {e}")
 
     try:        # o logo ocupa o canto direito: o nome vai até antes dele
         _draw_route_name(d, str(entry.get("name") or ""), ss, w - (36 + 120 + 24 + 36) * ss)

@@ -1156,6 +1156,8 @@ Key flows:
   re-salvar sem prévia mantém a anterior só se `wp`+`sg` não mudaram. Por cima:
   **nome da rota** no canto superior esquerdo (Fredoka; a margem de cima maior
   do enquadramento, `_ROUTE_OG_PAD_TOP` = `PREVIEW_PAD_TOP`, é dele)
+  + **agulha apontando pro SUL, com "S"**, no inferior esquerdo (convenção do
+  coletivo, a mesma da Arte; o card é norte pra cima, `_draw_south_needle`)
   + logo no canto superior direito + **badge de kJ/intensidade** (faixas do
   censo, fonte woff2 do repo convertida via fontTools) no inferior direito.
   O card é **pré-renderizado numa THREAD disparada pelo /save-route DEPOIS
