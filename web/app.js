@@ -12971,10 +12971,10 @@ function noteRouteFailure() {
 }
 
 // ─── Roteamento por menor energia (FABDEM + Dijkstra) ────────────────────
-// Limite duro do segmento — fora dele o custo do DEM cresce demais e a
-// experiência azeda. Acima desta distância cai pra reta. Atenção: o custo
-// (mosaico DEM + consulta do viário + Dijkstra) cresce ~quadrático com a
-// distância, então segmentos longos são naturalmente mais lentos.
+// Limite do segmento na energia LIVRE (pelo relevo) — fora dele o custo do DEM
+// cresce demais e a experiência azeda. Acima desta distância cai pra reta.
+// "Pelo viário" NÃO tem limite de distância: o grafo pré-cozido nem lê o DEM.
+// Os fallbacks dele leem, e seguem presos ao DEM_MOSAIC_MAX_CELLS (memória).
 const ENERGY_MAX_SEGMENT_KM = 20;
 
 let _energyWorker = null;
@@ -14671,7 +14671,7 @@ function viarioGraphRoute(lines, meta, fromLatLng, toLatLng, dem, bb, A) {
 // o chamador tomaria por resultado roteado e poderia gravar no trecho.
 async function energyRoute(fromLatLng, toLatLng, mode = 'free', superseded = null) {
   const distKm = fromLatLng.distanceTo(toLatLng) / 1000;
-  if (distKm > ENERGY_MAX_SEGMENT_KM) {
+  if (mode !== 'road' && distKm > ENERGY_MAX_SEGMENT_KM) {
     showToast(`Segmento ${distKm.toFixed(2)} km > ${ENERGY_MAX_SEGMENT_KM} km — usando reta`);
     return straightPath(fromLatLng, toLatLng);
   }
@@ -14757,6 +14757,13 @@ async function energyRouteInner(fromLatLng, toLatLng, mode, signal) {
   // grafo pré-cozido do viário (acima) não passa por aqui: ele não lê o armazém.
   if (poolEmpty) {
     poolNotice('o traçado por menor energia volta', 'Este trecho ficou em linha reta.');
+    return straightPath(fromLatLng, toLatLng);
+  }
+
+  // Sem limite de distância no viário, um trecho enorme fora do grafo
+  // pré-cozido pediria um mosaico que não cabe na memória.
+  if (Math.round((bb.east - bb.west) / A) * Math.round((bb.north - bb.south) / A) > DEM_MOSAIC_MAX_CELLS) {
+    showToast('Trecho grande demais pra calcular aqui — ficou em linha reta. Ponha um ponto no meio.', 6000, 'problem');
     return straightPath(fromLatLng, toLatLng);
   }
 
