@@ -3991,10 +3991,10 @@ _ROUTE_OG_W, _ROUTE_OG_H = 1200, 630
 _ROUTE_OG_KEY = "route_og/{rid}.png"
 # Marca gravada no PNG (chunk tEXt) a cada mudança do DESENHO do card. Um blob
 # guardado sem a marca atual é de um desenho antigo e é refeito no próximo GET
-# — sem trocar a chave nem deixar órfão no bucket. v3: nome da rota, sem a nota
-# do OpenStreetMap (decisão do coletivo, apesar da diretriz de atribuição).
-_ROUTE_OG_MARK = ("amora", "og-v3")
-_ROUTE_OG_MARK_BYTES = b"amora\x00og-v3"
+# — sem trocar a chave nem deixar órfão no bucket. v4: nome da rota e NENHUMA
+# nota de crédito (decisão do coletivo, apesar das diretrizes de atribuição).
+_ROUTE_OG_MARK = ("amora", "og-v4")
+_ROUTE_OG_MARK_BYTES = b"amora\x00og-v4"
 # Margem de cima maior que as outras: o nome da rota mora ali (o app.js usa os
 # mesmos números pra enquadrar o fundo).
 _ROUTE_OG_PAD, _ROUTE_OG_PAD_TOP = 90, 130
@@ -4004,7 +4004,6 @@ _route_og_cache = {}            # (rid, updated) → bytes da imagem (PNG ou JPE
 # pra cima). Sem ele o fundo é a Morros e Águas desenhada aqui.
 _ROUTE_BG_KEY = "route_bg/{rid}.jpg"
 _ROUTE_BG_MAX_CHARS = 2_000_000     # data URL
-_ROUTE_BG_CREDIT_MAX = 160
 _ROUTE_OG_CACHE_MAX = 32
 
 # FGB via storage.googleapis.com, NÃO telhas.pedalhidrografi.co: a
@@ -4164,7 +4163,7 @@ def _merc_xy(lat, lng):
 
 
 def _parse_route_preview(p):
-    """Valida o `preview` do /save-route ({image, bounds, credit}). Devolve
+    """Valida o `preview` do /save-route ({image, bounds}). Devolve
     (jpeg, meta) ou None — prévia ruim nunca impede o save."""
     prefix = "data:image/jpeg;base64,"
     if not isinstance(p, dict):
@@ -4191,10 +4190,7 @@ def _parse_route_preview(p):
     except Exception as e:  # noqa: BLE001
         print(f"[route-og] prévia recusada: {e}")
         return None
-    credit = p.get("credit") if isinstance(p.get("credit"), str) else ""
-    credit = " ".join("".join(c for c in credit if c.isprintable()).split())
-    return buf.getvalue(), {"bounds": [float(v) for v in bounds],
-                            "credit": credit[:_ROUTE_BG_CREDIT_MAX]}
+    return buf.getvalue(), {"bounds": [float(v) for v in bounds]}
 
 
 def _render_route_og(entry, background=None):
@@ -4311,23 +4307,6 @@ def _render_route_og(entry, background=None):
             d.text((x0 + px_ - tb[0], y0 + py_ - tb[1]), text, font=font, fill=fg_rgb)
         except Exception as e:  # noqa: BLE001 — sem fontTools/brotli, card sai sem badge
             print(f"[route-og] badge de energia falhou: {e}")
-
-    # ── Fontes das camadas do fundo (imagem de satélite etc.), no canto inferior
-    # esquerdo. A nota do OpenStreetMap não vai no card.
-    extra = preview.get("credit") if custom else ""
-    if extra:
-        try:
-            size = 15 * ss
-            font = _og_font(size)
-            # Até o meio do card: o canto direito é do badge.
-            while size > 8 * ss and d.textlength(extra, font=font) > w * 0.6:
-                size -= ss
-                font = _og_font(size)
-            tb = d.textbbox((0, 0), extra, font=font)
-            d.text((36 * ss - tb[0], h - 36 * ss - tb[3]), extra, font=font,
-                   fill=(52, 60, 70), stroke_width=3 * ss, stroke_fill=(238, 241, 244))
-        except Exception as e:  # noqa: BLE001 — sem fontTools/brotli não há fonte
-            print(f"[route-og] crédito das fontes falhou: {e}")
 
     try:        # o logo ocupa o canto direito: o nome vai até antes dele
         _draw_route_name(d, str(entry.get("name") or ""), ss, w - (36 + 120 + 24 + 36) * ss)

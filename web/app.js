@@ -20020,10 +20020,7 @@ async function composeRoutePreview() {
     const { drawn } = await poster.composeMap(map, g, ctrl.signal, skip);
     if (!drawn || ctrl.signal.aborted) return null;
     const image = canvas.toDataURL('image/jpeg', 0.85);
-    // Só as outras fontes: a nota do OSM não vai no card.
-    const credit = [...new Set(mapCredit.parts().filter((p) => p.html !== OSM_CREDIT).map((p) => p.text))]
-      .join(' · ');
-    return { image, bounds: [nw.lng, se.lat, se.lng, nw.lat], credit };
+    return { image, bounds: [nw.lng, se.lat, se.lng, nw.lat] };
   } catch (err) {
     console.warn('[prévia] não deu para compor o fundo:', err);
     return null;

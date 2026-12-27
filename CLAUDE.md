@@ -1144,7 +1144,7 @@ Key flows:
   renderizado com Pillow sobre **as camadas que a pessoa tinha ligadas ao
   salvar** (v467: `composeRoutePreview` no app.js usa o mapa como palco fora da
   tela e o `composeMap` do `lib/poster.js`; o `/save-route` recebe
-  `preview:{image JPEG 1200×630, bounds, credit}`, valida e re-encoda
+  `preview:{image JPEG 1200×630, bounds}`, valida e re-encoda
   (`_parse_route_preview` — não há auth), guarda em `route_bg/<id>.jpg` e o card
   sai como JPEG). Ficam de fora marcadores, localização, pessoas ao vivo,
   rotas e mosaico; camada de FGB em área grande demais não é carregada
@@ -1293,10 +1293,10 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
     `#help-credits` (`openCredits`; o foco cai no título porque ele ganha
     `autofocus` por um instante — o controlador de a11y é quem foca). Fonte nova
     entra na lista do `#help-credits` no `index.html`.
-  - **O card de rota NÃO leva a nota do OSM** (v467, pedido explícito; a
-    diretriz da OSMF pede o endereço escrito em imagem — não recolocar nem
-    tirar de outros lugares por conta própria). Só as fontes que não são o OSM
-    (satélite etc.) vão no canto. O card leva a marca `_ROUTE_OG_MARK` (tEXt no
+  - **O card de rota NÃO leva nota de crédito nenhuma** (v468, pedido
+    explícito: nem a do OSM, nem a de satélite ou outra camada, embora as
+    fontes peçam crédito em imagem — não recolocar, nem tirar de outros lugares
+    por conta própria). O card leva a marca `_ROUTE_OG_MARK` (tEXt no
     PNG, comentário no JPEG) e um blob guardado sem ela é tratado como velho e
     refeito no próximo GET (mudou o desenho do card → suba a marca). Na Arte de
     anúncio (`attributionText` em
