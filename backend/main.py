@@ -3894,6 +3894,8 @@ def get_saved_route(ref):
     payload = dict(r["state"])
     payload["id"] = rid
     payload["slug"] = _entry_slug(r)
+    if isinstance(r.get("view"), dict):
+        payload["view"] = r["view"]
     text = json.dumps(payload, ensure_ascii=False)
     return _conditional(Response(text, mimetype="application/json",
                                  headers={"Cache-Control": "no-cache"}))
@@ -4482,10 +4484,34 @@ def route_og_png(slug):
                     headers={"Cache-Control": "public, max-age=3600"})
 
 
+_ROUTE_VIEW_MAX_CHARS = 4000
+
+
+def _parse_route_view(v):
+    """Camadas guardadas com a rota: {layers: {id: opacidade 0–100}, settings:
+    {grupo: {chave: número|bool|null}}}. Aqui só o formato e o tamanho; quem
+    confere ids e faixas é o app (applyRouteView). None = nada a guardar."""
+    if not isinstance(v, dict) or not isinstance(v.get("layers"), dict):
+        return None
+    name = re.compile(r"[A-Za-z0-9][A-Za-z0-9\-]{0,39}")
+
+    def num(x):     # comparação (não isfinite): inteiro gigante não estoura
+        return isinstance(x, (int, float)) and not isinstance(x, bool) and -1e9 < x < 1e9
+    layers = {k: p for k, p in v["layers"].items()
+              if name.fullmatch(k) and num(p) and 0 <= p <= 100}
+    groups = v.get("settings") if isinstance(v.get("settings"), dict) else {}
+    out = {"layers": layers, "settings": {
+        g: {k: x for k, x in vals.items()
+            if name.fullmatch(k) and (x is None or isinstance(x, bool) or num(x))}
+        for g, vals in groups.items() if name.fullmatch(g) and isinstance(vals, dict)}}
+    return out if len(json.dumps(out)) <= _ROUTE_VIEW_MAX_CHARS else None
+
+
 @app.post("/save-route")
 def save_route():
-    """Upsert de uma rota salva. Body JSON: {name, state, stats?, id?, preview?}
-    (`preview` = o fundo do card de link, ver _parse_route_preview).
+    """Upsert de uma rota salva. Body JSON: {name, state, stats?, id?, preview?,
+    view?} (`preview` = o fundo do card de link, ver _parse_route_preview;
+    `view` = as camadas com que o link abre, ver _parse_route_view).
     Devolve {id, slug}. `state` é o objeto de snapshotForShare() do editor
     (wp + sg + rm + n); `stats` (ascentM/descentM/energyKj) vem do editor —
     o estado salvo não tem elevação, então é a única fonte de ↑ e kJ. Passar
@@ -4514,6 +4540,7 @@ def save_route():
     if not (1 <= len(rid) <= 32) or not all(c in "0123456789abcdef" for c in rid):
         return jsonify(error="id inválido (esperado hex)"), 400
     preview = _parse_route_preview(data.get("preview"))
+    view = _parse_route_view(data.get("view"))
     with _state_lock:
         try:
             cat = _read_saved_routes(strict=True)
@@ -4560,6 +4587,10 @@ def save_route():
         elif (old.get("preview") and old_state.get("wp") == state.get("wp")
                 and old_state.get("sg") == state.get("sg")):
             routes[rid]["preview"] = old["preview"]
+        # As camadas não dependem do traçado: sem novas (salvo pela Arte de
+        # anúncio, app antigo), ficam as de antes.
+        if view or old.get("view"):
+            routes[rid]["view"] = view or old["view"]
         try:
             _write_saved_routes(cat)
         except Exception as e:  # noqa: BLE001

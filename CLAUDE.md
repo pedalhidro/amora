@@ -1173,7 +1173,17 @@ Key flows:
   render lazy (rede de segurança: no Cloud Run a CPU fora de request é
   throttled e a thread pode atrasar; `_og_render_lock` evita render duplo);
   delete-route apaga o blob; max-age 1 h)
-  e redireciona o humano na hora
+  **A rota salva leva as camadas** (v471): o `/save-route` recebe
+  `view:{layers:{id: opacidade}, settings:{viario, cameraTopo, mosaic}}`
+  (`snapshotRouteView`; sem as custom — o endereço pode ser privado —, áudio,
+  vídeo animado e rota destacada), o `/saved-route/<ref>` a devolve e SÓ o
+  link `#rt=` a aplica (`applyRouteView`; o 📂 Carregar não). É temporário:
+  com `routeViewOwn` ligado nada do painel nem desses ajustes vai pro
+  localStorage; o chip "Camadas da rota" (uma cena) ou um reload devolvem o
+  mapa da pessoa, e escolher uma cena encerra a vista da rota antes. Rota salva
+  antes disso não tem `view` e abre como sempre. Camada com ajuste de aparência
+  novo entra em `ROUTE_VIEW_SETTINGS`.
+  Por fim, a página redireciona o humano na hora
   (só por script — sem meta-refresh) pra `/#rt=<slug>` (FRAGMENTO, como o `#st=`:
   nunca é comido pelo strip de query da Cloudflare nem pelo cache do SW —
   e o SW trata `/route/<slug>` como network-first pra rename não servir

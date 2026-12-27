@@ -231,8 +231,16 @@ function loadSettings() {
     return JSON.parse(JSON.stringify(SETTINGS_DEFAULTS));
   }
 }
+// Enquanto um link de rota mostra as camadas DELA (applyRouteView), o que ele
+// trocou não vai pro disco: aqui ficam os valores próprios da pessoa.
+let routeViewOwn = null;
 function saveSettings() {
-  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch {}
+  let out = settings;
+  if (routeViewOwn) {
+    out = { ...settings };
+    for (const [group, own] of Object.entries(routeViewOwn)) out[group] = { ...settings[group], ...own };
+  }
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(out)); } catch {}
 }
 // 'pi' era o nome antigo da fonte same-origin (backend rodava num Raspberry
 // Pi), renomeada pra 'server'. 'cdn' (espelho estático legado) e 'auto'
@@ -9390,7 +9398,7 @@ function readLayerState() {
   catch { return {}; }
 }
 function persistLayerState() {
-  if (_restoringLayers) return;
+  if (_restoringLayers || routeViewOwn) return;   // camadas de um link: não gravar
   const panel = document.querySelector('.layer-panel');
   if (!panel) return;
   const state = {};
@@ -18901,6 +18909,7 @@ async function tryLoadSavedRouteFromHash() {
     if (state.id) currentSavedRouteId = state.id;
     syncLineageMeta();
     window.history.replaceState(null, '', location.pathname + location.search);
+    applyRouteView(state.view);   // as camadas de quem salvou
     announceStashedDraft(`Rota "${state.n || slug}" carregada · ${trackpoints.length} pontos`, applied.stashed);
     return true;
   } catch (err) {
@@ -20106,12 +20115,13 @@ async function saveRouteToServer() {
       stats = { ascentM: sim.ascentM, descentM: sim.descentM, energyKj: sim.eLegJ / 1000 };
     }
   } catch { /* segue sem stats */ }
+  const view = snapshotRouteView();
   const preview = await composeRoutePreview() || undefined;
   const post = async (id) => {
     const res = await fetch('./save-route', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, state, stats, preview, id: id || undefined }),
+      body: JSON.stringify({ name, state, stats, preview, view, id: id || undefined }),
       // No 4G fraco o POST podia pendurar até o timeout do sistema, com os
       // botões travados; estourou → erro de rede → quem chama cai no #st=.
       signal: typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(15000) : undefined,
@@ -21257,18 +21267,26 @@ function snapshotLayers() {
   return { on, pct, cam: { minElev: c.minElev ?? null, maxElev: c.maxElev ?? null, maxSlope: c.maxSlope ?? null } };
 }
 function beginScene(key) {
+  // As camadas de um link saem primeiro: a cena parte do mapa da pessoa.
+  if (_sceneActive?.key === 'route') endScene({ silent: true });
   // Cena sobre cena: o retrato que vale é o de ANTES da primeira.
   const prev = _sceneActive?.prev || snapshotLayers();
   _sceneActive = { key, label: SCENE_LABELS[key] || key, prev };
   saveSessionState({ scene: _sceneActive });
   renderSceneChip();
 }
-function endScene({ restore = true } = {}) {
+function endScene({ restore = true, silent = false } = {}) {
   const sc = _sceneActive;
-  _sceneActive = null;
-  saveSessionState({ scene: null });
+  _sceneActive = sc?.under || null;
+  saveSessionState({ scene: _sceneActive });
   renderSceneChip();
   if (!sc || !restore) return;
+  if (routeViewOwn) {
+    const own = routeViewOwn;
+    routeViewOwn = null;
+    applyViewSettings(own);
+    saveSettings();
+  }
   const { on, pct, cam } = sc.prev;
   const c = settings.cameraTopo;
   if (c && cam && (c.minElev !== cam.minElev || c.maxElev !== cam.maxElev || c.maxSlope !== cam.maxSlope)) {
@@ -21280,7 +21298,7 @@ function endScene({ restore = true } = {}) {
   // Primeiro sai o que a cena ligou, depois volta o que estava.
   for (const [id, v] of Object.entries(on || {})) if (!v) setLayerOn(id, false);
   for (const [id, v] of Object.entries(on || {})) if (v) setLayerOn(id, true);
-  showToast('Camadas de volta como estavam.');
+  if (!silent) showToast('Camadas de volta como estavam.');
 }
 function renderSceneChip() {
   let chip = document.getElementById('scene-chip');
@@ -21300,6 +21318,95 @@ function renderSceneChip() {
   chip.innerHTML = `<span>${escapeHtml(_sceneActive.label)}</span>` +
     `<button type="button" aria-label="Voltar às camadas de antes" title="Voltar às camadas de antes">${uiIcon('close')}</button>`;
   document.dispatchEvent(new CustomEvent('phidro:scene'));
+}
+
+// ── Camadas guardadas com a rota ────────────────────────────────────────────
+// Ao salvar, a rota leva o que estava ligado, com a opacidade e os ajustes de
+// aparência; quem abre o link vê o mesmo, sem gravar nada no aparelho: o chip
+// "Camadas da rota" devolve o mapa de antes, e um reload também. Ficam de fora
+// as camadas custom (o endereço delas pode ser privado), o áudio, o vídeo
+// animado e a rota destacada.
+const ROUTE_VIEW_SKIP = new Set(['custom-xyz', 'custom-wms', 'audio-loop', 'clips-ghost', 'route-highlight']);
+const inRange = (lo, hi) => (v) => Number.isFinite(v) && v >= lo && v <= hi;
+const orNull = (ok) => (v) => v === null || ok(v);
+// camada → [grupo de settings, chave → o que é um valor aceitável]
+const ROUTE_VIEW_SETTINGS = {
+  'osm-viario': ['viario', { widthM: inRange(1, 30), minPx: inRange(0, 3) }],
+  'camera-topo': ['cameraTopo', {
+    minElev: orNull(inRange(-12000, 9000)), maxElev: orNull(inRange(-12000, 9000)),
+    maxSlope: orNull(inRange(1e-4, 100)), slopeGamma: inRange(0.0625, 16), cycles: inRange(1, 16),
+  }],
+  mosaic: ['mosaic', { maxDim: inRange(5, 100), rotateWithMap: (v) => typeof v === 'boolean' }],
+};
+const layerInput = (id) => document.querySelector(`.layer-panel .layer-row[data-id="${CSS.escape(id)}"] input[type="checkbox"]`);
+const layerSlider = (id) => document.querySelector(`.layer-panel input.opacity-slider[data-id="${CSS.escape(id)}"]`);
+const viewLayers = () => [...BASE_LAYERS, ...OVERLAY_LAYERS].filter((l) => !ROUTE_VIEW_SKIP.has(l.id));
+
+function snapshotRouteView() {
+  const layers = {}, saved = {};
+  for (const l of viewLayers()) {
+    if (!layerInput(l.id)?.checked) continue;
+    layers[l.id] = Number(layerSlider(l.id)?.value ?? 100);
+    const spec = ROUTE_VIEW_SETTINGS[l.id];
+    if (!spec) continue;
+    const [group, keys] = spec;
+    saved[group] = Object.fromEntries(Object.keys(keys).map((k) => [k, settings[group]?.[k] ?? null]));
+  }
+  return { layers, settings: saved };
+}
+
+function applyViewSettings(groups) {
+  for (const [group, values] of Object.entries(groups)) Object.assign(settings[group] ||= {}, values);
+  viarioLayer.restyle();
+  refreshCameraTopo();
+  mosaicCtl.applySettings();
+}
+
+// `view` vem do servidor (escrito sem senha): só entram camadas que existem e
+// valores dentro da faixa.
+function applyRouteView(view) {
+  if (!view?.layers || typeof view.layers !== 'object') return;
+  if (_sceneActive?.key === 'route') endScene({ silent: true });
+  const wanted = (id) => Object.hasOwn(view.layers, id);
+  const next = {};
+  for (const [id, [group, keys]] of Object.entries(ROUTE_VIEW_SETTINGS)) {
+    if (!wanted(id)) continue;
+    for (const [k, ok] of Object.entries(keys)) {
+      const v = view.settings?.[group]?.[k];
+      if (v !== undefined && ok(v)) (next[group] ||= {})[k] = v;
+    }
+  }
+  // Já é o mapa da pessoa (o link é dela, p.ex.): nada a fazer.
+  const same = viewLayers().every((l) => {
+    const cb = layerInput(l.id);
+    if (!cb) return true;
+    if (cb.checked !== wanted(l.id)) return false;
+    const slider = layerSlider(l.id);
+    return !cb.checked || !slider || Number(slider.value) === view.layers[l.id];
+  }) && Object.entries(next).every(([g, values]) =>
+    Object.entries(values).every(([k, v]) => (settings[g]?.[k] ?? null) === v));
+  if (same) return;
+
+  const prev = snapshotLayers();
+  for (const l of viewLayers()) {
+    const slider = layerSlider(l.id);
+    if (slider) prev.pct[l.id] = Number(slider.value);
+  }
+  routeViewOwn = {
+    viario: { ...settings.viario }, cameraTopo: { ...settings.cameraTopo },
+    mosaic: { ...settings.mosaic }, liveLocation: { view: settings.liveLocation?.view },
+  };
+  // Não vai pra sessão da aba: depois de um reload o mapa é o da pessoa. Uma
+  // cena que já estava ligada (`under`) volta quando a vista da rota sai.
+  _sceneActive = { key: 'route', label: 'Camadas da rota', prev, under: _sceneActive };
+  renderSceneChip();
+  applyViewSettings(next);
+  for (const l of viewLayers()) if (!wanted(l.id)) setLayerOn(l.id, false);
+  for (const l of viewLayers()) {
+    if (!wanted(l.id)) continue;
+    if (inRange(0, 100)(view.layers[l.id])) setLayerPct(l.id, view.layers[l.id]);
+    setLayerOn(l.id, true);
+  }
 }
 
 // Cena pelo painel de camadas: tocar na cena ativa a desfaz.

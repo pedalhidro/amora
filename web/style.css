@@ -4172,6 +4172,14 @@ body.poster-mode .scene-chip { display: none; }
 @media (min-width: 761px) {
   body.ride-docked .leaflet-right { right: var(--ride-dock-cover, 0px); }
 }
+/* No Traçar (todo link de rota abre nele) o chip foge da barra do editor: ela
+   fica no alto no desktop e no pé no celular. */
+@media (min-width: 761px) {
+  body.drawing .scene-chip { top: auto; bottom: 14px; }
+}
+@media (max-width: 760px) {
+  body.drawing .scene-chip { top: calc(12px + env(safe-area-inset-top, 0px)); bottom: auto; }
+}
 
 /* ═══ v451 — editor de traçado: leitura, perfil, legenda, salvar ═════════════ */
 /* A barra tem sempre três andares: botões; os três números (+ a linha de
