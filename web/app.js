@@ -3094,6 +3094,8 @@ function makeOsmFgbLayer({ id, label, sources,
   const lim = (v) => (typeof v === 'function' ? v() : v);
   let active = false, opacity = 1, debounce = null, seq = 0, nDrawn = 0;
   let loaded = null;      // { bb, detail, zoom, complete }
+  let waiting = false, inflight = 0;   // ver busy()
+  let held = false;                    // ver hold()
   let density = density0; // feições/km² da última carga completa (0 = desconhecida)
 
   function clear() {
@@ -3164,7 +3166,12 @@ function makeOsmFgbLayer({ id, label, sources,
   }
 
   async function refresh() {
-    if (!active) return;
+    inflight++;
+    try { await load(); } finally { inflight--; }
+  }
+
+  async function load() {
+    if (!active || held) return;
     // Créditos públicos esgotados: a camada segue ligada (a escolha é da
     // pessoa), mas não lê o FGB — cada bloco é uma leitura paga do armazém.
     // O ++seq aposenta a carga em voo; o applyPool chama de novo na volta.
@@ -3251,7 +3258,8 @@ function makeOsmFgbLayer({ id, label, sources,
 
   function onMoveEnd() {
     clearTimeout(debounce);
-    debounce = setTimeout(refresh, 700);
+    waiting = true;
+    debounce = setTimeout(() => { waiting = false; refresh(); }, 700);
   }
 
   return {
@@ -3265,13 +3273,15 @@ function makeOsmFgbLayer({ id, label, sources,
       // antes de o resto do app.js avaliar, e o caminho do FGB
       // (`_flatgeobufPromise`, VIARIO_FGB_URL) ainda estava em TDZ — a
       // hidrografia lembrada ligada abria só com a rede do coletivo.
-      queueMicrotask(refresh);
+      waiting = true;
+      queueMicrotask(() => { waiting = false; refresh(); });
     },
     hide() {
       if (active) mapCredit.remove(OSM_CREDIT);
       active = false;   // isStale() → a carga em voo para de baixar
       map.off('moveend rotate', onMoveEnd);
       clearTimeout(debounce);
+      waiting = false;
       clear();
       loaded = null;
     },
@@ -3282,6 +3292,11 @@ function makeOsmFgbLayer({ id, label, sources,
         else l.setStyle({ opacity: frac });
       }
     },
+    // Carregando (ou prestes a) — quem fotografa o mapa espera.
+    busy: () => active && !held && (waiting || inflight > 0),
+    // Segurada: os movimentos do mapa não carregam nada (e o que já está
+    // carregado fica como está).
+    hold(v) { held = !!v; },
     // Ajustes de largura (camada packed): redesenha sem rebaixar nada.
     restyle() {
       for (let i = 0; i < drawn.length; i++) {
@@ -19898,6 +19913,133 @@ async function sendToGarmin(kind, id, code) {
   }
 }
 
+// ─── Prévia do link: as camadas ligadas como fundo ──────────────────────────
+// O card do /route/<slug> (og.png) é desenhado no servidor; o FUNDO dele sai
+// daqui: o mapa de verdade vira um palco de 1200×630 fora da tela, enquadra a
+// rota, espera as camadas e é composto num JPEG (o composeMap da Arte de
+// anúncio). Só entram camadas de MAPA: marcadores, localização, pessoas ao vivo
+// e rascunho moram em panes que ficam de fora, e as linhas de rotas e o mosaico
+// também — o traçado quem desenha é o servidor, por cima. Qualquer falha →
+// null, e o servidor usa o fundo de sempre (Morros e Águas).
+const PREVIEW_W = 1200, PREVIEW_H = 630;
+// Margens do enquadramento (= _ROUTE_OG_PAD/_PAD_TOP do backend: em cima vai o
+// nome da rota).
+const PREVIEW_PAD = 90, PREVIEW_PAD_TOP = 130;
+const PREVIEW_SKIP_LAYERS = new Set(['routes', 'route-highlight', 'saved-routes', 'mosaic']);
+const PREVIEW_WAIT_MS = 9000;      // camadas carregando
+const PREVIEW_TOTAL_MS = 15000;    // a prévia inteira não segura o save além disto
+// Salvar uma rota não pode custar centenas de MB: acima destas áreas a camada
+// de FGB não é carregada pra prévia (fica de fora dela).
+const PREVIEW_VIARIO_MAX_KM2 = 1500;
+const PREVIEW_OSM_MAX_KM2 = 8000;
+
+function previewFgbLayers() {
+  return [
+    ['osm-viario', viarioLayer, PREVIEW_VIARIO_MAX_KM2],
+    ['osm-cicloinfra', cicloinfraLayer, PREVIEW_OSM_MAX_KM2],
+    ['osm-overpass', hidroLayer, PREVIEW_OSM_MAX_KM2],
+  ];
+}
+
+async function composeRoutePreview() {
+  const pts = trackpoints.flatMap((t) => {
+    if (t.pathFromPrev?.length) return t.pathFromPrev;
+    const ll = t.marker.getLatLng();
+    return [[ll.lat, ll.lng]];
+  });
+  if (pts.length < 2 || navigator.connection?.saveData) return null;
+  let poster;
+  try { poster = await import('./lib/poster.js'); } catch { return null; }
+  const mapEl = map.getContainer();
+  const before = {
+    css: mapEl.style.cssText, center: map.getCenter(), zoom: map.getZoom(),
+    bearing: map.getBearing?.() || 0, zoomSnap: map.options.zoomSnap, animated: map._zoomAnimated,
+  };
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), PREVIEW_TOTAL_MS);
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // Retrato do mapa como está, no lugar dele, enquanto o mapa de verdade vai pro
+  // palco fora da tela (senão a folha de salvar ficava sobre um buraco).
+  const rect = mapEl.getBoundingClientRect();
+  const still = document.createElement('canvas');
+  still.width = Math.round(rect.width);
+  still.height = Math.round(rect.height);
+  still.style.cssText = `position:fixed;left:${rect.left}px;top:${rect.top}px;width:${rect.width}px;height:${rect.height}px;`;
+  const held = [];
+  try {
+    await poster.composeMap(map, still.getContext('2d'), ctrl.signal);
+    mapEl.before(still);
+    map.options.zoomSnap = 0.25;
+    map._zoomAnimated = false;
+    mapEl.style.cssText += `;position:fixed;left:-20000px;top:0;width:${PREVIEW_W}px;height:${PREVIEW_H}px;`;
+    map.invalidateSize({ animate: false, pan: false });
+    map.setBearing?.(0);
+    map.fitBounds(L.latLngBounds(pts), {
+      paddingTopLeft: [PREVIEW_PAD, PREVIEW_PAD_TOP], paddingBottomRight: [PREVIEW_PAD, PREVIEW_PAD],
+      maxZoom: 16, animate: false,
+    });
+    const view = map.getBounds();
+    const km2 = bboxAreaKm2({
+      south: view.getSouth(), west: view.getWest(), north: view.getNorth(), east: view.getEast(),
+    });
+    for (const [id, layer, maxKm2] of previewFgbLayers()) {
+      if (km2 > maxKm2) { layer.hold(true); held.push([id, layer]); }
+    }
+    const t0 = performance.now();
+    await sleep(900);   // o debounce das camadas de FGB
+    const busyFgb = () => previewFgbLayers().filter(([, l]) => l.busy()).map(([id]) => id);
+    const tilesLoading = () => {
+      let busy = false;
+      map.eachLayer((l) => { if (typeof l.isLoading === 'function' && l.isLoading()) busy = true; });
+      return busy;
+    };
+    while ((busyFgb().length || tilesLoading()) && performance.now() - t0 < PREVIEW_WAIT_MS) await sleep(200);
+    // Tiles que não chegaram a tempo deixariam buracos: melhor o fundo de sempre.
+    if (tilesLoading()) return null;
+    await sleep(300);   // o fade dos tiles recém-chegados
+    // Camada de FGB que não terminou (ou foi segurada) fica de fora: viria pela
+    // metade ou da vista antiga.
+    const skipIds = new Set([...PREVIEW_SKIP_LAYERS, ...busyFgb(), ...held.map(([id]) => id)]);
+    const allowed = DEFAULT_LAYER_ORDER.filter((id) => !skipIds.has(id))
+      .map((id) => `leaflet-${LAYER_PANE(id)}-pane`);
+    const skip = (el) => el.classList.contains('leaflet-pane') &&
+      !el.classList.contains('leaflet-map-pane') && !el.classList.contains('leaflet-rotate-pane') &&
+      !allowed.some((c) => el.classList.contains(c));
+    const canvas = document.createElement('canvas');
+    canvas.width = PREVIEW_W;
+    canvas.height = PREVIEW_H;
+    const g = canvas.getContext('2d');
+    g.fillStyle = getComputedStyle(mapEl).backgroundColor || tokens.map.road.viario;
+    g.fillRect(0, 0, PREVIEW_W, PREVIEW_H);
+    // Algo mexeu no mapa no meio (a localização seguindo a pessoa…): a rota
+    // sairia cortada.
+    if (!map.getBounds().contains(L.latLngBounds(pts))) return null;
+    // Lidos ANTES de compor: casam com o que é desenhado.
+    const nw = map.containerPointToLatLng([0, 0]);
+    const se = map.containerPointToLatLng([PREVIEW_W, PREVIEW_H]);
+    const { drawn } = await poster.composeMap(map, g, ctrl.signal, skip);
+    if (!drawn || ctrl.signal.aborted) return null;
+    const image = canvas.toDataURL('image/jpeg', 0.85);
+    // Só as outras fontes: a nota do OSM não vai no card.
+    const credit = [...new Set(mapCredit.parts().filter((p) => p.html !== OSM_CREDIT).map((p) => p.text))]
+      .join(' · ');
+    return { image, bounds: [nw.lng, se.lat, se.lng, nw.lat], credit };
+  } catch (err) {
+    console.warn('[prévia] não deu para compor o fundo:', err);
+    return null;
+  } finally {
+    clearTimeout(timer);
+    for (const [, layer] of held) layer.hold(false);   // antes de voltar a vista
+    mapEl.style.cssText = before.css;
+    map.options.zoomSnap = before.zoomSnap;
+    map.invalidateSize({ animate: false, pan: false });
+    map.setView(before.center, before.zoom, { animate: false });
+    map.setBearing?.(before.bearing);
+    map._zoomAnimated = before.animated;
+    still.remove();
+  }
+}
+
 // Salva/atualiza a rota atual no servidor. Devolve {id, slug} em caso de
 // sucesso; null quando o usuário precisa agir (sem nome, ou recusou
 // sobrescrever a homônima); LANÇA em erro de rede/servidor, pra quem chama
@@ -19924,11 +20066,12 @@ async function saveRouteToServer() {
       stats = { ascentM: sim.ascentM, descentM: sim.descentM, energyKj: sim.eLegJ / 1000 };
     }
   } catch { /* segue sem stats */ }
+  const preview = await composeRoutePreview() || undefined;
   const post = async (id) => {
     const res = await fetch('./save-route', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, state, stats, id: id || undefined }),
+      body: JSON.stringify({ name, state, stats, preview, id: id || undefined }),
       // No 4G fraco o POST podia pendurar até o timeout do sistema, com os
       // botões travados; estourou → erro de rede → quem chama cai no #st=.
       signal: typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(15000) : undefined,

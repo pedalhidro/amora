@@ -28,6 +28,7 @@ Variáveis de ambiente:
   STORAGE_EMULATOR_HOST   p/ rodar contra fake-gcs-server localmente
                           (https://github.com/fsouza/fake-gcs-server)
 """
+import base64
 import functools
 import json
 import math
@@ -3972,12 +3973,14 @@ img {{ max-width: 100%; height: auto; border-radius: 8px; }}
 
 
 # ── Imagem OG da rota (preview de link em WhatsApp/redes) ────────────────
-# O traçado renderizado server-side (Pillow) sobre a "Morros e Águas" (águas
-# e cristas do MESMO FGB de hidrografia que a camada do mapa, lidas por range
-# request com bbox via o pacote flatgeobuf) — com o logo do amora no canto
-# superior direito e o badge de energia (kJ + faixa de intensidade do censo)
-# no inferior direito. 1200×630 (proporção padrão de og:image), renderizado a
-# 2× e reduzido com LANCZOS (anti-aliasing).
+# O traçado renderizado server-side (Pillow) sobre o fundo que o navegador
+# mandou no save (as camadas ligadas, ver _ROUTE_BG_KEY) ou, sem ele, sobre a
+# "Morros e Águas" (águas e cristas do MESMO FGB de hidrografia que a camada do
+# mapa, lidas por range request com bbox via o pacote flatgeobuf) — com o nome
+# da rota no canto superior esquerdo, o logo do amora no superior direito e o
+# badge de energia (kJ + faixa de intensidade do censo) no inferior direito.
+# 1200×630 (proporção padrão de og:image), renderizado a 2× e reduzido com
+# LANCZOS (anti-aliasing).
 #
 # O card é PRÉ-RENDERIZADO no /save-route (fora do lock, ainda no request —
 # a CPU do Cloud Run só é garantida durante requests) e persistido no store
@@ -3988,14 +3991,20 @@ _ROUTE_OG_W, _ROUTE_OG_H = 1200, 630
 _ROUTE_OG_KEY = "route_og/{rid}.png"
 # Marca gravada no PNG (chunk tEXt) a cada mudança do DESENHO do card. Um blob
 # guardado sem a marca atual é de um desenho antigo e é refeito no próximo GET
-# — sem trocar a chave nem deixar órfão no bucket. v2: crédito do OpenStreetMap.
-_ROUTE_OG_MARK = ("amora", "og-v2")
-_ROUTE_OG_MARK_BYTES = b"amora\x00og-v2"
-# O card desenha rios e cristas do OpenStreetMap: imagem estática leva o mesmo
-# crédito do mapa e, como não dá pra clicar numa imagem, o endereço da licença
-# vai escrito (diretriz de atribuição da OSMF, "Static images").
-_OSM_IMAGE_CREDIT = "© OpenStreetMap · openstreetmap.org/copyright"
-_route_og_cache = {}            # (rid, updated) → bytes PNG
+# — sem trocar a chave nem deixar órfão no bucket. v3: nome da rota, sem a nota
+# do OpenStreetMap (decisão do coletivo, apesar da diretriz de atribuição).
+_ROUTE_OG_MARK = ("amora", "og-v3")
+_ROUTE_OG_MARK_BYTES = b"amora\x00og-v3"
+# Margem de cima maior que as outras: o nome da rota mora ali (o app.js usa os
+# mesmos números pra enquadrar o fundo).
+_ROUTE_OG_PAD, _ROUTE_OG_PAD_TOP = 90, 130
+_route_og_cache = {}            # (rid, updated) → bytes da imagem (PNG ou JPEG)
+# Fundo do card mandado pelo navegador no /save-route: as camadas de mapa que a
+# pessoa tinha ligadas, já enquadradas na rota (1200×630, Web Mercator, norte
+# pra cima). Sem ele o fundo é a Morros e Águas desenhada aqui.
+_ROUTE_BG_KEY = "route_bg/{rid}.jpg"
+_ROUTE_BG_MAX_CHARS = 2_000_000     # data URL
+_ROUTE_BG_CREDIT_MAX = 160
 _ROUTE_OG_CACHE_MAX = 32
 
 # FGB via storage.googleapis.com, NÃO telhas.pedalhidrografi.co: a
@@ -4026,24 +4035,58 @@ def _intensity_badge_for(kj):
             return label, bg, fg
 
 
-_og_ttf_bytes = None
+_og_fonts = {}      # arquivo → (bytes TTF, codepoints que a fonte tem)
 
 
-def _og_font(size):
-    """IBM Plex Mono do próprio repo (web/fonts/, woff2) convertida pra TTF
-    em memória via fontTools — Pillow não lê woff2. Conversão uma vez por
-    processo; ImageFont por tamanho."""
-    global _og_ttf_bytes
-    import io
-    from PIL import ImageFont
-    if _og_ttf_bytes is None:
+def _og_font_data(name):
+    """Fonte do próprio repo (web/fonts/, woff2) convertida pra TTF em memória
+    via fontTools — Pillow não lê woff2. Conversão uma vez por processo."""
+    if name not in _og_fonts:
+        import io
         from fontTools.ttLib import TTFont
-        f = TTFont(str(WEB / "fonts" / "ibm-plex-mono-600.woff2"))
+        f = TTFont(str(WEB / "fonts" / name))
         f.flavor = None
         buf = io.BytesIO()
         f.save(buf)
-        _og_ttf_bytes = buf.getvalue()
-    return ImageFont.truetype(io.BytesIO(_og_ttf_bytes), size)
+        _og_fonts[name] = (buf.getvalue(), frozenset(f.getBestCmap()))
+    return _og_fonts[name]
+
+
+def _og_font(size, name="ibm-plex-mono-600.woff2"):
+    import io
+    from PIL import ImageFont
+    return ImageFont.truetype(io.BytesIO(_og_font_data(name)[0]), size)
+
+
+def _draw_route_name(d, name, ss, max_w):
+    """Nome da rota numa plaquinha no canto superior esquerdo: uma linha, a
+    letra encolhendo até caber (e reticências se nem assim). Caracteres que a
+    fonte não tem (emoji) saem — virariam quadradinhos."""
+    face = "fredoka-600.woff2"
+    have = _og_font_data(face)[1]
+    name = name.replace("→", ">")
+    text = " ".join("".join(c if ord(c) in have else " " for c in name).split())
+    if not text:
+        return
+    px_, py_ = 22 * ss, 14 * ss
+    size = 40 * ss
+    font = _og_font(size, face)
+    while size > 28 * ss and d.textlength(text, font=font) > max_w - 2 * px_:
+        size -= 2 * ss
+        font = _og_font(size, face)
+    if d.textlength(text, font=font) > max_w - 2 * px_:
+        while len(text) > 1 and d.textlength(text + "…", font=font) > max_w - 2 * px_:
+            text = text[:-1]
+        text = text.rstrip() + "…"
+    # Altura pela métrica da fonte (não pela do texto): a plaquinha não muda de
+    # tamanho conforme o nome tenha acento ou descendente.
+    ascent, descent = font.getmetrics()
+    x0, y0 = 36 * ss, 36 * ss
+    x1 = x0 + d.textlength(text, font=font) + 2 * px_
+    y1 = y0 + ascent + descent + 2 * py_
+    d.rounded_rectangle([x0, y0, x1, y1], radius=18 * ss,
+                        fill=(255, 255, 255), outline=(52, 60, 70), width=2 * ss)
+    d.text((x0 + px_, y0 + py_), text, font=font, fill=(36, 42, 51))
 
 
 def _fetch_og_hidro(bb):
@@ -4114,13 +4157,56 @@ def _draw_dashed(d, pts, fill, width, dash, gap):
                 rem = dash if on else gap
 
 
-def _render_route_og(entry):
+def _merc_xy(lat, lng):
+    """Web Mercator normalizado em [0,1]² — o mesmo mercX/mercY do app.js."""
+    s = math.sin(math.radians(max(-85.0511287798, min(85.0511287798, lat))))
+    return (lng + 180) / 360, 0.5 - math.log((1 + s) / (1 - s)) / (4 * math.pi)
+
+
+def _parse_route_preview(p):
+    """Valida o `preview` do /save-route ({image, bounds, credit}). Devolve
+    (jpeg, meta) ou None — prévia ruim nunca impede o save."""
+    prefix = "data:image/jpeg;base64,"
+    if not isinstance(p, dict):
+        return None
+    data, bounds = p.get("image"), p.get("bounds")
+    if (not isinstance(data, str) or not data.startswith(prefix)
+            or len(data) > _ROUTE_BG_MAX_CHARS):
+        return None
+    if not (isinstance(bounds, list) and len(bounds) == 4
+            and all(isinstance(v, (int, float)) and math.isfinite(v) for v in bounds)):
+        return None
+    west, south, east, north = bounds
+    if not (-180 <= west < east <= 180 and -85 <= south < north <= 85):
+        return None
+    try:
+        import io
+        from PIL import Image
+        img = Image.open(io.BytesIO(base64.b64decode(data[len(prefix):], validate=True)))
+        # O tamanho sai do cabeçalho, ANTES de decodificar os pixels.
+        if img.format != "JPEG" or img.size != (_ROUTE_OG_W, _ROUTE_OG_H):
+            return None
+        buf = io.BytesIO()
+        img.convert("RGB").save(buf, "JPEG", quality=90)    # sem metadados
+    except Exception as e:  # noqa: BLE001
+        print(f"[route-og] prévia recusada: {e}")
+        return None
+    credit = p.get("credit") if isinstance(p.get("credit"), str) else ""
+    credit = " ".join("".join(c for c in credit if c.isprintable()).split())
+    return buf.getvalue(), {"bounds": [float(v) for v in bounds],
+                            "credit": credit[:_ROUTE_BG_CREDIT_MAX]}
+
+
+def _render_route_og(entry, background=None):
+    """Card da rota. `background` = JPEG do /save-route (ver _ROUTE_BG_KEY),
+    projetado pelos `entry["preview"]["bounds"]`; sem ele, Morros e Águas."""
     import io
     import rwgps
     from PIL import Image, ImageDraw
     latlngs = rwgps.amora_route_geometry(entry["state"])["latlngs"]
     ss = 2
-    w, h, pad = _ROUTE_OG_W * ss, _ROUTE_OG_H * ss, 90 * ss
+    w, h, pad = _ROUTE_OG_W * ss, _ROUTE_OG_H * ss, _ROUTE_OG_PAD * ss
+    pad_top = _ROUTE_OG_PAD_TOP * ss
     min_lat = min(p[0] for p in latlngs)
     max_lat = max(p[0] for p in latlngs)
     min_lng = min(p[1] for p in latlngs)
@@ -4128,15 +4214,33 @@ def _render_route_og(entry):
     kx = math.cos(math.radians((min_lat + max_lat) / 2))
     span_x = max((max_lng - min_lng) * kx, 1e-6)
     span_y = max(max_lat - min_lat, 1e-6)
-    s = min((w - 2 * pad) / span_x, (h - 2 * pad) / span_y)
+    s = min((w - 2 * pad) / span_x, (h - pad_top - pad) / span_y)
     ox = (w - span_x * s) / 2
-    oy = (h - span_y * s) / 2
+    oy = pad_top + (h - pad_top - pad - span_y * s) / 2
 
     def to_px(la, lo):
         return (ox + (lo - min_lng) * kx * s, oy + (max_lat - la) * s)
+
+    preview = entry.get("preview") if background else None
+    img = None
+    if isinstance(preview, dict):
+        try:
+            img = Image.open(io.BytesIO(background)).convert("RGB").resize((w, h), Image.LANCZOS)
+            west, south, east, north = preview["bounds"]
+            x0, y0 = _merc_xy(north, west)
+            x1, y1 = _merc_xy(south, east)
+
+            def to_px(la, lo):      # noqa: F811 — a projeção passa a ser a do fundo
+                x, y = _merc_xy(la, lo)
+                return ((x - x0) / (x1 - x0) * w, (y - y0) / (y1 - y0) * h)
+        except Exception as e:  # noqa: BLE001
+            print(f"[route-og] fundo do navegador falhou: {e}")
+            img = None
+    custom = img is not None
     pts = [to_px(la, lo) for la, lo in latlngs]
 
-    img = Image.new("RGB", (w, h), (238, 241, 244))     # --surface do app
+    if not custom:
+        img = Image.new("RGB", (w, h), (238, 241, 244))     # --surface do app
     d = ImageDraw.Draw(img)
 
     # ── Basemap Morros e Águas: bbox GEO da viewBox INTEIRA (inversa da
@@ -4148,7 +4252,7 @@ def _render_route_og(entry):
         "south": max_lat - (h - oy) / s,
     }
     main_only = _bbox_area_km2(bb) > _OG_HIDRO_MAIN_KM2
-    hidro = _fetch_og_hidro(bb) or []
+    hidro = [] if custom else (_fetch_og_hidro(bb) or [])
     drawn = 0
     for feat in hidro:
         if drawn >= _OG_HIDRO_MAX_FEATURES:
@@ -4208,16 +4312,27 @@ def _render_route_og(entry):
         except Exception as e:  # noqa: BLE001 — sem fontTools/brotli, card sai sem badge
             print(f"[route-og] badge de energia falhou: {e}")
 
-    # ── Crédito do OpenStreetMap (canto inferior esquerdo), só quando o card
-    # de fato desenhou dado dele.
-    if drawn:
+    # ── Fontes das camadas do fundo (imagem de satélite etc.), no canto inferior
+    # esquerdo. A nota do OpenStreetMap não vai no card.
+    extra = preview.get("credit") if custom else ""
+    if extra:
         try:
-            font = _og_font(17 * ss)
-            tb = d.textbbox((0, 0), _OSM_IMAGE_CREDIT, font=font)
-            d.text((36 * ss - tb[0], h - 36 * ss - tb[3]), _OSM_IMAGE_CREDIT, font=font,
+            size = 15 * ss
+            font = _og_font(size)
+            # Até o meio do card: o canto direito é do badge.
+            while size > 8 * ss and d.textlength(extra, font=font) > w * 0.6:
+                size -= ss
+                font = _og_font(size)
+            tb = d.textbbox((0, 0), extra, font=font)
+            d.text((36 * ss - tb[0], h - 36 * ss - tb[3]), extra, font=font,
                    fill=(52, 60, 70), stroke_width=3 * ss, stroke_fill=(238, 241, 244))
         except Exception as e:  # noqa: BLE001 — sem fontTools/brotli não há fonte
-            print(f"[route-og] crédito do OSM falhou: {e}")
+            print(f"[route-og] crédito das fontes falhou: {e}")
+
+    try:        # o logo ocupa o canto direito: o nome vai até antes dele
+        _draw_route_name(d, str(entry.get("name") or ""), ss, w - (36 + 120 + 24 + 36) * ss)
+    except Exception as e:  # noqa: BLE001 — sem fontTools/brotli, card sai sem nome
+        print(f"[route-og] nome da rota falhou: {e}")
 
     logo = Image.open(WEB / "img" / "amora-icon.png").convert("RGBA")
     lw = 120 * ss
@@ -4225,6 +4340,12 @@ def _render_route_og(entry):
     img.paste(logo, (w - lw - 36 * ss, 36 * ss), logo)
 
     img = img.resize((_ROUTE_OG_W, _ROUTE_OG_H), Image.LANCZOS)
+    if custom:
+        # Fundo de tiles/relevo não cabe numa paleta: JPEG (o og.png passa a
+        # sair como image/jpeg), com a mesma marca no comentário.
+        buf = io.BytesIO()
+        img.save(buf, "JPEG", quality=82, optimize=True, comment=_ROUTE_OG_MARK_BYTES)
+        return buf.getvalue()
     # PNG-8 (paleta adaptativa): a arte é de cores chapadas, quantiza sem
     # perda visível e corta o peso ~3× — o WhatsApp rejeita og:image grande.
     img = img.quantize(colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
@@ -4234,6 +4355,10 @@ def _render_route_og(entry):
     buf = io.BytesIO()
     img.save(buf, "PNG", optimize=True, pnginfo=meta)
     return buf.getvalue()
+
+
+def _og_mimetype(data):
+    return "image/png" if data.startswith(b"\x89PNG") else "image/jpeg"
 
 
 def _og_cache_put(key, png):
@@ -4275,8 +4400,14 @@ def _render_and_store_route_og(rid, r=None):
     if not isinstance(r, dict) or not isinstance(r.get("state"), dict):
         return None
     key = _ROUTE_OG_KEY.format(rid=rid)
+    background = None
+    if r.get("preview"):
+        try:
+            background = STORE.read_bytes(_ROUTE_BG_KEY.format(rid=rid))
+        except Exception:  # noqa: BLE001
+            background = None
     try:
-        png = _render_route_og(r)
+        png = _render_route_og(r, background)
     except Exception as e:  # noqa: BLE001 — sem Pillow/estado degenerado
         print(f"[route-og] render falhou pra {rid}: {e}")
         try:
@@ -4286,7 +4417,7 @@ def _render_and_store_route_og(rid, r=None):
         _route_og_cache.pop((rid, r.get("updated") or ""), None)
         return None
     try:
-        STORE.write_bytes(key, png, content_type="image/png")
+        STORE.write_bytes(key, png, content_type=_og_mimetype(png))
     except Exception as e:  # noqa: BLE001
         print(f"[route-og] persistência falhou pra {rid}: {e}")
     _og_cache_put((rid, r.get("updated") or ""), png)
@@ -4320,13 +4451,14 @@ def route_og_png(slug):
             png = _route_og_cache.get(key) or _refresh_route_og(rid, r)
     if png is None:
         abort(404)
-    return Response(png, mimetype="image/png",
+    return Response(png, mimetype=_og_mimetype(png),
                     headers={"Cache-Control": "public, max-age=3600"})
 
 
 @app.post("/save-route")
 def save_route():
-    """Upsert de uma rota salva. Body JSON: {name, state, stats?, id?}.
+    """Upsert de uma rota salva. Body JSON: {name, state, stats?, id?, preview?}
+    (`preview` = o fundo do card de link, ver _parse_route_preview).
     Devolve {id, slug}. `state` é o objeto de snapshotForShare() do editor
     (wp + sg + rm + n); `stats` (ascentM/descentM/energyKj) vem do editor —
     o estado salvo não tem elevação, então é a única fonte de ↑ e kJ. Passar
@@ -4354,6 +4486,7 @@ def save_route():
     rid = str(data.get("id") or "").strip() or uuid.uuid4().hex[:12]
     if not (1 <= len(rid) <= 32) or not all(c in "0123456789abcdef" for c in rid):
         return jsonify(error="id inválido (esperado hex)"), 400
+    preview = _parse_route_preview(data.get("preview"))
     with _state_lock:
         try:
             cat = _read_saved_routes(strict=True)
@@ -4391,11 +4524,28 @@ def save_route():
         }
         if not routes[rid]["created"]:
             routes[rid]["created"] = now
+        # Prévia nova vale; sem ela, a antiga só se o traçado é o mesmo (senão o
+        # fundo não casa mais com a rota).
+        old = existing if isinstance(existing, dict) else {}
+        old_state = old.get("state") or {}
+        if preview:
+            routes[rid]["preview"] = preview[1]
+        elif (old.get("preview") and old_state.get("wp") == state.get("wp")
+                and old_state.get("sg") == state.get("sg")):
+            routes[rid]["preview"] = old["preview"]
         try:
             _write_saved_routes(cat)
         except Exception as e:  # noqa: BLE001
             return jsonify(error=f"persistência: {e}"), 500
     print(f"[save-route] id={rid} slug={slug} pts={routes[rid]['points']} name={name!r}")
+    # O fundo é gravado ANTES da resposta (quem cola o link já pede o card), e o
+    # card antigo sai pra um GET apressado não o receber.
+    try:
+        if preview:
+            STORE.write_bytes(_ROUTE_BG_KEY.format(rid=rid), preview[0], content_type="image/jpeg")
+        STORE.delete(_ROUTE_OG_KEY.format(rid=rid))
+    except Exception as e:  # noqa: BLE001 — sem o fundo, o card sai com as águas
+        print(f"[save-route] prévia não gravada: {e}")
     # Passeios que usam esta rota salva como ph:linkRoute (provider amora)
     # ganham a geometria nova em routes.json na hora. Best-effort e local
     # (sem rede); _sync_tour_route trava o que precisa por conta própria.
@@ -4424,11 +4574,12 @@ def delete_route(rid):
         _write_saved_routes(cat)
     except Exception as e:  # noqa: BLE001
         return jsonify(error=f"persistência: {e}"), 500
-    # Card OG pré-renderizado sai junto (best-effort).
-    try:
-        STORE.delete(_ROUTE_OG_KEY.format(rid=rid))
-    except Exception:  # noqa: BLE001
-        pass
+    # Card OG pré-renderizado e o fundo dele saem junto (best-effort).
+    for key in (_ROUTE_OG_KEY, _ROUTE_BG_KEY):
+        try:
+            STORE.delete(key.format(rid=rid))
+        except Exception:  # noqa: BLE001
+            pass
     print(f"[delete-route] id={rid}")
     return jsonify(id=rid, deleted=True)
 

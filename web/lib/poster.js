@@ -386,7 +386,8 @@ function localMatrix(cs) {
 // ordenados por z-index (estável na ordem do DOM). A opacidade é multiplicada
 // até a folha — exato pros panes do Leaflet, onde cada renderizador SVG/canvas
 // é uma folha só e os tiles não se sobrepõem.
-function collectLeaves(el, M, alpha, out) {
+function collectLeaves(el, M, alpha, out, skip) {
+  if (skip && skip(el)) return;
   const cs = getComputedStyle(el);
   if (cs.display === 'none' || cs.visibility === 'hidden') return;
   const a = alpha * num(parseFloat(cs.opacity), 1);
@@ -409,7 +410,7 @@ function collectLeaves(el, M, alpha, out) {
   }
   const kids = Array.from(el.children, (c, i) => ({ c, i, z: parseInt(getComputedStyle(c).zIndex, 10) || 0 }));
   kids.sort((p, q) => p.z - q.z || p.i - q.i);
-  for (const { c } of kids) collectLeaves(c, m, a, out);
+  for (const { c } of kids) collectLeaves(c, m, a, out, skip);
 }
 const SVG_STYLE_PROPS = ['display', 'visibility', 'opacity', 'fill', 'fill-opacity', 'fill-rule',
   'stroke', 'stroke-width', 'stroke-opacity', 'stroke-dasharray', 'stroke-dashoffset',
@@ -453,6 +454,44 @@ async function cleanImageSource(img, signal) {
   return createImageBitmap(await res.blob());
 }
 
+
+// Desenha em `g` o que o mapa está mostrando, pane por pane, na ordem e com a
+// opacidade da tela (px de CSS do contêiner). `skip(el)` deixa um nó de fora —
+// quem usa: a arte (tudo) e a prévia de link de uma rota (só as camadas de
+// mapa, ver composeRoutePreview no app.js). Devolve quantas folhas desenhou e
+// os hosts de tiles que ficaram de fora por CORS.
+export async function composeMap(map, g, signal, skip = null) {
+  const ops = [];
+  collectLeaves(map.getPane('mapPane'), new DOMMatrix(), 1, ops, skip);
+  const failed = new Set();
+  let drawn = 0;
+  await Promise.all(ops.map(async (op) => {
+    try {
+      if (op.kind === 'img') op.src = await cleanImageSource(op.el, signal);
+      else if (op.kind === 'svg') op.src = await rasterizeSvg(op.el, op.w, op.h);
+      else op.src = op.el;
+    } catch {
+      op.src = null;
+      if (op.kind === 'img') { try { failed.add(new URL(op.el.src).hostname); } catch { failed.add('?'); } }
+    }
+  }));
+  g.imageSmoothingQuality = 'high';
+  for (const op of ops) {
+    if (!op.src) continue;
+    g.save();
+    g.setTransform(op.m);
+    g.globalAlpha = op.a;
+    if (op.filter && op.filter !== 'none') g.filter = op.filter;
+    // Tiles vizinhos desenhados um a um deixam um fio na emenda (a borda
+    // suavizada deixa ver a camada de baixo — pior girado ou em zoom
+    // fracionário): cada tile transborda ~½ px de saída pros vizinhos.
+    const e = op.tile ? 0.5 / (Math.hypot(op.m.a, op.m.b) || 1) : 0;
+    g.drawImage(op.src, -e, -e, op.w + 2 * e, op.h + 2 * e);
+    g.restore();
+    drawn++;
+  }
+  return { drawn, failed };
+}
 
 export function createPoster(ctx) {
   const { map } = ctx;
@@ -2309,36 +2348,6 @@ export function createPoster(ctx) {
     }
     return false;
   }
-  async function composeMap(g, signal) {
-    const ops = [];
-    collectLeaves(map.getPane('mapPane'), new DOMMatrix(), 1, ops);
-    const failed = new Set();
-    await Promise.all(ops.map(async (op) => {
-      try {
-        if (op.kind === 'img') op.src = await cleanImageSource(op.el, signal);
-        else if (op.kind === 'svg') op.src = await rasterizeSvg(op.el, op.w, op.h);
-        else op.src = op.el;
-      } catch {
-        op.src = null;
-        if (op.kind === 'img') { try { failed.add(new URL(op.el.src).hostname); } catch { failed.add('?'); } }
-      }
-    }));
-    g.imageSmoothingQuality = 'high';
-    for (const op of ops) {
-      if (!op.src) continue;
-      g.save();
-      g.setTransform(op.m);
-      g.globalAlpha = op.a;
-      if (op.filter && op.filter !== 'none') g.filter = op.filter;
-      // Tiles vizinhos desenhados um a um deixam um fio na emenda (a borda
-      // suavizada deixa ver a camada de baixo — pior girado ou em zoom
-      // fracionário): cada tile transborda ~½ px de saída pros vizinhos.
-      const e = op.tile ? 0.5 / (Math.hypot(op.m.a, op.m.b) || 1) : 0;
-      g.drawImage(op.src, -e, -e, op.w + 2 * e, op.h + 2 * e);
-      g.restore();
-    }
-    return failed;
-  }
   // A arte final como Blob (mapa composto + arte por cima). Avisa por toast o
   // que ficou de fora.
   async function renderPosterBlob(type) {
@@ -2355,7 +2364,7 @@ export function createPoster(ctx) {
       const g = c.getContext('2d');
       g.fillStyle = getComputedStyle(mapEl).backgroundColor || '#ddd';
       g.fillRect(0, 0, W, H);
-      const failed = await composeMap(g, ac.signal);
+      const { failed } = await composeMap(map, g, ac.signal);
       g.setTransform(1, 0, 0, 1, 0, 0);
       renderArt(g);
       if (failed.size) showToast(`Ficaram de fora tiles sem permissão de exportar (CORS): ${[...failed].join(', ')}.`, 7000);
