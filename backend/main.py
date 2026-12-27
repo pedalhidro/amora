@@ -4002,8 +4002,9 @@ _ROUTE_OG_MARK_BYTES = b"amora\x00og-v5"
 _ROUTE_OG_PAD, _ROUTE_OG_PAD_TOP = 90, 130
 _route_og_cache = {}            # (rid, updated) → bytes da imagem (PNG ou JPEG)
 # Fundo do card mandado pelo navegador no /save-route: as camadas de mapa que a
-# pessoa tinha ligadas, já enquadradas na rota (1200×630, Web Mercator, norte
-# pra cima). Sem ele o fundo é a Morros e Águas desenhada aqui.
+# pessoa tinha ligadas, já enquadradas na rota (1200×630, Web Mercator, girado
+# como for preciso pra rota sair grande). Sem ele o fundo é a Morros e Águas
+# desenhada aqui, norte pra cima.
 _ROUTE_BG_KEY = "route_bg/{rid}.jpg"
 _ROUTE_BG_MAX_CHARS = 2_000_000     # data URL
 _ROUTE_OG_CACHE_MAX = 32
@@ -4090,17 +4091,20 @@ def _draw_route_name(d, name, ss, max_w):
     d.text((x0 + px_, y0 + py_), text, font=font, fill=(36, 42, 51))
 
 
-def _draw_south_needle(d, cx, cy, ss):
+def _draw_south_needle(d, cx, cy, ss, south=(0.0, 1.0)):
     """Agulha apontando pro SUL, com "S" (convenção do coletivo — a mesma da
-    Arte de anúncio). O card é sempre norte pra cima: o sul é pra baixo."""
+    Arte de anúncio). `south` = direção unitária do sul na tela: pra baixo no
+    card norte pra cima, inclinada no fundo girado."""
     ink, r = (36, 42, 51), 36 * ss
     d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(255, 255, 255),
               outline=(52, 60, 70), width=2 * ss)
-    waist, half = cy - 9 * ss, 8 * ss
-    d.polygon([(cx, cy - 29 * ss), (cx + half, waist), (cx - half, waist)], fill=(176, 184, 194))
-    d.polygon([(cx, cy + 9 * ss), (cx + half, waist), (cx - half, waist)], fill=ink)
-    d.text((cx, cy + 22 * ss), "S", font=_og_font(19 * ss, "fredoka-600.woff2"),
-           fill=ink, anchor="mm")
+    sx, sy = south
+
+    def at(along, side=0):      # ao longo do sul / de lado, a partir do centro
+        return (cx + (sx * along - sy * side) * ss, cy + (sy * along + sx * side) * ss)
+    d.polygon([at(-29), at(-9, 8), at(-9, -8)], fill=(176, 184, 194))
+    d.polygon([at(9), at(-9, 8), at(-9, -8)], fill=ink)
+    d.text(at(22), "S", font=_og_font(19 * ss, "fredoka-600.woff2"), fill=ink, anchor="mm")
 
 
 def _fetch_og_hidro(bb):
@@ -4177,21 +4181,38 @@ def _merc_xy(lat, lng):
     return (lng + 180) / 360, 0.5 - math.log((1 + s) / (1 - s)) / (4 * math.pi)
 
 
+def _preview_corners(preview):
+    """Cantos do fundo em (lat, lng): superior esquerdo, superior direito e
+    inferior esquerdo. `bounds` [o, s, l, n] é o formato antigo (norte pra
+    cima), de rotas já salvas e de app.js em cache. None = não dá pra usar."""
+    try:
+        if "corners" in preview:
+            pts = [(float(a), float(b)) for a, b in preview["corners"]]
+        else:
+            west, south, east, north = (float(v) for v in preview["bounds"])
+            if not (west < east and south < north):
+                return None
+            pts = [(north, west), (north, east), (south, west)]
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return None
+    if len(pts) != 3 or not all(-85.06 <= a <= 85.06 and -180 <= b <= 180 for a, b in pts):
+        return None
+    (x0, y0), (x1, y1), (x2, y2) = (_merc_xy(a, b) for a, b in pts)
+    # Cantos alinhados (ou repetidos) não definem quadro nenhum.
+    if abs((x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0)) < 1e-15:
+        return None
+    return pts
+
+
 def _parse_route_preview(p):
-    """Valida o `preview` do /save-route ({image, bounds}). Devolve
+    """Valida o `preview` do /save-route ({image, corners}). Devolve
     (jpeg, meta) ou None — prévia ruim nunca impede o save."""
     prefix = "data:image/jpeg;base64,"
     if not isinstance(p, dict):
         return None
-    data, bounds = p.get("image"), p.get("bounds")
-    if (not isinstance(data, str) or not data.startswith(prefix)
+    data, corners = p.get("image"), _preview_corners(p)
+    if (corners is None or not isinstance(data, str) or not data.startswith(prefix)
             or len(data) > _ROUTE_BG_MAX_CHARS):
-        return None
-    if not (isinstance(bounds, list) and len(bounds) == 4
-            and all(isinstance(v, (int, float)) and math.isfinite(v) for v in bounds)):
-        return None
-    west, south, east, north = bounds
-    if not (-180 <= west < east <= 180 and -85 <= south < north <= 85):
         return None
     try:
         import io
@@ -4205,7 +4226,7 @@ def _parse_route_preview(p):
     except Exception as e:  # noqa: BLE001
         print(f"[route-og] prévia recusada: {e}")
         return None
-    return buf.getvalue(), {"bounds": [float(v) for v in bounds]}
+    return buf.getvalue(), {"corners": [list(c) for c in corners]}
 
 
 def _render_route_og(entry, background=None):
@@ -4234,16 +4255,23 @@ def _render_route_og(entry, background=None):
 
     preview = entry.get("preview") if background else None
     img = None
-    if isinstance(preview, dict):
+    south = (0.0, 1.0)
+    corners = _preview_corners(preview) if isinstance(preview, dict) else None
+    if corners:
         try:
             img = Image.open(io.BytesIO(background)).convert("RGB").resize((w, h), Image.LANCZOS)
-            west, south, east, north = preview["bounds"]
-            x0, y0 = _merc_xy(north, west)
-            x1, y1 = _merc_xy(south, east)
+            (x0, y0), (xr, yr), (xb, yb) = (_merc_xy(*c) for c in corners)
+            # p = canto + u·(borda de cima) + v·(borda esquerda)
+            ux, uy, vx, vy = xr - x0, yr - y0, xb - x0, yb - y0
+            det = ux * vy - uy * vx
 
             def to_px(la, lo):      # noqa: F811 — a projeção passa a ser a do fundo
                 x, y = _merc_xy(la, lo)
-                return ((x - x0) / (x1 - x0) * w, (y - y0) / (y1 - y0) * h)
+                dx, dy = x - x0, y - y0
+                return ((dx * vy - dy * vx) / det * w, (ux * dy - uy * dx) / det * h)
+            # Sul = +y no Mercator, levado pra tela.
+            sx, sy = -vx / det * w, ux / det * h
+            south = (sx / math.hypot(sx, sy), sy / math.hypot(sx, sy))
         except Exception as e:  # noqa: BLE001
             print(f"[route-og] fundo do navegador falhou: {e}")
             img = None
@@ -4324,7 +4352,7 @@ def _render_route_og(entry, background=None):
             print(f"[route-og] badge de energia falhou: {e}")
 
     try:        # canto inferior esquerdo (o direito é do badge)
-        _draw_south_needle(d, (36 + 36) * ss, h - (36 + 36) * ss, ss)
+        _draw_south_needle(d, (36 + 36) * ss, h - (36 + 36) * ss, ss, south)
     except Exception as e:  # noqa: BLE001 — sem fontTools/brotli, card sai sem agulha
         print(f"[route-og] agulha do sul falhou: {e}")
 

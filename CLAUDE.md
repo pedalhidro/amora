@@ -1144,7 +1144,7 @@ Key flows:
   renderizado com Pillow sobre **as camadas que a pessoa tinha ligadas ao
   salvar** (v467: `composeRoutePreview` no app.js usa o mapa como palco fora da
   tela e o `composeMap` do `lib/poster.js`; o `/save-route` recebe
-  `preview:{image JPEG 1200×630, bounds}`, valida e re-encoda
+  `preview:{image JPEG 1200×630, corners}`, valida e re-encoda
   (`_parse_route_preview` — não há auth), guarda em `route_bg/<id>.jpg` e o card
   sai como JPEG). Ficam de fora marcadores, localização, pessoas ao vivo,
   rotas e mosaico; camada de FGB em área grande demais não é carregada
@@ -1157,7 +1157,12 @@ Key flows:
   **nome da rota** no canto superior esquerdo (Fredoka; a margem de cima maior
   do enquadramento, `_ROUTE_OG_PAD_TOP` = `PREVIEW_PAD_TOP`, é dele)
   + **agulha apontando pro SUL, com "S"**, no inferior esquerdo (convenção do
-  coletivo, a mesma da Arte; o card é norte pra cima, `_draw_south_needle`)
+  coletivo, a mesma da Arte, `_draw_south_needle`). **O fundo do navegador vem
+  GIRADO** quando isso faz a rota sair ≥ 15 % maior (v470: `previewFrame`, rumo
+  de −90° a 90°); `corners` = lat/lng dos cantos superior esquerdo, superior
+  direito e inferior esquerdo, que dão a projeção (e a direção da agulha) no
+  servidor — o formato antigo `bounds` (norte pra cima) ainda vale. O fundo
+  desenhado no servidor é sempre norte pra cima
   + logo no canto superior direito + **badge de kJ/intensidade** (faixas do
   censo, fonte woff2 do repo convertida via fontTools) no inferior direito.
   O card é **pré-renderizado numa THREAD disparada pelo /save-route DEPOIS

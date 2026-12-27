@@ -19932,6 +19932,44 @@ const PREVIEW_TOTAL_MS = 15000;    // a prévia inteira não segura o save além
 // de FGB não é carregada pra prévia (fica de fora dela).
 const PREVIEW_VIARIO_MAX_KM2 = 1500;
 const PREVIEW_OSM_MAX_KM2 = 8000;
+// O mapa da prévia gira pra rota sair maior — só quando o ganho passa disto
+// (senão fica o norte pra cima, mais fácil de ler).
+const PREVIEW_MIN_GAIN = 1.15;
+
+// Enquadramento da prévia: o rumo (−90°…90°, de 5 em 5; nunca de cabeça pra
+// baixo) em que a rota sai maior dentro das margens, e o centro/zoom do mapa
+// nele. Conta sobre os pixels do zoom 0, girados como o leaflet-rotate gira
+// (rumo positivo = horário na tela).
+function previewFrame(pts) {
+  const xy = pts.map((p) => map.project(p, 0));
+  const availW = PREVIEW_W - 2 * PREVIEW_PAD;
+  const availH = PREVIEW_H - PREVIEW_PAD_TOP - PREVIEW_PAD;
+  const fit = (deg) => {
+    const c = Math.cos(deg * Math.PI / 180), s = Math.sin(deg * Math.PI / 180);
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const p of xy) {
+      const x = p.x * c - p.y * s, y = p.x * s + p.y * c;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+    }
+    // Teto no zoom 16: rota minúscula não ganha nada girando.
+    const k = Math.min(availW / (x1 - x0), availH / (y1 - y0), 2 ** 16);
+    return { deg, c, s, k, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
+  };
+  const north = fit(0);
+  let best = north;
+  for (let a = 5; a <= 90; a += 5) {
+    for (const f of [fit(a), fit(-a)]) if (f.k > best.k * 1.02) best = f;
+  }
+  if (best.k < north.k * PREVIEW_MIN_GAIN) best = north;
+  const zoom = Math.floor(Math.log2(best.k) * 4) / 4;   // zoomSnap 0,25
+  // O centro do mapa fica um pouco acima do da rota (a margem de cima é maior).
+  const x = best.cx, y = best.cy - (PREVIEW_PAD_TOP - PREVIEW_PAD) / 2 / 2 ** zoom;
+  const center = map.unproject(L.point(x * best.c + y * best.s, y * best.c - x * best.s), 0);
+  return { bearing: best.deg, center, zoom };
+}
 
 function previewFgbLayers() {
   return [
@@ -19973,11 +20011,9 @@ async function composeRoutePreview() {
     map._zoomAnimated = false;
     mapEl.style.cssText += `;position:fixed;left:-20000px;top:0;width:${PREVIEW_W}px;height:${PREVIEW_H}px;`;
     map.invalidateSize({ animate: false, pan: false });
-    map.setBearing?.(0);
-    map.fitBounds(L.latLngBounds(pts), {
-      paddingTopLeft: [PREVIEW_PAD, PREVIEW_PAD_TOP], paddingBottomRight: [PREVIEW_PAD, PREVIEW_PAD],
-      maxZoom: 16, animate: false,
-    });
+    const frame = previewFrame(pts);
+    map.setBearing?.(frame.bearing);
+    map.setView(frame.center, frame.zoom, { animate: false });
     const view = map.getBounds();
     const km2 = bboxAreaKm2({
       south: view.getSouth(), west: view.getWest(), north: view.getNorth(), east: view.getEast(),
@@ -20013,14 +20049,21 @@ async function composeRoutePreview() {
     g.fillRect(0, 0, PREVIEW_W, PREVIEW_H);
     // Algo mexeu no mapa no meio (a localização seguindo a pessoa…): a rota
     // sairia cortada.
-    if (!map.getBounds().contains(L.latLngBounds(pts))) return null;
-    // Lidos ANTES de compor: casam com o que é desenhado.
-    const nw = map.containerPointToLatLng([0, 0]);
-    const se = map.containerPointToLatLng([PREVIEW_W, PREVIEW_H]);
+    const inside = pts.every((p) => {
+      const q = map.latLngToContainerPoint(p);
+      return q.x >= 0 && q.x <= PREVIEW_W && q.y >= 0 && q.y <= PREVIEW_H;
+    });
+    if (!inside) return null;
+    // Onde caem os cantos (sup. esq., sup. dir., inf. esq.): com eles o servidor
+    // projeta a rota, girada ou não. Lidos ANTES de compor, como o desenho.
+    const corners = [[0, 0], [PREVIEW_W, 0], [0, PREVIEW_H]].map((p) => {
+      const ll = map.containerPointToLatLng(p);
+      return [ll.lat, ll.lng];
+    });
     const { drawn } = await poster.composeMap(map, g, ctrl.signal, skip);
     if (!drawn || ctrl.signal.aborted) return null;
     const image = canvas.toDataURL('image/jpeg', 0.85);
-    return { image, bounds: [nw.lng, se.lat, se.lng, nw.lat] };
+    return { image, corners };
   } catch (err) {
     console.warn('[prévia] não deu para compor o fundo:', err);
     return null;
