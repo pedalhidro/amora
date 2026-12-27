@@ -167,6 +167,12 @@ const SETTINGS_DEFAULTS = {
     // ph:hasNewcomer) NÃO são afetados pelo toggle — só a renderização.
     list: false,
   },
+  viario: {
+    // Camada "Viário OSM" (ajustada no "Configurar" da linha): largura da rua
+    // no chão e o piso em px na tela (0 = sem piso, a linha some de longe).
+    widthM: 3,
+    minPx: 0,
+  },
   mosaic: {
     // Camada "Mosaico de fotos": com o mapa girado as fotos ficam DE PÉ (só o
     // lugar delas acompanha o chão). Ligado, giram junto com o mapa.
@@ -2683,12 +2689,14 @@ const OVERLAY_LAYERS = [
     defaultPct: 100,
     setOpacity: (frac) => { map.getPane(PARKING_PANE.paraciclo).style.opacity = String(frac); },
   },
-  // Viário do OSM (todo highway=*), branco com 3 m de largura real.
+  // Viário do OSM (todo highway=*), branco; largura ajustável (padrão 3 m).
   {
     id: 'osm-viario',
     label: 'Viário OSM',
     defaultVisible: false,
     defaultPct: 100,
+    gear: true,
+    edit: () => openViarioModal(),
     pool: 'a camada Viário OSM volta',
     show: () => viarioLayer.show(),
     hide: () => viarioLayer.hide(),
@@ -2919,14 +2927,16 @@ function mercY(lat) {
 // rotatePane e gira junto; com o mapa girado ele cobre o quadrado da DIAGONAL
 // da tela (qualquer rumo cabe), então só o primeiro passo de um giro a partir
 // do norte redesenha — antes era um desenho completo + realocação do canvas a
-// cada quadro do gesto. A largura é em METROS (`widthM`): o lineWidth sai do
-// zoom a cada desenho. DPR limitado a PACKED_MAX_DPR: é um véu fino, e em DPR 3
+// cada quadro do gesto. A largura é em METROS (`widthM`), com piso opcional em
+// px de tela (`minPx`, e `farMinPx` só de longe): o lineWidth sai do zoom a cada
+// desenho. DPR limitado a PACKED_MAX_DPR: é um véu fino, e em DPR 3
 // o backing store custava 9× a área da tela.
 const PACKED_MAX_DPR = 2;
+const PACKED_FAR_ZOOM = 12;   // abaixo disto vale o `farMinPx`
 const PackedLinesLayer = L.Layer.extend({
-  initialize(lines, { pane, color = tokens.map.road.viario, widthM = 1, opacity = 1 } = {}) {
+  initialize(lines, { pane, color = tokens.map.road.viario, widthM = 1, minPx = 0, farMinPx = 0, opacity = 1 } = {}) {
     this._lines = lines;
-    L.setOptions(this, { pane, color, widthM, opacity });
+    L.setOptions(this, { pane, color, widthM, minPx, farMinPx, opacity });
   },
   onAdd() {
     // leaflet-zoom-animated: pega a transição de transform do CSS do Leaflet.
@@ -2969,6 +2979,10 @@ const PackedLinesLayer = L.Layer.extend({
   setOpacity(frac) {
     this.options.opacity = frac;
     if (this._canvas) this._canvas.style.opacity = frac;
+  },
+  setWidth({ widthM, minPx }) {
+    Object.assign(this.options, { widthM, minPx });
+    this._draw();
   },
   // Mesmo padrão dos overlays do Leaflet: o canto do canvas é um latlng fixo;
   // durante a animação ele vai pro ponto novo e o canvas escala a partir dali.
@@ -3035,7 +3049,8 @@ const PackedLinesLayer = L.Layer.extend({
       }
     }
     ctx.strokeStyle = this.options.color;
-    ctx.lineWidth = metersToPixels(this.options.widthM);
+    ctx.lineWidth = Math.max(metersToPixels(this.options.widthM), this.options.minPx,
+      this._zoom < PACKED_FAR_ZOOM ? this.options.farMinPx : 0);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.stroke();
@@ -3050,7 +3065,7 @@ const PackedLinesLayer = L.Layer.extend({
 // viário usa tetos menores em aparelho de toque, ver isCoarsePointer).
 //
 // Uma source `packed: true` (o viário) troca styleFor/tipFor por um `style`
-// fixo ({color, widthM}) e o seu `load` devolve linhas empacotadas
+// único ({color, widthM, minPx}, objeto ou função) e o seu `load` devolve linhas empacotadas
 // ({chunks, parts, capped} — ver streamFgbPackedLines), desenhadas por uma
 // PackedLinesLayer em vez de um L.polyline por feição. O `load` recebe
 // {maxParts, isStale, keep} pra parar o download no teto ou quando um pan mais
@@ -3064,15 +3079,21 @@ const PackedLinesLayer = L.Layer.extend({
 // essa folga de cada lado, limitada pelo teto de área e pela densidade (a da
 // carga anterior; antes da primeira, `density0` — a folga não pode empurrar a
 // carga pro teto de feições).
+//
+// `minZoom` troca o teto de área por um zoom mínimo. `coarsePx`: acima de
+// `fullKm2` não há nível "só o principal" — vem tudo, sem folga e com os
+// vértices afinados a essa fração de px (`load` recebe `tol`, em Mercator
+// normalizado); como a afinação vale pro zoom da carga, aproximar mais de um
+// nível recarrega.
 function makeOsmFgbLayer({ id, label, sources,
                            maxKm2 = OSM_FGB_MAX_BBOX_KM2,
                            fullKm2 = OSM_FGB_FULL_BBOX_KM2,
                            maxFeatures = OSM_FGB_MAX_FEATURES,
-                           padFrac = 0, density0 = 0 }) {
+                           padFrac = 0, density0 = 0, minZoom = 0, coarsePx = 0 }) {
   const drawn = [];
   const lim = (v) => (typeof v === 'function' ? v() : v);
   let active = false, opacity = 1, debounce = null, seq = 0, nDrawn = 0;
-  let loaded = null;      // { bb, detail, complete }
+  let loaded = null;      // { bb, detail, zoom, complete }
   let density = density0; // feições/km² da última carga completa (0 = desconhecida)
 
   function clear() {
@@ -3109,7 +3130,7 @@ function makeOsmFgbLayer({ id, label, sources,
         if (!lines || !lines.parts) continue;   // falhou (virou []) ou vazio
         nDrawn += lines.parts;
         if (lines.capped) capped = true;        // o teto já foi aplicado no load
-        const layer = new PackedLinesLayer(lines, { ...packedStyle, opacity, pane });
+        const layer = new PackedLinesLayer(lines, { ...lim(packedStyle), opacity, pane });
         layer.addTo(map);
         drawn.push(layer);
         continue;
@@ -3160,7 +3181,8 @@ function makeOsmFgbLayer({ id, label, sources,
     };
     const areaKm2 = bboxAreaKm2(view);
     const maxA = lim(maxKm2), fullA = lim(fullKm2), maxF = lim(maxFeatures);
-    if (areaKm2 > maxA) {
+    const zoom = map.getZoom();
+    if (areaKm2 > maxA || zoom < minZoom) {
       ++seq;   // uma carga em voo (de uma área menor) fica obsoleta
       clear();
       loaded = null;
@@ -3168,11 +3190,13 @@ function makeOsmFgbLayer({ id, label, sources,
       return;
     }
     const detail = areaKm2 > fullA ? DETAIL_MAIN : DETAIL_FULL;
-    if (loaded && loaded.complete && loaded.detail === detail && contains(loaded.bb, view)) {
+    const coarse = coarsePx > 0 && detail === DETAIL_MAIN;
+    if (loaded && loaded.complete && loaded.detail === detail && contains(loaded.bb, view) &&
+        !(coarse && zoom > loaded.zoom + 1)) {
       ++seq;   // idem: já temos esta área desenhada
       return;
     }
-    const bb = padded(view, areaKm2, maxA, maxF);
+    const bb = coarse ? view : padded(view, areaKm2, Math.min(maxA, fullA), maxF);
     const mySeq = ++seq;
     showToast(`Buscando ${label}…`, 1500);
     try {
@@ -3185,6 +3209,7 @@ function makeOsmFgbLayer({ id, label, sources,
       const perSource = await Promise.all(sources.map((s) => s.load(bb, {
         maxParts: maxF,
         isStale,
+        tol: coarse ? coarsePx / (256 * 2 ** zoom) : 0,
         keep: s.styleFor ? (p) => s.styleFor(p, detail) != null : null,
       }).catch((e) => {
         if (!(e && e.name === 'AbortError')) {
@@ -3197,7 +3222,7 @@ function makeOsmFgbLayer({ id, label, sources,
       const total = perSource.reduce((n, r) => n + (r.parts ?? r.length), 0);
       if (!total) {
         clear();
-        loaded = { bb, detail, complete: !failed };
+        loaded = { bb, detail, zoom, complete: !failed };
         if (failed === sources.length) {
           showToast(`${label}: não deu para carregar agora. Tente de novo daqui a pouco.`, 4000, 'problem');
         } else {
@@ -3206,7 +3231,7 @@ function makeOsmFgbLayer({ id, label, sources,
         return;
       }
       const capped = render(perSource, detail, maxF);
-      loaded = { bb, detail, complete: !failed && !capped };
+      loaded = { bb, detail, zoom, complete: !failed && !capped };
       if (loaded.complete) density = total / Math.max(1e-6, bboxAreaKm2(bb));
       // `failed` PRECISA aparecer também no caminho de sucesso: numa camada
       // de várias sources, uma que respondeu mantém `total > 0` com outra fora
@@ -3216,7 +3241,7 @@ function makeOsmFgbLayer({ id, label, sources,
       // quando a pessoa pode fazer algo (aproximar, tentar de novo).
       if (failed) showToast(`${label}: uma parte não carregou. Tente de novo daqui a pouco.`, 4000, 'problem');
       else if (capped) showToast(`${label}: tem mais do que cabe na tela. Aproxime para ver o resto.`, 3200);
-      else if (detail === DETAIL_MAIN) showToast(`${label}: mostrando só o principal. Aproxime para ver tudo.`, 3200);
+      else if (detail === DETAIL_MAIN && !coarse) showToast(`${label}: mostrando só o principal. Aproxime para ver tudo.`, 3200);
     } catch (err) {
       if (mySeq !== seq) return;
       console.warn(`[${id}] falhou:`, err);
@@ -3255,6 +3280,12 @@ function makeOsmFgbLayer({ id, label, sources,
       for (const l of drawn) {
         if (l instanceof PackedLinesLayer) l.setOpacity(frac);
         else l.setStyle({ opacity: frac });
+      }
+    },
+    // Ajustes de largura (camada packed): redesenha sem rebaixar nada.
+    restyle() {
+      for (let i = 0; i < drawn.length; i++) {
+        if (drawn[i] instanceof PackedLinesLayer) drawn[i].setWidth(lim(sources[i].style));
       }
     },
     // Os créditos públicos acabaram ou voltaram (applyPool): limpa ou recarrega.
@@ -3327,10 +3358,13 @@ const cicloinfraLayer = makeOsmFgbLayer({
 
 // Viário OSM: TODO highway=* — o mesmo FGB do "Menor energia pelo viário" e do
 // modo terreno (VIARIO_FGB_URL, na seção do viário; só é lido no refresh, que
-// sai depois do boot) — em branco sobre fundo transparente, com 3 m de
-// largura REAL, sem piso em px (decisão do coletivo): em SP dá ~0,09 px no
+// sai depois do boot) — em branco sobre fundo transparente. Por padrão com 3 m
+// de largura REAL, sem piso em px (decisão do coletivo): em SP dá ~0,09 px no
 // zoom 12, ~0,7 no 15 e ~5,5 no 18 — de longe é um véu que só aparece onde o
-// arruamento é denso, de perto ganha corpo de rua. O FGB só traz
+// arruamento é denso, de perto ganha corpo de rua. Largura e piso em px são
+// ajustáveis (settings.viario, "Configurar" na linha da camada). Só nos zooms
+// 10–11 há um piso fixo (VIARIO_FAR_MIN_PX): 3 m ali são ~0,02 px, que o
+// canvas não desenha — a camada baixaria tudo e não mostraria nada. O FGB só traz
 // bridge/tunnel/layer (o pré-filtro do osmium já garante que toda linha é
 // via), então não há o que diferenciar por tipo: um estilo só, um traço.
 //
@@ -3339,27 +3373,30 @@ const cicloinfraLayer = makeOsmFgbLayer({
 // de uma tela full HD (2.545 km²), 287 mil e 62 MB. Por isso: linhas
 // empacotadas (PackedLinesLayer, não L.polyline) e o cache de blocos do SW
 // (sw.js) — a primeira visita a uma área paga o download, as seguintes (pan de
-// volta, zoom pra dentro, outra sessão) saem do disco. O teto de 3.200 km²
-// cobre o zoom 12 de uma tela full HD em qualquer latitude da América do Sul.
-// Em aparelho de toque o teto cai pra 800 km² / 120 mil vias: um iPhone no
-// zoom 11 (~1.300 km², ~250 mil vias, ~56 MB) passava no teto de desktop e
-// segurava 150–230 MB de arrays numa aba que o iOS recarrega perto de 1 GB;
-// no celular a camada abre a partir do zoom 12. A carga leva 20% de folga de
-// cada lado (dentro dos tetos): pan curto, zoom pra dentro e ir pra uma foto
-// perto não rebaixam nada.
-const VIARIO_LAYER_WIDTH_M = 3;
+// volta, zoom pra dentro, outra sessão) saem do disco.
+//
+// Abre a partir do zoom 10. Até 3.200 km² (800 no toque) vem inteiro, com 20%
+// de folga de cada lado (pan curto e zoom pra dentro não rebaixam nada). Acima
+// disso (zoom 10–11) os vértices são afinados a meio px, sem folga. Medido em
+// SP no zoom 10: celular 347 mil vias / 87 MB, notebook 561 mil / 143 MB, full
+// HD 668 mil / 175 MB — daí os tetos de vias.
+const VIARIO_LAYER_MIN_ZOOM = 10;
+const VIARIO_FAR_MIN_PX = 0.2;
 const viarioLayer = makeOsmFgbLayer({
   id: 'osm-viario',
   label: 'viário OSM',
-  maxKm2: () => (isCoarsePointer() ? 800 : 3200),
-  fullKm2: () => (isCoarsePointer() ? 800 : 3200),   // sem nível "só o principal": o FGB não traz `highway`
-  maxFeatures: () => (isCoarsePointer() ? 120000 : 400000),
+  maxKm2: Infinity,          // quem limita é o zoom mínimo
+  minZoom: VIARIO_LAYER_MIN_ZOOM,
+  fullKm2: () => (isCoarsePointer() ? 800 : 3200),
+  coarsePx: 0.5,
+  maxFeatures: () => (isCoarsePointer() ? 700000 : 1200000),
   padFrac: 0.2,
   density0: 300,         // vias/km² no centro de SP — estimativa da 1ª carga
   sources: [{
     packed: true,
     load: (bb, opts) => streamFgbPackedLines(VIARIO_FGB_URL, bb, opts),
-    style: { color: tokens.map.road.viario, widthM: VIARIO_LAYER_WIDTH_M },
+    style: () => ({ color: tokens.map.road.viario, widthM: settings.viario.widthM,
+      minPx: settings.viario.minPx, farMinPx: VIARIO_FAR_MIN_PX }),
   }],
 });
 
@@ -7259,6 +7296,7 @@ function applyAllSettings() {
   applyImagesSettings();
   applyFovConeSettings();
   mosaicCtl.applySettings();
+  viarioLayer.restyle();
   applyLiveLocation();   // liga/desliga transmissão + leitura de posições ao vivo
 }
 // Cone de visada: a opacidade pega efeito via CSS var (live), mas o
@@ -13585,7 +13623,7 @@ async function streamFgbFeatures(url, bb, useCache = true, { isStale = null, sig
 // `maxParts` ou o timeout cortam o DOWNLOAD, não só o resultado — no zoom 12
 // são dezenas de MB que não devem continuar baixando à toa.
 const PACKED_CHUNK_VERTS = 1 << 16;
-async function streamFgbPackedLines(url, bb, { maxParts = Infinity, isStale = null } = {}) {
+async function streamFgbPackedLines(url, bb, { maxParts = Infinity, isStale = null, tol = 0 } = {}) {
   const chunks = [];
   let cur = null, parts = 0, capped = false;
   const addLine = (coords) => {
@@ -13602,16 +13640,20 @@ async function streamFgbPackedLines(url, bb, { maxParts = Infinity, isStale = nu
     }
     cur.starts[cur.parts++] = cur.nv;
     const xy = cur.xy, box = cur.box;
-    let k = cur.nv * 2;
-    for (const c of coords) {
-      const x = mercX(c[0]), y = mercY(c[1]);
+    let k = cur.nv * 2, lx = 0, ly = 0;
+    for (let i = 0; i < n; i++) {
+      const x = mercX(coords[i][0]), y = mercY(coords[i][1]);
+      // Afinação (zoom afastado): pula o vértice a menos de `tol` do último
+      // guardado; as duas pontas sempre ficam.
+      if (i && i < n - 1 && Math.abs(x - lx) < tol && Math.abs(y - ly) < tol) continue;
+      lx = x; ly = y;
       xy[k++] = x; xy[k++] = y;
       if (x < box[0]) box[0] = x;
       if (y < box[1]) box[1] = y;
       if (x > box[2]) box[2] = x;
       if (y > box[3]) box[3] = y;
     }
-    cur.nv += n;
+    cur.nv = k / 2;
     parts++;
   };
   await forEachFgbFeature(url, bb, (f) => {
@@ -17737,6 +17779,50 @@ if (ctopoModal) {
     } finally {
       btn.disabled = false; btn.textContent = prev;
     }
+  });
+}
+
+// ─── Modal do Viário OSM (engrenagem na camada) ──────────────────────────────
+const viarioModal = document.getElementById('viario-modal');
+const viarioWidth = document.getElementById('viario-width');
+const viarioMinPx = document.getElementById('viario-min-px');
+
+function fillViarioInputs() {
+  viarioWidth.value = settings.viario.widthM;
+  viarioMinPx.value = settings.viario.minPx;
+  syncViarioOutputs();
+}
+function syncViarioOutputs() {
+  const fmt = (v) => String(v).replace('.', ',');
+  document.getElementById('viario-width-out').textContent = `${fmt(settings.viario.widthM)} m`;
+  document.getElementById('viario-min-px-out').textContent = `${fmt(settings.viario.minPx)} px`;
+}
+function openViarioModal() {
+  fillViarioInputs();
+  viarioModal.hidden = false;
+}
+if (viarioModal) {
+  // `input` redesenha na hora (um desenho por quadro, sem baixar nada);
+  // `change` grava.
+  let raf = 0;
+  const onInput = () => {
+    settings.viario.widthM = Number(viarioWidth.value);
+    settings.viario.minPx = Number(viarioMinPx.value);
+    syncViarioOutputs();
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(() => viarioLayer.restyle());
+  };
+  for (const el of [viarioWidth, viarioMinPx]) {
+    el.addEventListener('input', onInput);
+    el.addEventListener('change', saveSettings);
+  }
+  document.getElementById('viario-close')?.addEventListener('click', () => { viarioModal.hidden = true; });
+  viarioModal.addEventListener('click', (e) => { if (e.target === viarioModal) viarioModal.hidden = true; });
+  document.getElementById('viario-reset')?.addEventListener('click', () => {
+    Object.assign(settings.viario, SETTINGS_DEFAULTS.viario);
+    saveSettings();
+    fillViarioInputs();
+    viarioLayer.restyle();
   });
 }
 

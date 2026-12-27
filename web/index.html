@@ -760,6 +760,30 @@
       </div>
     </div>
 
+    <!-- Viário OSM: espessura da linha (engrenagem na camada) -->
+    <div id="viario-modal" class="modal" hidden>
+      <div class="modal-content params-modal-content">
+        <header>
+          <h2>Viário OSM</h2>
+          <button class="close" id="viario-close" type="button" aria-label="Fechar">&times;</button>
+        </header>
+        <div class="params-body">
+          <p class="muted">A largura é a da rua no chão: a linha engrossa quando você aproxima. De longe ela fica fina demais pra ver; a espessura mínima na tela segura a linha visível. Nos zooms 10 e 11 ela nunca fica abaixo de 0,2 px.</p>
+          <label class="param-row">
+            <span class="param-label">Largura no chão</span>
+            <span class="param-input"><input type="range" id="viario-width" min="1" max="30" step="1"> <output id="viario-width-out"></output></span>
+          </label>
+          <label class="param-row">
+            <span class="param-label">Espessura mínima na tela</span>
+            <span class="param-input"><input type="range" id="viario-min-px" min="0" max="3" step="0.1"> <output id="viario-min-px-out"></output></span>
+          </label>
+          <div class="params-actions">
+            <button type="button" id="viario-reset" class="linkbtn">Restaurar padrões</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Route detail modal (embeds Instagram post when available) -->
     <div id="route-modal" class="modal" hidden>
       <div class="modal-content route-modal-content">

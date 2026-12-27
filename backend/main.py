@@ -5630,7 +5630,7 @@ O [amora](@@SITE@@) é o mapa do Pedal Hidrográfico, coletivo de ciclismo urban
 - **Bicicletários** e **Paraciclos** — onde deixar a bicicleta, com o acesso e o horário.
 - **Ônibus com bicicleta** e **Metrô e trens** — as linhas da Grande São Paulo que levam bicicleta. Os dados destas quatro camadas vêm do [Bici Busão Sampa](https://busao.bicisampa.info/).
 - **Cicloinfra OSM** — ciclovias e ciclofaixas do OpenStreetMap.
-- **Viário OSM** — todas as ruas e caminhos do OpenStreetMap.
+- **Viário OSM** — todas as ruas e caminhos do OpenStreetMap, a partir do zoom 10; a espessura das linhas se ajusta nas configurações da camada.
 
 ## Infraestrutura material
 

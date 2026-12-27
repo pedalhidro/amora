@@ -2034,6 +2034,15 @@ body.trace-preview .tp-label { display: none !important; }
   color: var(--ui-content-muted);
   font-size: var(--ui-text-small);
 }
+.param-input input[type="range"] {
+  width: 130px;
+  align-self: center;
+  accent-color: var(--ui-accent-default);
+}
+.param-input output { min-width: 6ch; text-align: right; }
+@media (pointer: coarse) {
+  .param-input input[type="range"] { min-height: var(--ui-target-min); }
+}
 .param-input input[type="number"] {
   width: 80px;
   background: var(--ui-surface-control);

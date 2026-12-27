@@ -675,9 +675,13 @@ Key flows:
     re-render from scratch anyway; the *bytes* stay in the SW block cache
     below).
   - **"Viário OSM"** (`osm-viario`) is a third layer on the same driver:
-    every `highway=*` from `south-america-viario.fgb`, white, **3 m of real
-    width with NO px floor** (the collective's call — at zoom 12 it's a
-    ~0.09 px veil only visible where streets are dense). It's a `packed: true`
+    every `highway=*` from `south-america-viario.fgb`, white, by default **3 m
+    of real width with NO px floor** (the collective's call — at zoom 12 it's a
+    ~0.09 px veil only visible where streets are dense). Width and px floor are
+    user settings (`settings.viario`, the row's ⋯ › Configurar, `#viario-modal`;
+    `viarioLayer.restyle()` redraws without reloading). Only at zooms 10–11 is
+    there a fixed floor (`VIARIO_FAR_MIN_PX`, 0.2 px), or the canvas draws
+    nothing there. It's a `packed: true`
     source: `streamFgbPackedLines` projects each vertex straight into a
     `Float64Array` while the FGB streams (no GeoJSON/LatLng objects kept) and
     `PackedLinesLayer` draws them on its own `<canvas>` in one stroke
@@ -685,10 +689,12 @@ Key flows:
     `moveend`). L.polyline was ~400 MB of heap for a zoom-12 view (164k
     ways); packed is ~55 MB and redraws in ~40 ms. Density (Sé): ~300 ways
     and ~80 kB per km², ~50× the hidro — zoom 12 on a laptop = 37 MB, full
-    HD = 62 MB — hence its own limits (`maxKm2` 3200 = full-HD zoom 12,
-    `maxFeatures` 400k; on touch 800 km² / 120k — the iPhone opens it from
-    zoom 12) and no `DETAIL_MAIN` (that FGB had no `highway`
-    column until 12/2026). The driver hands `load(bb, {maxParts, isStale})` so a
+    HD = 62 MB; zoom 10 (the floor: `minZoom` instead of an area cap) = 87 MB
+    on a phone, 143 MB on a laptop, 175 MB full HD — hence its own limits
+    (`maxFeatures` 1.2 M; on touch 700 k). Above `fullKm2` (3200; touch 800 —
+    zooms 10–11) there is no `DETAIL_MAIN`: everything comes, unpadded, with
+    vertices thinned to half a px (`coarsePx`), and zooming in more than one
+    level reloads. The driver hands `load(bb, {maxParts, isStale, tol})` so a
     superseded pan or the cap stops the DOWNLOAD, not just the result.
   - The driver's `show()` defers the first `refresh` to a microtask:
     `restoreLayerState()` runs mid-module, before `_flatgeobufPromise` /
@@ -1950,8 +1956,8 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   keep})`: no teto devolve o parcial com `.capped`; stale rejeita com
   AbortError. `makeOsmFgbLayer` reaproveita a última carga completa enquanto
   a vista couber nela (`padFrac`/`density0`; limites podem ser função). Viário
-  OSM: 800 km² / 120 mil vias no toque (abre a partir do zoom 12), 3200 / 400
-  mil no desktop; `PackedLinesLayer` cobre o quadrado da diagonal com o mapa
+  OSM: abre no zoom 10; até 700 mil vias no toque e 1,2 milhão no desktop,
+  afinadas acima de 800 / 3200 km²; `PackedLinesLayer` cobre o quadrado da diagonal com o mapa
   girado (redesenha só quando um canto sai dele), acompanha a pinça pelo
   evento `zoom` e limita o DPR do canvas a 2. Trocar uma fonte de dados só
   re-roteia os trechos que dependem dela (proveniência `path.mode`, cada um no
