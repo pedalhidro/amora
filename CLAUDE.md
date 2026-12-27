@@ -1897,7 +1897,10 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   fora do editor ou com o mapa vazio, e só o 🗑 apaga o rascunho. O vínculo
   com a rota do servidor (id/nome) é por "linhagem" (`_lineageMeta`) — mudou
   id/nome fora do `pushHistory`, chame `syncLineageMeta()`. No toque,
-  inserir no meio da linha exige SEGURAR (300 ms, 8 px; 2º dedo cancela).
+  inserir no meio da linha exige SEGURAR (300 ms, 8 px; 2º dedo cancela). O
+  movimento e a soltura desse arraste são ouvidos na JANELA, não no `<path>`
+  (captura de ponteiro perdida deixava o gesto sem fim: fantasma no mapa e pan
+  travado); mouse andando sem botão encerra o gesto.
   GPX em Reta com > 200 pontos vira ~150 pontos editáveis (Douglas–Peucker
   por importância) com a geometria exata no `pathFromPrev`. Gotcha do
   Leaflet: `bubblingMouseEvents:false` só vale em layer que ESCUTA o evento —

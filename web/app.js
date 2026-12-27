@@ -15195,9 +15195,11 @@ function updateDraftPolyline() {
 // A plain click drops the new waypoint where you pressed; holding and
 // dragging places it wherever you release. The segment it lands in is fixed at
 // press time (the segment grabbed); only the position follows the pointer. A
-// dashed ghost previews the result during the drag. Pointer Events + pointer
-// capture make this work identically for mouse and touch — capture routes
-// every move/up to the original <path> even when the finger leaves the line.
+// dashed ghost previews the result during the drag. Pointer Events make this
+// work identically for mouse and touch. O movimento e a soltura são ouvidos na
+// JANELA (captura), não no <path>: se o navegador perde a captura do ponteiro
+// (ou nunca entrega a soltura), ouvir só na linha deixava o ponto fantasma no
+// mapa, o pan travado e os cliques ignorados.
 // NO TOQUE o gesto só é tomado depois de SEGURAR parado (LINE_HOLD_MS dentro
 // de LINE_HOLD_SLOP_PX): pan e pinça começam na linha o tempo todo (a faixa
 // de 7 px cruza a tela) e antes viravam um ponto extra onde o dedo soltava,
@@ -15298,17 +15300,27 @@ function startLineInsert(e, target, pointerId) {
   drawPreview(startLatLng);
 
   let lastLatLng = startLatLng;
+  let moved = false;
   const onMove = (ev) => {
     if (ev.pointerId !== pointerId) return;
+    // Mouse andando sem botão apertado = a soltura se perdeu (menu de
+    // contexto, troca de janela…): o ponto fica onde o arraste parou; sem
+    // arraste, não entra ponto nenhum.
+    if (ev.pointerType === 'mouse' && ev.buttons === 0) {
+      cleanup();
+      if (moved) drop(lastLatLng);
+      return;
+    }
     L.DomEvent.preventDefault(ev); // stop the page from scrolling under a touch
     lastLatLng = map.mouseEventToLatLng(ev);
+    moved = true;
     ghost.setLatLng(lastLatLng);
     drawPreview(lastLatLng);
   };
   const cleanup = () => {
-    L.DomEvent.off(target, 'pointermove', onMove);
-    L.DomEvent.off(target, 'pointerup', onUp);
-    L.DomEvent.off(target, 'pointercancel', onCancel);
+    window.removeEventListener('pointermove', onMove, true);
+    window.removeEventListener('pointerup', onUp, true);
+    window.removeEventListener('pointercancel', onCancel, true);
     container.removeEventListener('touchstart', onTouch, true);
     try { target.releasePointerCapture(pointerId); } catch (_) { /* already gone */ }
     map.removeLayer(ghost);
@@ -15325,6 +15337,10 @@ function startLineInsert(e, target, pointerId) {
     L.DomEvent.preventDefault(ev);
     const dropLatLng = map.mouseEventToLatLng(ev);
     cleanup();
+    drop(dropLatLng);
+  };
+  const drop = (dropLatLng) => {
+    if (!drawingMode || previewMode) return;   // saiu do editor no meio
     // Índice de agora (a lista pode ter mudado durante o gesto); se o par
     // agarrado deixou de ser vizinho, recalcula pelo ponto de soltura.
     let at = nextTp ? trackpoints.indexOf(nextTp) : trackpoints.length;
@@ -15334,9 +15350,9 @@ function startLineInsert(e, target, pointerId) {
   const onCancel = (ev) => { if (!ev || ev.pointerId === pointerId) cleanup(); };
   // Segundo dedo = pinça: cancela a inserção (o zoom segue com o Leaflet).
   const onTouch = (ev) => { if (ev.touches && ev.touches.length > 1) cleanup(); };
-  L.DomEvent.on(target, 'pointermove', onMove);
-  L.DomEvent.on(target, 'pointerup', onUp);
-  L.DomEvent.on(target, 'pointercancel', onCancel);
+  window.addEventListener('pointermove', onMove, true);
+  window.addEventListener('pointerup', onUp, true);
+  window.addEventListener('pointercancel', onCancel, true);
   if (isTouch) container.addEventListener('touchstart', onTouch, true);
 }
 
