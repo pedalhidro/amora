@@ -9763,6 +9763,9 @@ const rangeTo = document.getElementById('range-to');
 const rangeFromValue = document.getElementById('range-from-value');
 const rangeToValue = document.getElementById('range-to-value');
 const dateReset = document.getElementById('date-reset');
+const ridesSearch = document.getElementById('rides-search');
+const ridesSearchClear = document.getElementById('rides-search-clear');
+const ridesCount = document.getElementById('rides-count');
 
 // tourIri → { entry, layer, casing, badge, listEl, bounds, dateMs, visible }
 // Vários passeios podem compartilhar uma rota do RWGPS (entry.id), mas cada
@@ -9818,10 +9821,13 @@ layersBtn?.addEventListener('click', () => {
 // (O antigo modal "Ordem de empilhamento" foi removido — as setas ↑/↓ agora
 // vivem em cada linha do painel de camadas; ver layerPanel.onAdd acima.)
 
-// ─── Header toggle (hide/show topbar) ────────────────────────────────────────
+// ─── Esconder a barra ────────────────────────────────────────────────────────
+// Esconde-se em Mais › Esconder a barra; o botão do mapa só existe enquanto a barra está
+// escondida, pra trazê-la de volta (era o 1º da coluna, o lugar mais à mão, pra
+// uma coisa que quase ninguém faz).
 const headerToggle = document.getElementById('header-toggle');
 const HEADER_HIDDEN_KEY = 'phidro:headerHidden';
-// Park the toggle in Leaflet's top-left control column, above the zoom +/−.
+// Coluna do alto à esquerda: [mostrar a barra], busca, zoom, localização, norte.
 const leafletTopLeft = document.querySelector('.leaflet-top.leaflet-left');
 if (headerToggle && leafletTopLeft) {
   leafletTopLeft.insertBefore(headerToggle, leafletTopLeft.firstChild);
@@ -9840,26 +9846,29 @@ if (headerToggle && leafletTopLeft) {
 {
   const geoBtn = document.getElementById('geo-search-btn');
   if (geoBtn && leafletTopLeft) {
-    leafletTopLeft.appendChild(geoBtn);
+    headerToggle ? headerToggle.after(geoBtn) : leafletTopLeft.prepend(geoBtn);
     L.DomEvent.disableClickPropagation(geoBtn);
     L.DomEvent.disableScrollPropagation(geoBtn);
   }
 }
 function applyHeaderVisibility(hidden) {
   document.body.classList.toggle('header-hidden', hidden);
-  if (headerToggle) {
-    headerToggle.innerHTML = uiIcon(hidden ? 'header-expand' : 'header-collapse');
-    headerToggle.setAttribute('aria-pressed', String(hidden));
-    headerToggle.setAttribute('aria-label', hidden ? 'Mostrar cabeçalho' : 'Ocultar cabeçalho');
-    headerToggle.setAttribute('title', hidden ? 'Mostrar cabeçalho' : 'Ocultar cabeçalho');
-  }
   if (!hidden) fitTopbarActions();   // oculta, a barra não tinha largura pra medir
+}
+function setHeaderHidden(hidden) {
+  applyHeaderVisibility(hidden);
+  storage.set(HEADER_HIDDEN_KEY, hidden ? '1' : '0');
 }
 applyHeaderVisibility(storage.get(HEADER_HIDDEN_KEY) === '1');
 headerToggle?.addEventListener('click', () => {
-  const nowHidden = !document.body.classList.contains('header-hidden');
-  applyHeaderVisibility(nowHidden);
-  try { localStorage.setItem(HEADER_HIDDEN_KEY, nowHidden ? '1' : '0'); } catch {}
+  setHeaderHidden(false);
+  document.getElementById('subir-btn')?.focus({ preventScroll: true });   // o botão some debaixo do foco
+});
+document.getElementById('subir-hide-bar')?.addEventListener('click', () => {
+  closeSubirModal();
+  setHeaderHidden(true);
+  // Depois do controlador das folhas, que devolveria o foco pro Mais (já escondido).
+  setTimeout(() => headerToggle?.focus({ preventScroll: true }), 0);
 });
 
 // ─── Sidebar toggle (mobile drawer + desktop hide) ───────────────────────────
@@ -11215,29 +11224,13 @@ function applyDateWindow(from, to, photosNow = true) {
   rangeFrom.setAttribute('aria-valuetext', formatDay(from));
   rangeTo.setAttribute('aria-valuetext', formatDay(to));
 
-  let visible = 0;
   for (const r of routes.values()) {
     // Undated routes (often older imports without a Data column entry — many
     // BP/BT/S-only rides) can't be placed on the timeline, so always show
     // them rather than silently hiding them.
-    const inRange =
-      r.dateMs == null ? true : r.dateMs >= from && r.dateMs <= to + DAY_MS - 1;
-    setRouteVisible(r, inRange);
-    if (inRange) visible++;
+    r.inRange = r.dateMs == null ? true : r.dateMs >= from && r.dateMs <= to + DAY_MS - 1;
   }
-
-  // Estado vazio: se o filtro de data escondeu TODAS as rotas, avisa no lugar
-  // da lista silenciosamente vazia (o "Carregando…" já some quando o catálogo
-  // termina). Só age com o catálogo carregado e fora do estado de erro.
-  if (routes.size > 0 && !routesStatus.classList.contains('error')) {
-    if (visible === 0) {
-      routesStatus.textContent = 'Nenhuma rota neste período — toque ↺ pra limpar o filtro.';
-      routesStatus.hidden = false;
-    } else {
-      routesStatus.textContent = '';
-      routesStatus.hidden = true;
-    }
-  }
+  refreshRideList();
 
   // Propaga a mesma janela pras fotos. `to + DAY_MS - 1` inclui o dia
   // inteiro do limite superior (mesma convenção das rotas).
@@ -11249,7 +11242,7 @@ function applyDateWindow(from, to, photosNow = true) {
 
 // ─── Loaded-routes pseudo-layer (visibility + opacity from layer panel) ──────
 // Per-route on-map-ness is the AND of two booleans:
-//   r.visible            — set by the date filter
+//   r.visible            — set by the date filter and, with the list open, the search
 //   routesGloballyVisible — set by the master checkbox in the layer panel
 // Opacity is scaled by routesOpacityPct (0..100) over baseline values.
 const ROUTE_OPACITY_BASE = { casing: 0.55, layer: 1.0, badge: 1.0 };
@@ -11266,10 +11259,106 @@ let routesOpacityPct = 100;
 // salvo, é no-op.
 restoreLayerState();
 
+// ─── Lista de passeios: período + busca ──────────────────────────────────────
+// Um passeio aparece na LISTA se está no período e casa com a busca. No MAPA, a
+// busca só vale enquanto a lista está à vista: fechada ela, ninguém entenderia
+// por que as outras rotas sumiram (o texto fica, e volta a valer ao reabrir).
+const foldText = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+let _rideTerms = [];
+// Tudo por que se procura um passeio, em palavras: "ph 118", "ph118", o nome, a
+// data por extenso ("ter 22 dezembro 2026", "22/12/2026") e a faixa de esforço.
+function rideHaystack(r) {
+  if (r.hay) return r.hay;
+  const numbers = formatNumbers(r.entry);
+  const p = dateParts(r.entry.date);
+  const kj = rideStats.get(r.entry.tourIri)?.kj;
+  const when = p ? [
+    new Date(Date.UTC(p.y, p.mo - 1, p.d)).toLocaleDateString('pt-BR', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
+    `${p.d}/${p.mo}/${p.y}`,
+    `${String(p.d).padStart(2, '0')}/${String(p.mo).padStart(2, '0')}/${p.y}`,
+  ].join(' ') : '';
+  r.hay = ' ' + foldText([numbers, numbers.replace(/ /g, ''), rideName(r.entry), when,
+    Number.isFinite(kj) ? intensityForKj(kj) : ''].join(' ')).replace(/[^a-z0-9/]+/g, ' ') + ' ';
+  return r.hay;
+}
+// Cada palavra digitada tem que começar uma palavra do passeio; com 4 letras ou
+// mais, vale também no meio dela.
+function rideMatches(r) {
+  if (!_rideTerms.length) return true;
+  const hay = rideHaystack(r);
+  return _rideTerms.every((t) => hay.includes(' ' + t) || (t.length >= 4 && hay.includes(t)));
+}
+function refreshRideList() {
+  const mapFollows = _rideTerms.length > 0 && routesSidebarOpen();
+  let shown = 0;
+  for (const r of routes.values()) {
+    const inRange = r.inRange !== false;
+    const listed = inRange && rideMatches(r);
+    r.listEl.classList.toggle('hidden-by-filter', !listed);
+    if (listed) shown++;
+    setRouteVisible(r, mapFollows ? listed : inRange);
+  }
+  if (!routes.size) return;
+  ridesCount.textContent = shown === routes.size ? String(shown) : `${shown} de ${routes.size}`;
+  // Lista vazia: diz por quê, no lugar dela (o "Carregando…" já some quando o
+  // catálogo termina). Fora do estado de erro.
+  if (routesStatus.classList.contains('error')) return;
+  routesStatus.textContent = shown ? '' : (_rideTerms.length
+    ? 'Nenhum passeio com essas palavras. Tente só uma parte do nome, o número (PH 118) ou o ano.'
+    : 'Nenhum passeio neste período. Toque em ↺ para ver todos.');
+  routesStatus.hidden = shown > 0;
+}
+function setRideQuery(text) {
+  _rideTerms = foldText(text).split(/[^a-z0-9/]+/).filter(Boolean);
+  ridesSearchClear.hidden = !text;
+  document.body.classList.toggle('rides-searching', !!text);
+  refreshRideList();
+}
+function clearRideSearch() {
+  ridesSearch.value = '';
+  setRideQuery('');
+}
+ridesSearch?.addEventListener('input', () => {
+  document.getElementById('sidebar').scrollTop = 0;   // o 1º resultado à vista
+  setRideQuery(ridesSearch.value);
+});
+ridesSearchClear?.addEventListener('click', () => { clearRideSearch(); ridesSearch.focus(); });
+ridesSearch?.addEventListener('keydown', (e) => {
+  const first = routesList.querySelector('li:not(.hidden-by-filter)');
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    if (_rideTerms.length && first) { ridesSearch.blur(); first.click(); }
+  } else if (e.key === 'ArrowDown' && first) {
+    e.preventDefault();
+    first.focus();
+  } else if (e.key === 'Escape' && ridesSearch.value) {
+    e.preventDefault();
+    e.stopPropagation();   // só limpa a busca; o Esc seguinte segue o caminho de sempre
+    clearRideSearch();
+  }
+});
+// Celular: rolar os resultados recolhe o teclado, que cobre metade deles.
+routesList.addEventListener('touchmove', () => {
+  if (document.activeElement === ridesSearch) ridesSearch.blur();
+}, { passive: true });
+// A lista abriu, fechou ou ficou atrás de um painel: o mapa volta a mostrar
+// todos, ou só os achados. (Toda troca dessas passa por uma classe do <body>.)
+let _ridesOpen = null;
+new MutationObserver(() => {
+  const open = routesSidebarOpen();
+  if (open === _ridesOpen) return;
+  _ridesOpen = open;
+  if (_rideTerms.length) refreshRideList();
+}).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+// A faixa de esforço chega depois, com o catálogo.
+document.addEventListener('phidro:ride-stats', () => {
+  for (const r of routes.values()) r.hay = null;
+  if (_rideTerms.length) refreshRideList();
+});
+
 function setRouteVisible(r, visible) {
   if (r.visible === visible) return;
   r.visible = visible;
-  r.listEl.classList.toggle('hidden-by-filter', !visible);
   applyRouteOnMap(r);
 }
 
@@ -12512,7 +12601,7 @@ function enterDrawingMode() {
     document.body.classList.add('layers-hidden');
     if (layersBtn) layersBtn.setAttribute('aria-pressed', 'false');
   }
-  setTopbarLabel(traceBtn, 'trace', 'fechar');
+  setTopbarLabel(traceBtn, 'trace', 'Fechar');
   traceBtn.setAttribute('aria-label', 'Cancelar');
   traceBtn.setAttribute('title', 'Cancelar (Esc) — o traçado fica guardado');
   traceBtn.setAttribute('aria-pressed', 'true');
@@ -12555,7 +12644,7 @@ function enterPreviewMode() {
   }
   traceControls.hidden = true;
   // Cancelar → Editar; mantém aria-pressed='true' (laranja).
-  setTopbarLabel(traceBtn, 'edit', 'editar');
+  setTopbarLabel(traceBtn, 'edit', 'Editar');
   traceBtn.setAttribute('aria-label', 'Editar');
   traceBtn.setAttribute('title', 'Voltar a editar');
 }
@@ -12566,7 +12655,7 @@ function exitPreviewMode() {
   document.body.classList.remove('trace-preview');
   updateDraftPolyline();   // restaura a geometria exata (des-suaviza)
   traceControls.hidden = false;
-  setTopbarLabel(traceBtn, 'trace', 'fechar');
+  setTopbarLabel(traceBtn, 'trace', 'Fechar');
   traceBtn.setAttribute('aria-label', 'Cancelar');
   traceBtn.setAttribute('title', 'Cancelar (Esc) — o traçado fica guardado');
 }
@@ -12630,7 +12719,7 @@ function exitDrawingMode() {
     if (layersBtn) layersBtn.setAttribute('aria-pressed', 'true');
     layersWasVisible = false;
   }
-  setTopbarLabel(traceBtn, 'trace', 'traçar');
+  setTopbarLabel(traceBtn, 'trace', 'Traçar');
   traceBtn.setAttribute('aria-label', 'Traçar GPX');
   traceBtn.setAttribute('title', 'Traçar GPX');
   traceBtn.removeAttribute('aria-pressed');

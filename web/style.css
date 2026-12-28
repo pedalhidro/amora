@@ -19,7 +19,7 @@ a.secondary-btn, .layer-routes-btn { gap: 0.3em; }
    uma terceira família). */
 button, input, select, textarea { font-family: inherit; }
 /* Caixas e botões de opção na cor do app, não no azul do navegador. */
-input[type="checkbox"], input[type="radio"], progress { accent-color: var(--ui-accent-default); }
+input[type="checkbox"], input[type="radio"], input[type="range"], progress { accent-color: var(--ui-accent-default); }
 
 /* Foco de teclado visível em todo o app. Antes não havia regra de :focus, então
    a navegação por Tab ficava invisível sobre o tema escuro. :focus-visible só
@@ -74,31 +74,25 @@ body {
   border-bottom: 1px solid var(--ui-border-default);
 }
 
+/* Só com a barra escondida: é o que a traz de volta (Mais › Esconder a barra). */
 .header-toggle {
-  width: auto;
-  min-width: 30px;
+  width: 30px;
   height: 30px;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 1px;
+  padding: 0;
   background: var(--ui-surface-map-button);
   color: var(--ui-content-plain);
-  font-size: 13px;
-  font-weight: 700;
   cursor: pointer;
-  padding: 0 6px;
-  /* Quando a topbar está oculta, o header-toggle vira o único controle
-     visível no topo do mapa. Empurra ele abaixo da safe-area também. */
-  margin-top: env(safe-area-inset-top, 0);
 }
-.header-toggle:hover { background: var(--ui-surface-map-button-hover); }
+body:not(.header-hidden) .header-toggle { display: none; }
+@media (hover: hover) { .header-toggle:hover { background: var(--ui-surface-map-button-hover); } }
 body.header-hidden .topbar { display: none; }
 /* PWA iOS sem topbar: o status bar (com a hora) fica sobre o map e cobre
    tudo no topo. Empurra os containers de controle do Leaflet (top-left
    tem o header-toggle + zoom; top-right tem locate) abaixo da safe-area.
-   O `margin-top` no `.header-toggle` perdia pra `.leaflet-top .leaflet-control`
-   por specificity (0,2,0 vs 0,1,0); aplicar no container resolve uniforme. */
+   No contêiner, e não em cada botão: vale pra coluna inteira. */
 body.header-hidden .leaflet-top {
   padding-top: env(safe-area-inset-top, 0);
 }
@@ -210,7 +204,7 @@ body.header-hidden .leaflet-top {
   color: var(--ui-content-plain);
   cursor: pointer;
 }
-.map-ctl-btn .icon { width: 20px; height: 20px; }
+.map-ctl-btn .icon, .header-toggle .icon, .geo-search-btn .icon { width: 20px; height: 20px; }
 .map-ctl-btn:hover { background: var(--ui-surface-map-button-hover); }
 .map-ctl-btn[aria-pressed="true"] { color: var(--ui-accent-default); }
 
@@ -306,16 +300,70 @@ body.header-hidden .leaflet-top {
   position: relative;              /* âncora da bolinha de fechar */
   background: var(--ui-surface-panel);
   border-left: 1px solid var(--ui-border-default);
-  padding: 30px 16px 14px;         /* faixa superior reservada pra bolinha */
+  padding: 0 16px 14px;
   overflow-y: auto;
 }
-
-.sidebar h2 {
-  margin: 0 0 8px 0;
-  font-size: 14px;
-  text-transform: uppercase;
+/* Título e busca grudam no alto; a lista passa por baixo. */
+.rides-head {
+  position: sticky;
+  top: 0;
+  z-index: var(--ui-layer-inner-header);
+  margin: 0 -16px;
+  padding: 5px 16px 10px;
+  background: var(--ui-surface-panel);
+}
+.rides-head h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding-left: 14px;              /* a bolinha de fechar */
+  font-size: var(--ui-text-label);
+  line-height: 20px;
+}
+.rides-count {
+  font-family: var(--ui-font-data);
+  font-size: var(--ui-text-small);
+  font-weight: 400;
   color: var(--ui-content-muted);
-  letter-spacing: 1px;
+}
+.rides-search { position: relative; display: flex; align-items: center; }
+.rides-search > .icon { position: absolute; left: 10px; width: 16px; height: 16px; color: var(--ui-content-muted); pointer-events: none; }
+.rides-search input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 38px 0 34px;
+  font: var(--ui-text-label) var(--ui-font-text);
+  color: var(--ui-content-primary);
+  background: var(--ui-surface-control);
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-control);
+  -webkit-appearance: none;
+  appearance: none;
+}
+.rides-search input:focus-visible { outline: 2px solid var(--ui-accent-default); outline-offset: -1px; }
+.rides-search input::-webkit-search-cancel-button { display: none; }
+.rides-search-clear {
+  position: absolute;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 36px; height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ui-content-muted);
+  cursor: pointer;
+}
+.rides-search-clear[hidden] { display: none; }
+.rides-search-clear .icon { width: 16px; height: 16px; }
+@media (hover: hover) { .rides-search-clear:hover { color: var(--ui-content-primary); } }
+@media (pointer: coarse) {
+  .rides-head { padding-top: 0; }
+  .rides-head h2 { margin: 0 44px 0 0; padding-left: 0; font-size: var(--ui-text-lead); line-height: var(--ui-target-min); }
+  .rides-search input { height: var(--ui-target-min); font-size: var(--ui-text-body); }
+  .rides-search-clear { width: var(--ui-target-min); height: var(--ui-target-min); }
 }
 
 #routes-list {
@@ -456,9 +504,12 @@ body.modal-open { overflow: hidden; }
 /* Nos modais e nos painéis de camadas/rotas a bolinha ancora no canto (a barra
    de traçado a trata como item inline do flex — ver .trace-controls). */
 .modal-content > .close-dot,
-.layer-panel > .close-dot,
-.sidebar > .close-dot {
+.layer-panel > .close-dot {
   position: absolute; top: 8px; left: 9px; z-index: var(--ui-layer-inner-top);
+}
+/* Na lista de passeios, que rola inteira, ela gruda no alto (sem ocupar linha). */
+.sidebar > .close-dot {
+  position: sticky; display: block; top: 8px; margin: 0 0 -13px -7px; z-index: var(--ui-layer-inner-top);
 }
 
 /* ── Botão de maximizar estilo macOS (bolinha verde) — só na galeria ─────────
@@ -482,6 +533,19 @@ body.modal-open { overflow: hidden; }
 .maximize-dot:hover::after { opacity: 1; }
 .modal-content > .maximize-dot {
   position: absolute; top: 8px; left: 27px; z-index: var(--ui-layer-inner-top);   /* à direita da vermelha */
+}
+
+/* No mouse, clica-se numa área maior que o desenho: 8 px em volta, e o vão entre a
+   vermelha e a verde dividido entre as duas. */
+@media (pointer: fine) {
+  .close-dot::before, .maximize-dot::before,
+  .photo-popup-wrap .leaflet-popup-close-button::before {
+    content: "";
+    position: absolute;
+    inset: -8px;
+  }
+  .close-dot:has(+ .maximize-dot)::before { right: -2px; }
+  .maximize-dot::before { left: -3px; }
 }
 
 /* ── Bolinhas no toque ──────────────────────────────────────────────────────
@@ -508,10 +572,8 @@ body.modal-open { overflow: hidden; }
   .close-dot::after { font-size: 30px; }
   .maximize-dot::after { font-size: 20px; }
   .modal-content > .close-dot,
-  .layer-panel > .close-dot,
-  .sidebar > .close-dot { top: 0; left: auto; right: 2px; }
+  .layer-panel > .close-dot { top: 0; left: auto; right: 2px; }
   .modal-content > .maximize-dot { top: 0; left: auto; right: 46px; }
-  .sidebar { padding-top: 48px; }   /* faixa da alça + ✕ */
   /* Folhas que ROLAM: o ✕ (1º filho — makeCloseDot entra com prepend) gruda no
      topo em vez de subir junto com o conteúdo, que era o jeito de "perdê-lo"
      num QR/Ajuda/rota comprida. Em fluxo com margem negativa (não empurra o
@@ -527,17 +589,7 @@ body.modal-open { overflow: hidden; }
   .modal-content:not(.upload-modal-content) > .close-dot:first-child + .maximize-dot {
     margin-right: 46px;
   }
-  /* Sidebar de passeios: ela mesma rola (lista comprida) — o ✕ gruda no topo.
-     O sticky conta a partir da borda do CONTEÚDO do contêiner que rola (o
-     padding de cima entra na conta, no Blink e no WebKit): -48px o deixa na
-     borda da folha. */
-  .sidebar > .close-dot:first-child {
-    position: sticky;
-    display: block;
-    top: -48px;
-    left: auto; right: auto;
-    margin: -48px -14px 4px auto;
-  }
+  .sidebar > .close-dot { top: 0; margin: 0 -14px calc(-1 * var(--ui-target-min)) auto; }
 }
 
 /* Galeria maximizada: o contêiner vira "janela cheia" preenchendo a tela. A
@@ -689,7 +741,7 @@ body.modal-open { overflow: hidden; }
   display: flex;
   align-items: center;
   gap: 6px;
-  margin: 8px 0 10px;
+  margin: 0 0 6px;
   padding: 6px 8px;
   background: var(--ui-surface-tint);
   border: 1px solid var(--ui-border-default);
@@ -923,6 +975,10 @@ body.modal-open { overflow: hidden; }
     padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
   }
   body.sidebar-open .sidebar { transform: translateY(0); }
+  .sidebar::before { z-index: var(--ui-layer-inner-fade); }   /* a alça, sobre o título */
+  /* Digitando, a folha sobe: a busca fica no alto da tela e os achados, acima
+     do teclado. Sem o foco ela volta ao tamanho dos resultados. */
+  .sidebar:has(#rides-search:focus) { height: 92vh; height: 92dvh; max-height: 92vh; max-height: 92dvh; }
 
   .topbar {
     padding: 0;
@@ -1019,6 +1075,14 @@ body.modal-open { overflow: hidden; }
      folha no toque (era o gesto de esconder o teclado, e apagava o
      formulário). Fecha pela bolinha. */
   #upload-modal, #tour-modal { background: var(--ui-surface-scrim-light); }
+  /* Toda folha vai de ponta a ponta, como a lista de passeios e as camadas: a
+     largura de JANELA que cada uma declara mais abaixo só vale no desktop. (Os
+     painéis vivos flutuam em cima da barra do Traçar, com a margem dela.) */
+  .modal:not(.modal-window) > .modal-content {
+    width: 100%;
+    max-width: 100%;
+    border-inline: 0;
+  }
   .modal-content {
     width: 100%;
     max-width: 100%;
@@ -1045,6 +1109,7 @@ body.modal-open { overflow: hidden; }
   #route-modal .modal-content,
   #saved-routes-modal .modal-content,
   #subir-modal .modal-content,
+  #novo-modal .modal-content,
   #qr-modal .modal-content,
   #share-name-modal .modal-content,
   #save-modal .modal-content,
@@ -1696,8 +1761,7 @@ body.trace-preview .trackpoint-marker,
 body.trace-preview .tp-label { display: none !important; }
 
 /* ── Busca de endereços (🔍 geocoding) ───────────────────────────────────── */
-/* O botão vive na coluna de controles top-left do Leaflet (irmão do
-   header-toggle e do zoom); o painel é filho do container do mapa e é
+/* O botão é o 1º da coluna de controles top-left do Leaflet, em cima do zoom; o painel é filho do container do mapa e é
    ancorado ao lado do botão via JS (positionGeoSearchPanel). */
 .geo-search-btn {
   width: 30px;
@@ -1711,7 +1775,7 @@ body.trace-preview .tp-label { display: none !important; }
   cursor: pointer;
   padding: 0;
 }
-.geo-search-btn:hover { background: var(--ui-surface-map-button-hover); }
+@media (hover: hover) { .geo-search-btn:hover { background: var(--ui-surface-map-button-hover); } }
 .geo-search-btn[aria-pressed='true'] { background: var(--ui-surface-map-button-pressed); }
 
 /* Botão do norte (rotação do mapa, app.js setupMapRotation): só aparece com o
@@ -3758,10 +3822,10 @@ code, kbd, .data, .trace-metrics, .range-value, .route-number.sidebar-badge,
    e 8px de respiro do vizinho. */
 @media (pointer: coarse) {
   .primary-btn, .secondary-btn, .modal-content button:not(.close-dot):not(.maximize-dot):not(.linkbtn):not(.param-help-toggle),
-  .modal-content select, .header-toggle, .map-ctl-btn, .toast .toast-action {
+  .modal-content select, .header-toggle, .geo-search-btn, .map-ctl-btn, .toast .toast-action {
     min-height: var(--ui-target-min);
   }
-  .header-toggle, .map-ctl-btn { min-width: var(--ui-target-min); height: var(--ui-target-min); }
+  .header-toggle, .geo-search-btn, .map-ctl-btn { min-width: var(--ui-target-min); height: var(--ui-target-min); }
   .leaflet-touch .leaflet-bar a {
     width: var(--ui-target-min); height: var(--ui-target-min); line-height: var(--ui-target-min);
   }
@@ -3789,7 +3853,14 @@ code, kbd, .data, .trace-metrics, .range-value, .route-number.sidebar-badge,
   color: var(--ui-content-muted);
 }
 .ride-row-kj:empty { display: none; }
-.route-number.sidebar-badge { margin-top: 0; min-width: 44px; line-height: 1.3; }
+.route-number.sidebar-badge { margin-top: 0; line-height: 1.3; }
+/* Coluna do número com largura fixa: os nomes começam todos no mesmo lugar
+   ("Pedalula 2" quebra em duas linhas). As linhas sangram 8 px pros lados pra o
+   texto alinhar com o título e a busca. */
+#routes-list { margin: 0 -8px; }
+/* min-content: uma série de nome comprido ("Hidroviagem") alarga só a linha dela,
+   em vez de invadir o nome do passeio. */
+#routes-list .sidebar-badge { width: min-content; min-width: 64px; text-align: left; white-space: normal; }
 /* Número de rota escondido por colisão com o de um passeio mais novo. */
 .route-number-icon.is-cluttered { display: none; }
 
