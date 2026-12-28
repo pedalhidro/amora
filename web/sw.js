@@ -25,7 +25,7 @@
 // origin) e v371/v372 saíram na `deploy` (busca de endereços, ⇄ inverter).
 // v373 fica acima de tudo que já circulou, que é o que importa: se a VERSION
 // não crescer, o service worker serve cache velho.
-const VERSION = 'phidro-v485';
+const VERSION = 'phidro-v486';
 const STATIC_CACHE = `${VERSION}-static`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
 const DATA_CACHE = 'phidro-data-v1';
@@ -71,6 +71,7 @@ const SHELL_ASSETS = [
   './style.css',
   './app.js',
   './lib/utils.js',                 // import do app.js
+  './lib/dates.js',                 // import do app.js e da galeria
   './lib/tokens.js',                // import do app.js (gerado de design/tokens)
   './lib/icons.js',                 // import do app.js (gerado de design/icons)
   './lib/cloud-files.js',           // import do app.js (qual arquivo de vias cobre cada lugar; cópia do simujaules)

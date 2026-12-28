@@ -1473,7 +1473,7 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   - **kJ sempre com a faixa:** `bandChipHtml(kj)` (lista, folha do passeio,
     Traçar, cards de rota salva, cartão de rota salva). Limites em
     `intensityForKj`. Número de kJ sem chip é bug.
-  - **Uma família de datas:** `fmtDateShort` / `fmtTimeShort`; nada de ISO na
+  - **Uma família de datas:** `fmtDateShort` / `fmtTimeShort` (`lib/dates.js`); nada de ISO na
     tela.
   - **Traçar, a barra (v485):** um cartão de três andares (`.trace-tools`,
     `.trace-readout`, `#trace-profile`), com o CSS todo em "Barra do Traçar". Na
@@ -1827,6 +1827,13 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
     (48 tiles; 11 no toque). Numa tela Retina o zoom padrão já passa do limiar
     do large, e com "todo tile de large, lazy" 4 s de rolagem pediam 830
     `large.jpg` (332 MB).
+- **Barra da Galeria (v486).** Os filtros nascem fechados em toda tela
+  (`phidro:filtersCollapsed` = `'0'` só pra quem os deixou abertos). Agrupar,
+  layout e zoom (`#tb-groups`) moram na linha fixa da barra com ≥ 1100 px de
+  largura e vão pra dentro do botão Filtros abaixo disso ou em tela baixa — só
+  CSS, o nó não muda de lugar. No visualizador, a foto nasce no tamanho final
+  pela proporção da miniatura (`sizeLbMedia`, `--ar`). As datas saem de
+  `lib/dates.js` (`fmtDateShort`…), o mesmo módulo do app.js.
 - **Galeria sem Comunica na visão padrão.** As facetas filtram em JS
   (`MQ.facetRows`, em `lib/media-query.js`) — tem que continuar EQUIVALENTE ao
   `buildQueryFromFacets` (mude os dois juntos); o Comunica só carrega no

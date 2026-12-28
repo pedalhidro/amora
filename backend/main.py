@@ -6158,7 +6158,7 @@ def _render_gallery_markdown(wait=True):
     idx = _media_index(wait)
     if idx is None:
         return None
-    out = ["# Imagens — fotos e vídeos do Pedal Hidrográfico", "",
+    out = ["# Galeria — fotos e vídeos do Pedal Hidrográfico", "",
            f"O acervo tem {_count_media(idx['stills'], idx['videos'])}. Cada mídia tem "
            f"a sua página (`{SITE_URL}midia/<hash>`), com data, local, autoria e "
            "licença — em geral CC BY-SA 4.0. Os álbuns e os passeios abaixo levam "
@@ -6398,7 +6398,7 @@ def _gallery_page(md, meta, jsonld=None, turtle=True, set_title=True):
     head += _alternate_links(meta["url"], turtle=turtle)
     if jsonld:
         head.append(_jsonld_tag(jsonld))
-    html_text = (_set_title(shell, f"{meta['title']} — Imagens — Pedal Hidrográfico")
+    html_text = (_set_title(shell, f"{meta['title']} — Galeria — Pedal Hidrográfico")
                  if set_title else shell)
     return _ssr_inject(html_text, _ssr_article(md), head)
 

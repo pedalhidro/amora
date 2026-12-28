@@ -9,7 +9,7 @@
 <base href="/">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Imagens — Pedal Hidrográfico</title>
+<title>Galeria — Pedal Hidrográfico</title>
 <!-- Marca que o JS roda ANTES da primeira pintura: o conteúdo que o servidor
      manda no HTML pra quem não roda JS (#ssr-content — crawlers, leitores de
      página dos LLMs) nem chega a aparecer pra quem roda; a página monta a
@@ -29,8 +29,13 @@
      classe (.modal/.lightbox/.selbar/.toolbar) — senão eles aparecem no boot
      mesmo marcados hidden. Toda a visibilidade desses blocos é via `.hidden`. */
   [hidden] { display: none !important; }
+  /* Letra: texto em Open Sans, título em Fredoka, número em Plex Mono, e nada
+     que é pra ler abaixo de 13 px (docs/DESIGN-VISUAL.md, "Letra: três papéis"). */
   html, body { margin: 0; background: var(--bg); color: var(--text);
-    font: 14px/1.5 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
+    font: var(--ui-text-label)/1.5 var(--ui-font-text); }
+  button, input, select, textarea { font-family: inherit; }
+  h1, h2, .g-title { font-family: var(--ui-font-display); font-weight: 600; line-height: 1.25; }
+  .tb-count, .sel-count, .g-count, .lb-count, .tb-nfilters, .range-end { font-family: var(--ui-font-data); }
   /* Rolar até a ponta não "vaza" pro app-pai (embutida no modal) nem dispara o
      puxar-pra-recarregar. */
   html, body { overscroll-behavior: contain; }
@@ -44,8 +49,8 @@
 
   header { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap;
     margin-bottom: 10px; }
-  header h1 { margin: 0; font-size: 22px; }
-  header .sub { color: var(--muted); font-size: 13px; }
+  header h1 { margin: 0; font-size: var(--ui-text-title); }
+  header .sub { color: var(--muted); font-size: var(--ui-text-small); }
   header a { color: var(--accent); text-decoration: none; margin-left: auto; }
   header a:hover { color: var(--accent-hover); }
   /* "← Mapa" dentro da barra de filtros: só embutida + toque (ver #tb-back).
@@ -56,21 +61,21 @@
   #status { color: var(--muted); padding: 10px 0; }
   /* O "Carregando…" é conteúdo gerado, não texto do HTML: quem não roda JS
      (e lê o texto da página) não fica com um carregando que nunca termina. */
-  #status:empty::before { content: "Carregando catálogo de mídias…"; }
+  #status:empty::before { content: "Carregando as fotos…"; }
   /* Conteúdo que o servidor manda no HTML pra quem não roda JS — crawlers,
      leitores de página dos LLMs (ver "Conteúdo sem JavaScript" em
      backend/main.py). A página o remove quando monta a versão viva. */
   .ssr-content { max-width: 860px; line-height: 1.5; margin: 8px 0 16px; }
   .js #ssr-content { display: none; }
   .ssr-content h1 { font-size: 18px; margin: 0 0 8px; }
-  .ssr-content h2 { font-size: 15px; margin: 18px 0 6px; }
+  .ssr-content h2 { font-size: var(--ui-text-body); margin: 18px 0 6px; }
   .ssr-content a { color: var(--accent); }
   .ssr-content ul { padding-left: 20px; }
   .ssr-content li { margin: 3px 0; }
   .ssr-content img { max-width: 100%; height: auto; border-radius: 6px; }
   .ssr-content p > img { max-height: 80vh; width: auto; }
   .ssr-content a > img { height: 96px; width: auto; vertical-align: middle; }
-  .ssr-content table { border-collapse: collapse; font-size: 13px; }
+  .ssr-content table { border-collapse: collapse; font-size: var(--ui-text-small); }
   .ssr-content th, .ssr-content td { border-bottom: 1px solid var(--border); padding: 4px 8px; text-align: left; }
   .err { color: #b3261e; }
   .ok  { color: #1a7f4b; }
@@ -80,7 +85,7 @@
   .btn {
     display: inline-block; padding: 6px 12px; border-radius: 6px;
     background: var(--surface); color: var(--text); border: 1px solid var(--border);
-    font-size: 13px; font-weight: 600; cursor: pointer;
+    font-size: var(--ui-text-small); font-weight: 600; cursor: pointer;
   }
   .btn:hover { border-color: var(--accent); color: var(--accent); }
   .btn:disabled { opacity: .45; cursor: default; }
@@ -102,30 +107,41 @@
   }
   .tb-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .tb-row + .tb-row { margin-top: 8px; }
-  .tb-label { color: var(--muted); font-size: 12px; }
+  .tb-label { color: var(--muted); font-size: var(--ui-text-small); }
   .tb-spacer { flex: 1 1 auto; }
   /* Barra sempre visível (toggle + selecionar) + corpo recolhível. */
   .tb-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .tb-toggle {
     display: inline-flex; align-items: center; gap: 6px;
     background: var(--surface); color: var(--text); border: 1px solid var(--border);
-    border-radius: 6px; padding: 6px 12px; font-size: 13px; font-weight: 600; cursor: pointer;
+    border-radius: 6px; padding: 6px 12px; font-size: var(--ui-text-small); font-weight: 600; cursor: pointer;
   }
   .tb-toggle:hover { border-color: var(--accent); color: var(--accent); }
   .tb-toggle .chev { transition: transform .15s; display: inline-block; }
   .toolbar.collapsed .tb-toggle .chev { transform: rotate(-90deg); }
-  .tb-body { margin-top: 8px; }
+  .tb-body { margin-top: 10px; }
   .toolbar.collapsed .tb-body { display: none; }
+  .tb-groups { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-left: 8px; }
+  .tb-toggle-more { display: none; }
+  /* Sem largura pra uma linha só (ou com a tela baixa), agrupar, layout e zoom
+     entram no botão Filtros, numa linha própria acima das facetas. */
+  @media (max-width: 1099px), (max-height: 500px) {
+    .tb-groups { order: 9; flex: 1 0 100%; margin: 2px 0 0; }
+    .toolbar.collapsed .tb-groups { display: none; }
+    .tb-toggle-more { display: inline; }
+  }
   /* Nº de filtros ligados, no próprio botão: recolhida (o padrão no celular),
      a barra não dava nenhuma pista de que a grade estava filtrada. */
   .tb-nfilters {
     min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
-    background: var(--accent); color: #fff; font-size: 11px; line-height: 18px; text-align: center;
+    background: var(--accent); color: #fff; font-size: var(--ui-text-small); line-height: 18px; text-align: center;
   }
-  /* Quantas mídias a grade mostra. Some em tela estreita: lá a barra não pode
-     quebrar linha (ver syncSelectMode). */
-  .tb-count { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  /* Quantas fotos a grade mostra. Some em tela estreita e durante a seleção
+     (que traz o contador dela): a barra não pode quebrar linha (ver
+     syncSelectMode). */
+  .tb-count { color: var(--muted); font-size: var(--ui-text-small); white-space: nowrap; }
   @media (max-width: 760px) { .tb-count { display: none; } }
+  body.select-mode .tb-count { display: none; }
   /* Tela baixa/estreita (celular em pé ou deitado): aberta, a barra passa da
      altura da tela — fixa no topo, cobria a grade inteira. Aberta ela rola
      junto com a página; recolhida volta a ficar fixa. */
@@ -136,13 +152,13 @@
   .segmented { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
   .segmented button {
     background: var(--surface); color: var(--text); border: none; padding: 6px 12px;
-    font-size: 13px; font-weight: 600; cursor: pointer;
+    font-size: var(--ui-text-small); font-weight: 600; cursor: pointer;
   }
   .segmented button + button { border-left: 1px solid var(--border); }
   .segmented button.active { background: var(--accent); color: #fff; }
   .segmented button:hover:not(.active) { color: var(--accent); }
   /* Segmento de ÍCONES (toggle de layout estilo Apple Fotos). */
-  .iconseg button { display: inline-flex; align-items: center; justify-content: center; padding: 5px 9px; }
+  .iconseg button { display: inline-flex; align-items: center; justify-content: center; min-height: 31px; padding: 5px 9px; }
   .iconseg svg { display: block; }
   /* Stepper de zoom das miniaturas (− / +). */
   .zoomctl { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
@@ -154,23 +170,23 @@
   .zoomctl button:hover:not(:disabled) { color: var(--accent); }
   .zoomctl button:disabled { opacity: .4; cursor: default; }
 
-  .sel-count { color: var(--muted); font-size: 12px; }
+  .sel-count { color: var(--muted); font-size: var(--ui-text-small); }
 
   /* Facetas — controles compactos rotulados */
   .tb-facets { align-items: flex-end; }
-  .facet { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--muted); }
-  .facet > span, .facet > legend { text-transform: uppercase; letter-spacing: .03em; font-size: 10px; }
+  .facet { display: flex; flex-direction: column; gap: 2px; font-size: var(--ui-text-small); color: var(--muted); }
+  .facet > span, .facet > legend { font-size: var(--ui-text-small); }
   .facet input[type="date"], .facet input[type="number"] {
     background: var(--surface); color: var(--text); border: 1px solid var(--border);
-    border-radius: 6px; padding: 5px 6px; font-size: 12px; min-height: 32px;
+    border-radius: 6px; padding: 5px 6px; font-size: var(--ui-text-small); min-height: 32px;
   }
   /* Faixas (data / kJ): slider de duas alças + campos nas pontas. */
   .range-block { display: flex; align-items: center; gap: 6px; }
   .range-end {
     background: var(--surface); color: var(--text); border: 1px solid var(--border);
-    border-radius: 6px; padding: 4px 5px; font-size: 11px; min-height: 30px;
+    border-radius: 6px; padding: 4px 5px; font-size: var(--ui-text-small); min-height: 30px;
   }
-  .facet-range input[type="date"].range-end { width: 118px; }
+  .facet-range input[type="date"].range-end { width: 136px; }
   .range-num { width: 52px; }
   /* Slider de duas alças: dois <input type=range> sobrepostos; só as alças
      capturam clique (pointer-events), pra ambas serem arrastáveis. */
@@ -195,7 +211,7 @@
     display: flex; flex-direction: column; gap: 2px;
   }
   .facet-wd .wd-boxes { display: flex; gap: 6px; flex-wrap: wrap; }
-  .facet-wd label { display: inline-flex; align-items: center; gap: 3px; color: var(--text); font-size: 12px; text-transform: none; }
+  .facet-wd label { display: inline-flex; align-items: center; gap: 3px; color: var(--text); font-size: var(--ui-text-small); text-transform: none; }
   .facet-wd input { accent-color: var(--accent); }
 
   /* Tom Select — tema escuro (o CSS vendido é claro por padrão). */
@@ -204,7 +220,7 @@
   .ts-control {
     background: var(--surface) !important; color: var(--text);
     border: 1px solid var(--border) !important; border-radius: 6px !important;
-    box-shadow: none !important; min-height: 32px; font-size: 12px;
+    box-shadow: none !important; min-height: 32px; font-size: var(--ui-text-small);
   }
   .ts-control input, .ts-control input::placeholder { color: var(--muted) !important; }
   .ts-control > input { color: var(--text) !important; }
@@ -213,7 +229,7 @@
   }
   .ts-wrapper.multi .ts-control .item .remove { border-left-color: rgba(0, 0, 0, .2); }
   /* Valores (chips) das facetas de seleção menores — cabem mais por linha. */
-  .facet .ts-control .item { font-size: 10px; padding: 0 5px; line-height: 1.5; }
+  .facet .ts-control .item { font-size: var(--ui-text-small); padding: 0 5px; line-height: 1.5; }
   /* O tom-select.min.css é carregado DEPOIS deste <style> (link abaixo), então
      nas empatadas de especificidade o CSS vendido (tema claro) vence — por isso
      as opções do dropdown precisam de !important pra não ficarem texto escuro
@@ -224,7 +240,7 @@
   }
   .ts-dropdown .option {
     color: var(--text) !important; background: transparent !important;
-    font-size: 11px; padding: 5px 9px;
+    font-size: var(--ui-text-small); padding: 5px 9px;
   }
   .ts-dropdown .option.active,
   .ts-dropdown .active { background: var(--accent) !important; color: #fff !important; }
@@ -241,17 +257,17 @@
 
   /* Avançado (SPARQL) */
   .adv { margin-top: 8px; }
-  .adv summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+  .adv summary { cursor: pointer; color: var(--muted); font-size: var(--ui-text-small); }
   .adv summary:hover { color: var(--text); }
   .adv .flag { color: var(--accent); font-weight: 600; margin-left: 6px; }
   #adv-sparql {
     width: 100%; min-height: 120px; margin-top: 8px; resize: vertical;
     background: var(--surface); color: var(--text); border: 1px solid var(--border);
-    border-radius: 6px; padding: 8px; font: 11px/1.5 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    border-radius: 6px; padding: 8px; font: var(--ui-text-small)/1.5 var(--ui-font-data);
   }
   .adv-actions { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
-  .query-status { color: var(--muted); font-size: 12px; }
-  #adv-error { margin-top: 8px; font-size: 12px; }
+  .query-status { color: var(--muted); font-size: var(--ui-text-small); }
+  #adv-error { margin-top: 8px; font-size: var(--ui-text-small); }
 
   /* ── Linha do tempo ───────────────────────────────────────────────────── */
   .timeline {
@@ -265,7 +281,7 @@
   .tl-mark {
     flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 4px;
     background: none; border: none; color: var(--muted); cursor: pointer;
-    padding: 2px 10px; font-size: 11px; white-space: nowrap; position: relative;
+    padding: 2px 10px; font-size: var(--ui-text-small); white-space: nowrap; position: relative;
   }
   .tl-mark .tl-dot {
     width: 9px; height: 9px; border-radius: 50%; background: var(--surface);
@@ -298,7 +314,7 @@
     position: absolute; pointer-events: none; z-index: 4;
     background: rgba(0, 0, 0, 0.72); color: #fff;
     border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 5px;
-    padding: 1px 6px; font-size: 11px; font-weight: 600; max-width: 60%;
+    padding: 1px 6px; font-size: var(--ui-text-small); font-weight: 600; max-width: 60%;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   /* Botão-toggle de ícone ("Contínuo"). */
@@ -311,7 +327,7 @@
   .icon-toggle svg { display: block; }
   .icon-toggle:hover { border-color: var(--accent); color: var(--accent); }
   .icon-toggle.active { background: var(--accent); border-color: var(--accent); color: #fff; }
-  .empty { color: var(--muted); padding: 40px 0; text-align: center; font-size: 15px; }
+  .empty { color: var(--muted); padding: 40px 0; text-align: center; font-size: var(--ui-text-body); }
   .empty .btn { margin-top: 12px; }
   .group { margin-bottom: 20px; }
   /* content-visibility: o navegador pula estilo/layout/pintura dos tiles dos
@@ -334,8 +350,8 @@
     display: flex; align-items: baseline; gap: 8px;
     border-bottom: 1px solid var(--border);
   }
-  .group-header .g-title { font-size: 15px; font-weight: 700; }
-  .group-header .g-count { color: var(--muted); font-size: 12px; }
+  .group-header .g-title { font-size: var(--ui-text-lead); }
+  .group-header .g-count { color: var(--muted); font-size: var(--ui-text-small); }
   .tiles {
     display: grid; grid-template-columns: repeat(var(--cols, 5), 1fr); gap: 3px;
   }
@@ -369,7 +385,7 @@
   }
   .tile .badge {
     position: absolute; left: 6px; bottom: 6px; background: rgba(0,0,0,.6); color: #fff;
-    border-radius: 4px; padding: 0 6px; font-size: 12px; line-height: 18px;
+    border-radius: 4px; padding: 0 6px; font-size: var(--ui-text-small); line-height: 18px;
   }
   .tile .check {
     position: absolute; top: 6px; right: 6px; width: 20px; height: 20px; border-radius: 50%;
@@ -380,7 +396,7 @@
   .tile.selected { outline: 3px solid var(--accent); outline-offset: -3px; }
   .tile.selected .check { background: var(--accent); border-color: #fff; }
   .tile.selected .check::after {
-    content: '✓'; color: #fff; font-size: 13px; position: absolute; inset: 0;
+    content: '✓'; color: #fff; font-size: var(--ui-text-small); position: absolute; inset: 0;
     display: flex; align-items: center; justify-content: center;
   }
 
@@ -413,7 +429,7 @@
   .lb-next { right: 8px; }
   body.touch-ui .lb-nav { display: none; }
   .lb-count {
-    position: fixed; top: 18px; left: 16px; z-index: 3; color: #fff; font-size: 14px;
+    position: fixed; top: 18px; left: 16px; z-index: 3; color: #fff; font-size: var(--ui-text-label);
     text-shadow: 0 1px 3px rgba(0,0,0,.6); pointer-events: none;
   }
   /* Foto e painel lado a lado (nowrap): com wrap, uma foto em pé num celular
@@ -430,6 +446,11 @@
   .lb-media img, .lb-media video {
     max-width: 100%; max-height: 84vh; border-radius: 8px; display: block; background: #000;
   }
+  /* A caixa nasce no tamanho final: a proporção (--ar) sai da miniatura, que já
+     está na mão, e a foto grande entra no lugar dela sem nada pular de tamanho.
+     --lb-w/--lb-h = o espaço que sobra ao lado (ou em cima) do painel. */
+  .lb-content { --lb-w: calc(100vw - 128px - 32px - 16px - 320px); --lb-h: 84vh; }
+  .lb-media .sized { width: min(var(--lb-w), calc(var(--ar) * var(--lb-h))); height: auto; aspect-ratio: var(--ar); }
   /* large.jpg de uploads pré-fix carrega Orientation no EXIF, mas os pixels já
      vêm na orientação visual (canvas re-encode bakes it in) — ignorar evita
      rotação dupla. Mesma lógica já aplicada nos thumbs/popups do mapa. */
@@ -445,19 +466,16 @@
   .lb-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
   .lb-actions .btn { flex: 1 1 130px; margin-top: 0; }
   .lb-meta dl { margin: 0 0 12px; display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; }
-  .lb-meta dt { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .03em; }
-  .lb-meta dd { margin: 0; font-size: 13px; word-break: break-word; }
-  .chips { display: flex; flex-wrap: wrap; gap: 4px; }
-  .chip {
-    background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
-    padding: 1px 8px; font-size: 11px; color: var(--muted);
-  }
+  .lb-meta dt { color: var(--muted); font-size: var(--ui-text-small); }
+  .lb-meta a { color: var(--accent); }
+  .lb-meta dd { margin: 0; font-size: var(--ui-text-label); word-break: break-word; }
   .lb-lists { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 4px; }
   .lb-lists .facet { margin-bottom: 8px; }
+  .lb-lists .facet .ts-wrapper { max-width: none; }
   .lb-lists-hint { font-style: normal; color: var(--muted); font-weight: 400; text-transform: none; }
-  .lb-lists-status { font-size: 12px; color: var(--muted); min-height: 16px; display: block; }
+  .lb-lists-status { font-size: var(--ui-text-small); color: var(--muted); min-height: 16px; display: block; }
   .lb-lists-status.ok { color: #1a7f4b; }
-  #lb-error { margin-top: 8px; font-size: 12px; }
+  #lb-error { margin-top: 8px; font-size: var(--ui-text-small); }
 
   /* ── Barra de ação da seleção (fixa embaixo) ──────────────────────────── */
   .selbar {
@@ -468,8 +486,8 @@
   }
   .selbar { gap: 18px; }
   .selbar-actions { display: flex; gap: 18px; }
-  .selbar-count { font-size: 14px; color: var(--muted); white-space: nowrap; }
-  .selbar .btn { padding: 5px 9px; font-size: 16px; }
+  .selbar-count { font-size: var(--ui-text-label); color: var(--muted); white-space: nowrap; }
+  .selbar .btn { padding: 5px 9px; font-size: var(--ui-text-body); }
   @media (max-width: 760px) {
     /* Compacto: só ícones grandes o suficiente pra tocar. */
     .selbar { padding: 6px 8px; }
@@ -485,7 +503,7 @@
   }
   .ctx-menu button {
     display: block; width: 100%; text-align: left; background: transparent; border: none;
-    color: var(--text); font-size: 13px; padding: 8px 10px; border-radius: 6px; cursor: pointer;
+    color: var(--text); font-size: var(--ui-text-small); padding: 8px 10px; border-radius: 6px; cursor: pointer;
   }
   .ctx-menu button:hover { background: var(--surface); }
   .ctx-menu button:disabled { opacity: .4; cursor: default; background: transparent; }
@@ -496,7 +514,7 @@
   .toast {
     position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 140;
     background: var(--panel); border: 1px solid var(--accent); border-radius: 8px;
-    padding: 8px 14px; font-size: 13px; box-shadow: 0 4px 16px rgba(16, 24, 32, .18); max-width: 90vw;
+    padding: 8px 14px; font-size: var(--ui-text-small); box-shadow: 0 4px 16px rgba(16, 24, 32, .18); max-width: 90vw;
     pointer-events: none;   /* só avisa: não pode engolir o toque no ☰ logo embaixo */
   }
   /* Com a barra de seleção (toque) o aviso sobe pra cima dela. */
@@ -509,50 +527,55 @@
     position: relative; z-index: 2; margin: auto; width: min(440px, 92vw);
     background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 18px;
   }
-  .modal-box h2 { margin: 0 0 6px; font-size: 17px; }
+  .modal-box h2 { margin: 0 0 6px; font-size: var(--ui-text-lead); }
   .modal-box p { margin: 0 0 12px; }
   .modal-box select { width: 100%; }
   .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
-  #assign-error { margin-top: 10px; font-size: 12px; }
+  #assign-error { margin-top: 10px; font-size: var(--ui-text-small); }
   .dl-progress { width: 100%; height: 10px; accent-color: var(--accent); }
-  .dl-status { min-height: 18px; margin-top: 6px; font-size: 12px; color: var(--muted); }
+  .dl-status { min-height: 18px; margin-top: 6px; font-size: var(--ui-text-small); color: var(--muted); }
   .dl-status.err { color: #b3261e; }
 
-  footer { margin-top: 20px; color: var(--muted); font-size: 11px; }
+  footer { margin-top: 20px; color: var(--muted); font-size: var(--ui-text-small); }
 
   /* ── Aviso de link compartilhado (?pick=…) ────────────────────────────── */
   .pick-note {
     display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-    margin: 0 0 10px; padding: 8px 12px; font-size: 13px;
+    margin: 0 0 10px; padding: 8px 12px; font-size: var(--ui-text-small);
     background: var(--surface); border: 1px solid var(--accent); border-radius: 8px;
   }
-  .pick-note .btn { margin-left: auto; padding: 4px 10px; font-size: 12px; }
+  .pick-note .btn { margin-left: auto; padding: 4px 10px; font-size: var(--ui-text-small); }
 
   /* ── Celular ─────────────────────────────────────────────────────────── */
   @media (max-width: 760px) {
     body { padding: 6px; }
     body.touch-ui.select-mode { padding-bottom: 70px; }
     .toolbar { padding: 8px; }
-    header h1 { font-size: 18px; }
-    /* "Imagens ……… ← Mapa" numa linha, o subtítulo embaixo. */
+    /* "Galeria ……… ← Mapa" numa linha, o subtítulo embaixo. */
     header .sub { order: 3; flex-basis: 100%; }
     /* "← Mapa" + "Filtros" + "Selecionar" numa linha só (390 px). */
     body.embedded .tb-toggle-more { display: none; }
     /* Facetas empilhadas em largura total (mais usáveis no toque). */
-    .tb-facets { flex-direction: column; align-items: stretch; gap: 10px; }
-    .tb-facets .facet { width: 100%; }
+    .tb-facets { display: grid; grid-template-columns: 1fr 1fr; align-items: end; gap: 10px 8px; }
+    .tb-facets .facet { min-width: 0; }
+    .tb-facets .facet-tours, .tb-facets .facet-range, .tb-facets .facet-wd, .tb-facets #btn-clear { grid-column: 1 / -1; }
+    .tb-facets .facet .ts-wrapper { min-width: 0; }
     .tb-facets .facet .ts-wrapper { max-width: none; }
-    .range-block { flex-wrap: wrap; }
-    .range-block .dual { flex: 1 1 120px; }
-    .facet-range input[type="date"].range-end { width: auto; flex: 1 1 100px; }
+    /* Os dois campos lado a lado; o controle deslizante numa linha inteira embaixo. */
+    .range-block { flex-wrap: wrap; justify-content: space-between; }
+    .range-block .dual { order: 3; flex: 1 0 100%; }
+    .range-num { flex: 1 1 100px; }
+    .facet .range-block input[type="date"].range-end { width: auto; flex: 1 1 100px; }
     .selbar { flex-wrap: wrap; }
     /* Lightbox: uma coluna — foto em cima (no máx. 55% da altura VISÍVEL:
        svh, não vh, que no Safari é a viewport grande), painel embaixo com as
        ações (Ver no mapa, Compartilhar) no topo dele, então aparecem sem
        rolar; metadados e listas seguem, e o overlay rola. */
-    .lb-content { margin: 0 auto; padding: 52px 8px 20px; max-width: 100vw; max-height: none; gap: 10px; flex-wrap: wrap; }
+    .lb-content { margin: 0 auto; padding: 52px 8px 20px; max-width: 100vw; max-height: none; gap: 10px; flex-wrap: wrap; align-content: flex-start; }
     .lb-media { flex-basis: 100%; }
     .lb-media img, .lb-media video { max-height: 55vh; max-height: 55svh; }
+    .lb-content { --lb-w: calc(100vw - 16px); --lb-h: 55vh; }
+    @supports (height: 1svh) { .lb-content { --lb-h: 55svh; } }
     .lb-panel { flex-basis: 100%; max-height: none; overflow: visible; }
   }
 
@@ -564,7 +587,7 @@
   @media (pointer: coarse) {
     input, select, textarea, #adv-sparql,
     .facet input[type="date"], .facet input[type="number"], .range-end,
-    .ts-wrapper .ts-control > input, .ts-wrapper .ts-control input { font-size: 16px; }
+    .ts-wrapper .ts-control > input, .ts-wrapper .ts-control input { font-size: var(--ui-text-body); }
     .btn, .tb-toggle { min-height: 44px; }
     .segmented button { min-height: 44px; padding: 6px 14px; }
     .iconseg button { min-width: 44px; }
@@ -572,25 +595,27 @@
     .icon-toggle { width: 44px; height: 44px; }
     .tl-mark { min-height: 40px; padding: 4px 12px; }
     .facet-wd .wd-boxes { gap: 2px 4px; }
-    .facet-wd label { min-height: 40px; padding: 0 6px; font-size: 14px; }
+    .facet-wd label { min-height: 40px; padding: 0 6px; font-size: var(--ui-text-label); }
     .facet-wd input { width: 20px; height: 20px; }
     .ts-control { min-height: 44px; }
-    .facet .ts-wrapper.multi .ts-control > div.item { font-size: 13px; line-height: 1.35; padding-top: 5px; padding-bottom: 5px; }
-    body .ts-wrapper.plugin-remove_button .item .remove { padding: 0 10px; font-size: 16px; }
-    .ts-dropdown .option { font-size: 15px; padding: 11px 12px; }
+    .facet .ts-wrapper.multi .ts-control > div.item { font-size: var(--ui-text-small); line-height: 1.35; padding-top: 5px; padding-bottom: 5px; }
+    body .ts-wrapper.plugin-remove_button .item .remove { padding: 0 10px; font-size: var(--ui-text-body); }
+    .ts-dropdown .option { font-size: var(--ui-text-body); padding: 11px 12px; }
     .range-end { min-height: 44px; }
+    .facet-range input[type="date"].range-end { width: 164px; }
+    .range-num { width: 68px; }
     .dual, .dual input[type="range"] { height: 44px; }
     .dual::before, .dual-fill { top: 20px; }
     .dual input[type="range"]::-webkit-slider-thumb { width: 28px; height: 28px; }
     .dual input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; }
     .selbar .btn { min-width: 48px; }
-    .ctx-menu button { padding: 12px; font-size: 15px; }
+    .ctx-menu button { padding: 12px; font-size: var(--ui-text-body); }
     .lb-close { top: 4px; right: 4px; width: 48px; height: 48px; }
     .pick-note .btn { padding: 8px 12px; }
     header a { padding: 12px 0 12px 12px; }
     .adv summary { padding: 13px 0; }
   }
-  .lb-nogeo { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
+  .lb-nogeo { margin: 0 0 8px; color: var(--muted); font-size: var(--ui-text-small); }
   .lb-nogeo[hidden] { display: none; }
 </style>
 <link href="./lib/tom-select.min.css" rel="stylesheet">
@@ -605,8 +630,8 @@
 <body>
 
 <header>
-  <h1>Imagens</h1>
-  <span class="sub">Pedal Hidrográfico — galeria de fotos e vídeos</span>
+  <h1>Galeria</h1>
+  <span class="sub">As fotos e os vídeos do Pedal Hidrográfico</span>
   <a href="./" id="hdr-map">← Mapa</a>
 </header>
 
@@ -614,18 +639,13 @@
 
 <div id="status" role="status" aria-live="polite"></div>
 
-<div class="toolbar" hidden>
+<div class="toolbar collapsed" hidden>
   <div class="tb-bar">
     <button id="tb-back" type="button" class="btn tb-back" title="Fechar a galeria e voltar pro mapa">← Mapa</button>
-    <button id="tb-toggle" type="button" class="tb-toggle" aria-expanded="true" aria-controls="tb-body"><span class="chev">▾</span> Filtros<span class="tb-toggle-more"> &amp; agrupamento</span><span id="tb-nfilters" class="tb-nfilters" hidden></span></button>
-    <span id="tb-count" class="tb-count" role="status" aria-live="polite"></span>
-    <div class="tb-spacer"></div>
-    <button id="btn-select" type="button" class="btn">Selecionar</button>
-    <button id="btn-select-all" type="button" class="btn" hidden>Selecionar tudo</button>
-    <span id="sel-count" class="sel-count" hidden>0 selecionadas</span>
-  </div>
-  <div class="tb-body" id="tb-body">
-  <div class="tb-row tb-groups">
+    <button id="tb-toggle" type="button" class="tb-toggle" aria-expanded="false" aria-controls="tb-groups tb-body"><span class="chev">▾</span> Filtros<span class="tb-toggle-more"> &amp; agrupamento</span><span id="tb-nfilters" class="tb-nfilters" hidden></span></button>
+    <!-- Como a grade se mostra. Com largura, mora aqui, sempre à mão; em tela
+         estreita ou baixa vai pra dentro do botão Filtros (só CSS: ver .tb-groups). -->
+    <div class="tb-groups" id="tb-groups">
     <span class="tb-label">Agrupar:</span>
     <div id="tb-group" class="segmented">
       <button type="button" data-group="tour" class="active">Passeio</button>
@@ -643,14 +663,20 @@
       <button type="button" id="zoom-out" title="Diminuir (mais fotos por linha)" aria-label="Diminuir miniaturas">&minus;</button>
       <button type="button" id="zoom-in" title="Aumentar (menos fotos por linha)" aria-label="Aumentar miniaturas">+</button>
     </div>
+    </div>
+    <div class="tb-spacer"></div>
+    <span id="tb-count" class="tb-count" role="status" aria-live="polite"></span>
+    <button id="btn-select" type="button" class="btn">Selecionar</button>
+    <button id="btn-select-all" type="button" class="btn" hidden>Selecionar tudo</button>
+    <span id="sel-count" class="sel-count" hidden>0 selecionadas</span>
   </div>
-
+  <div class="tb-body" id="tb-body">
   <div class="tb-row tb-facets">
     <label class="facet"><span>Listas</span><select id="f-lists" multiple placeholder="todas"></select></label>
     <label class="facet"><span>Autoras</span><select id="f-authors" multiple placeholder="todas"></select></label>
-    <label class="facet"><span>Quem subiu</span><select id="f-uploaders" multiple placeholder="todos"></select></label>
+    <label class="facet"><span>Quem enviou</span><select id="f-uploaders" multiple placeholder="todos"></select></label>
     <label class="facet facet-series"><span>Série</span><select id="f-series" multiple placeholder="todas"></select></label>
-    <label class="facet"><span>Passeio</span><select id="f-tours" multiple placeholder="todos"></select></label>
+    <label class="facet facet-tours"><span>Passeio</span><select id="f-tours" multiple placeholder="todos"></select></label>
     <div class="facet facet-range"><span>Datas</span>
       <div class="range-block">
         <input type="date" id="f-date-from" class="range-end" title="De">
@@ -658,7 +684,7 @@
         <input type="date" id="f-date-to" class="range-end" title="Até">
       </div>
     </div>
-    <div class="facet facet-range"><span>Quilojoules</span>
+    <div class="facet facet-range"><span>Energia (kJ)</span>
       <div class="range-block">
         <input type="number" id="f-kj-min" class="range-end range-num" min="0" step="10" placeholder="mín" title="kJ mín">
         <div class="dual" id="dual-kj"><div class="dual-fill"></div><input type="range" class="dual-lo" aria-label="kJ mínimo"><input type="range" class="dual-hi" aria-label="kJ máximo"></div>
@@ -717,7 +743,7 @@
       <p class="lb-nogeo" id="lb-nogeo" hidden>Sem lugar marcado, por isso não aparece no mapa.</p>
       <div class="lb-meta" id="lb-meta"></div>
       <div class="lb-lists">
-        <label class="facet"><span>Listas desta mídia <em class="lb-lists-hint">(salva sozinho)</em></span><select id="lb-lists-select" multiple placeholder="nenhuma"></select></label>
+        <label class="facet"><span>Listas em que aparece <em class="lb-lists-hint">(salva sozinho)</em></span><select id="lb-lists-select" multiple placeholder="nenhuma"></select></label>
         <span id="lb-lists-status" class="lb-lists-status"></span>
         <div id="lb-error" class="err" hidden></div>
       </div>
@@ -800,6 +826,7 @@ import {
   escapeHtml, safeUrl, turtleEscape, slugifyList, EMBEDDED, blockEmbeddedPinch,
   loadScript, loadN3, loadTomSelect,
 } from './lib/utils.js?api=2';
+import { fmtDateShort } from './lib/dates.js';
 const $  = (q) => document.querySelector(q);
 const $$ = (q) => Array.from(document.querySelectorAll(q));
 // localStorage com try/catch: com "Bloquear todos os cookies" no Safari o
@@ -848,24 +875,16 @@ function extDot(url) {
 }
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
   'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
-function fmtDateTimePt(iso) {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  if (isNaN(d)) return String(iso);
-  return d.toLocaleString('pt-BR');
-}
 // "Quando" de uma mídia. rec.dateOnly = só o DIA é conhecido (mídia do zap, ou
 // sem data e herdando a do passeio — ver effectiveDate em lib/media-query.js):
 // mostra o dia, nunca o 23:59 que só serve pra ordenar. O dia sai do texto
-// (meio-dia local), não do instante — senão outro fuso mostraria o dia vizinho.
+// ('YYYY-MM-DD'), não do instante.
 function fmtRecWhen(rec) {
   if (!rec || !rec.datetime) return '—';
   // Hora ESTIMADA (ph:estimatedCaptureTime): a foto não tinha hora; esta veio
   // da posição em que foi colocada, sobre a gravação do passeio. Vai com ≈.
-  if (rec.dateEstimated) return '≈ ' + fmtDateTimePt(rec.datetime);
-  if (!rec.dateOnly) return fmtDateTimePt(rec.datetime);
-  const d = new Date(rec.datetime.slice(0, 10) + 'T12:00:00');
-  return isNaN(d) ? rec.datetime.slice(0, 10) : d.toLocaleDateString('pt-BR');
+  if (rec.dateEstimated) return '≈ ' + fmtDateShort(rec.datetime);
+  return fmtDateShort(rec.dateOnly ? rec.datetime.slice(0, 10) : rec.datetime) || '—';
 }
 
 // N3.js e Tom Select: UMDs vendorados, sob demanda (loadN3/loadTomSelect).
@@ -877,7 +896,7 @@ async function ensureJSZip() {
 }
 
 // ── Modo embutido (iframe do modal do app) ──────────────────────────────────
-// No modal, esconde o header inteiro (título "Imagens", subtítulo e o link
+// No modal, esconde o header inteiro (título "Galeria", subtítulo e o link
 // "← Mapa") — o modal já é claramente a galeria; fecha pela bolinha / clique
 // fora / Esc do app e, no toque, pelo "← Mapa" da barra de filtros (#tb-back):
 // no celular o modal abre em tela cheia e a bolinha é pequena (e, numa aba do
@@ -1011,7 +1030,7 @@ const MEDIA_PATH_RE = /\/midia\/(?:image_|video_)?([0-9a-f]{16})\/?$/;
 const SHARE_ORIGIN = 'https://amora.pedalhidrografi.co';   // links compartilhados apontam pra produção
 // Fixo, não document.title: em /midia/<hash> e /imagens/lista/<slug> o backend
 // manda o <title> da mídia/do álbum (é o que crawlers e LLMs leem).
-const PAGE_TITLE = 'Imagens — Pedal Hidrográfico';
+const PAGE_TITLE = 'Galeria — Pedal Hidrográfico';
 let albumSlug = null;                // álbum refletido na barra de endereço (standalone)
 const _albumSeqReady = new Map();    // listIri → string[] (IRIs na ordem do álbum)
 
@@ -1318,8 +1337,8 @@ function updateResultSummary(total, facets) {
   const all = model ? model.records.length : total;
   const num = (x) => x.toLocaleString('pt-BR');
   $('#tb-count').textContent = (n || pickSet) && total !== all
-    ? `${num(total)} de ${num(all)} mídias`
-    : `${num(total)} mídia${total === 1 ? '' : 's'}`;
+    ? `${num(total)} de ${num(all)} fotos e vídeos`
+    : total === 1 ? '1 foto ou vídeo' : `${num(total)} fotos e vídeos`;
 }
 function clearFilters() {
   ftLists.clear(true); ftAuthors.clear(true); ftUploaders.clear(true); ftSeries.clear(true); ftTours.clear(true);
@@ -2532,6 +2551,7 @@ function openLightbox(rec, opts = {}) {
   } else {
     media.innerHTML = '<div class="muted">sem prévia</div>';
   }
+  sizeLbMedia(media.querySelector('img, video'), rec);
   // Metadados
   const rows = [];
   const personLinks = (names, iris) => (names || []).map((name, i) => {
@@ -2550,12 +2570,9 @@ function openLightbox(rec, opts = {}) {
     rows.push(['Passeio', tourHtml]);
   }
   if (rec.authors && rec.authors.length) rows.push(['Autoras', personLinks(rec.authors, rec.authorIris)]);
-  if (rec.uploaders && rec.uploaders.length) rows.push(['Quem subiu', personLinks(rec.uploaders, rec.uploaderIris)]);
-  if (rec.duration != null) rows.push(['Duração', `${rec.duration.toFixed(1)} s`]);
-  const chips = (rec.lists || []).map((l) => `<span class="chip">${escapeHtml(model.lists[l] || short(l))}</span>`).join('');
-  let metaHtml = `<dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
-  if (chips) metaHtml += `<div class="chips">${chips}</div>`;
-  $('#lb-meta').innerHTML = metaHtml;
+  if (rec.uploaders && rec.uploaders.length) rows.push(['Quem enviou', personLinks(rec.uploaders, rec.uploaderIris)]);
+  if (rec.duration != null) rows.push(['Duração', fmtDuration(rec.duration)]);
+  $('#lb-meta').innerHTML = `<dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
   // Editor de listas (single-item): reflete o pertencimento atual da mídia.
   lbTS.addOptions(listOptions());
   lbTS.setValue(rec.lists || [], true);
@@ -2573,6 +2590,29 @@ function openLightbox(rec, opts = {}) {
   syncLightboxUrl(rec, wasOpen);
   if (opts.dir) animateLbIn(opts.dir);
   preloadNeighbors(opts.dir || 1);
+}
+// Dá à foto/vídeo a proporção da miniatura antes de o arquivo grande chegar (ver
+// .sized no CSS). Quando ele chega, vale a proporção dele, e nunca se amplia um
+// original pequeno além do próprio tamanho.
+function sizeLbMedia(el, rec) {
+  if (!el) return;
+  const apply = (w, h) => { if (w && h) { el.style.setProperty('--ar', String(w / h)); el.classList.add('sized'); } };
+  if (rec.thumbUrl) {
+    const probe = new Image();
+    probe.onload = () => { if (!el.dataset.exact) apply(probe.naturalWidth, probe.naturalHeight); };
+    probe.src = rec.thumbUrl;
+    if (probe.complete) probe.onload();
+  }
+  if (el.tagName === 'VIDEO') {
+    el.addEventListener('loadedmetadata', () => { el.dataset.exact = '1'; apply(el.videoWidth, el.videoHeight); });
+  } else {
+    el.addEventListener('load', () => {
+      if (el.getAttribute('src') === rec.thumbUrl) return;
+      el.dataset.exact = '1';
+      apply(el.naturalWidth, el.naturalHeight);
+      el.style.maxWidth = `min(100%, ${el.naturalWidth}px)`;
+    });
+  }
 }
 let _lbDirty = false;   // houve save no lightbox → refaz galeria+mapa ao fechar
 function closeLightbox(opts = {}) {
@@ -2610,7 +2650,7 @@ function closeLightbox(opts = {}) {
 }
 // Auto-save: salva o pertencimento COMPLETO da mídia (substitui isPartOf) via
 // /update-*. NÃO fecha o lightbox nem re-renderiza (isso fica pro closeLightbox,
-// pra não piscar a galeria a cada toggle); só atualiza o registro + os chips.
+// pra não piscar a galeria a cada toggle); só atualiza o registro.
 async function saveLightboxLists() {
   // Só com mudança pendente: o flush (fechar/trocar de foto) já salvou e o
   // timer do debounce ainda dispara depois — aí não há o que salvar.
@@ -2620,7 +2660,7 @@ async function saveLightboxLists() {
   const rec = lbRecord;
   const listIris = lbTS.getValue().slice();
   // O save termina depois que a pessoa pode ter trocado de foto/fechado: status,
-  // erro e chips só se o lightbox ainda mostra ESTA mídia.
+  // erro só se o lightbox ainda mostra ESTA mídia.
   const shown = () => lbRecord === rec;
   const status = $('#lb-lists-status');
   const ttl = membershipTtl(rec, listIris);
@@ -2644,7 +2684,7 @@ async function saveLightboxLists() {
     return;
   }
   // Atualiza o registro (mesma referência em model.records) + catálogo de listas
-  // + chips exibidos; marca dirty pra sincronizar galeria/mapa ao fechar.
+  // marca dirty pra sincronizar galeria/mapa ao fechar.
   rec.lists = listIris;
   _albumSeqReady.clear();   // o pertencimento mudou: a numeração dos álbuns também
   for (const li of listIris) {
@@ -2652,12 +2692,6 @@ async function saveLightboxLists() {
   }
   _lbDirty = true;
   if (!shown()) return;
-  const chips = (rec.lists || []).map((l) => `<span class="chip">${escapeHtml(model.lists[l] || short(l))}</span>`).join('');
-  let chipsEl = $('#lb-meta .chips');
-  if (chips) {
-    if (!chipsEl) { chipsEl = document.createElement('div'); chipsEl.className = 'chips'; $('#lb-meta').appendChild(chipsEl); }
-    chipsEl.innerHTML = chips;
-  } else if (chipsEl) { chipsEl.remove(); }
   status.textContent = 'salvo ✓'; status.className = 'lb-lists-status ok';
 }
 // Fragmento Turtle: pertencimento da mídia + Collections novas inline.
@@ -3134,7 +3168,7 @@ function wireDownloadModal() {
 async function deleteSelected() {
   const recs = selectedRecords();
   if (!recs.length) return;
-  if (!confirm(`Excluir ${recs.length} mídia(s)? Isso remove arquivos e triples e não pode ser desfeito.`)) return;
+  if (!confirm(`Apagar ${recs.length === 1 ? 'esta foto ou vídeo' : `${recs.length} fotos e vídeos`}? Some para todo mundo e não dá para desfazer.`)) return;
   let done = 0, fail = 0;
   for (const r of recs) {
     const url = r.kind === 'image' ? `./delete-image/${r.phash}` : `./delete-video/${r.vhash}`;
@@ -3164,28 +3198,18 @@ async function refresh({ notify = true } = {}) {
 
 // ── Toolbar: grupo, avançado, limpar ─────────────────────────────────────────
 function wireToolbar() {
-  // Recolher/expandir o painel de filtros & agrupamento. O botão + o
-  // "Selecionar" ficam sempre visíveis. Padrão: recolhido em tela estreita OU
-  // baixa (celular deitado: 844×390 tem largura de desktop, mas aberta a barra
-  // levava 340 dos 390 px) — e, enquanto a pessoa não escolheu, acompanha a
-  // rotação. A escolha dela persiste.
+  // Recolher/expandir os filtros. Nascem fechados em toda tela: abertos, levavam
+  // 287 dos 900 px num notebook e 445 dos 820 num iPad deitado, e quem abre a
+  // Galeria veio ver as fotos. O botão diz quantos filtros estão ligados
+  // (#tb-nfilters). A escolha da pessoa persiste.
   const toolbar = document.querySelector('.toolbar');
   const smallMq = window.matchMedia('(max-width: 760px), (max-height: 500px)');
-  const saved = lsGet('phidro:filtersCollapsed');
-  let userChose = saved != null;
-  let filtersCollapsed = userChose ? saved === '1' : smallMq.matches;
+  let filtersCollapsed = lsGet('phidro:filtersCollapsed') !== '0';
   const applyCollapse = () => {
     toolbar.classList.toggle('collapsed', filtersCollapsed);
     $('#tb-toggle').setAttribute('aria-expanded', String(!filtersCollapsed));
   };
   applyCollapse();
-  const onSmallChange = () => {
-    if (userChose || filtersCollapsed === smallMq.matches) return;
-    filtersCollapsed = smallMq.matches;
-    applyCollapse();
-  };
-  if (smallMq.addEventListener) smallMq.addEventListener('change', onSmallChange);
-  else if (smallMq.addListener) smallMq.addListener(onSmallChange);
   // --tb-h acompanha a altura da barra (recolher/abrir, linha do tempo, quebra
   // de linha) e a troca fixa ↔ rolando com a página (que não muda o tamanho).
   syncToolbarCover();
@@ -3193,7 +3217,6 @@ function wireToolbar() {
   if (smallMq.addEventListener) smallMq.addEventListener('change', syncToolbarCover);
   $('#tb-toggle').addEventListener('click', () => {
     filtersCollapsed = !filtersCollapsed;
-    userChose = true;
     lsSet('phidro:filtersCollapsed', filtersCollapsed ? '1' : '0');
     applyCollapse();
     syncToolbarCover();
