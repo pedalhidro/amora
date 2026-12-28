@@ -17247,7 +17247,9 @@ function hideProfileCursor() {
   traceProfile.style.removeProperty('--profile-x');
   traceProfile.classList.remove('is-scrubbing');
 }
-function scrubProfile(clientX) {
+// `follow`: o mapa acompanha o marcador. Só com o botão/dedo apertado — passar
+// o mouse por cima do perfil só move o marcador.
+function scrubProfile(clientX, follow) {
   if (!_profile) return;
   const rect = profileCanvas.getBoundingClientRect();
   if (rect.width < 2) return;
@@ -17273,19 +17275,21 @@ function scrubProfile(clientX) {
   } else {
     _profileCursor.setLatLng(ll);
   }
-  // Ponto fora da vista: o mapa acompanha (sem animação — o dedo segue andando).
-  if (!map.getBounds().pad(-0.08).contains(ll)) map.panTo(ll, { animate: false });
+  // Ponto fora da vista no arraste: o mapa acompanha (sem animação — o dedo
+  // segue andando).
+  if (follow && !map.getBounds().pad(-0.08).contains(ll)) map.panTo(ll, { animate: false });
 }
 let _profilePointer = null;
 profileCanvas.addEventListener('pointerdown', (e) => {
   if (e.button != null && e.button > 0) return;
   _profilePointer = e.pointerId;
   try { profileCanvas.setPointerCapture(e.pointerId); } catch (_) { /* ok */ }
-  scrubProfile(e.clientX);
+  scrubProfile(e.clientX, true);
   e.preventDefault();
 });
 profileCanvas.addEventListener('pointermove', (e) => {
-  if (e.pointerType === 'mouse' || _profilePointer === e.pointerId) scrubProfile(e.clientX);
+  const pressed = _profilePointer === e.pointerId;
+  if (e.pointerType === 'mouse' || pressed) scrubProfile(e.clientX, pressed);
 });
 const endProfileScrub = (e) => {
   if (_profilePointer === e.pointerId) _profilePointer = null;

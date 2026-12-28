@@ -1475,7 +1475,8 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
     `#trace-status` (linha de estado: os avisos `working` do `showToast` vão
     pra ela enquanto `body.drawing`) e `#trace-profile` (perfil de elevação em
     canvas, colorido pela inclinação com `tokens.map.profile.*`; arrastar nele
-    move um marcador no mapa — `scrubProfile`). `simulateRide` devolve
+    move um marcador no mapa — `scrubProfile`; o mapa só acompanha o marcador
+    no arraste, nunca no passar do mouse). `simulateRide` devolve
     `profile: {s, h}` pra isso. A legenda (`traceLegendHtml`) usa os ícones da
     barra e NÃO abre sozinha. Salvar: "Salvar e copiar link" é o primário; o
     cartão `#save-done` traz o card OG, link, QR e compartilhar. O nome
