@@ -9448,7 +9448,9 @@ layerPanel.onAdd = function () {
   // A pilha do mapa (layerOrder), do topo pro fundo: o que o modo Ordenar lista.
   const stackIds = () => layerOrder.slice().reverse();
 
-  const rowsBox = L.DomUtil.create('div', 'layer-rows', div);
+  // Tudo o que rola: a faixa do título e a bolinha de fechar ficam de fora.
+  const scrollBox = L.DomUtil.create('div', 'layer-scroll', div);
+  const rowsBox = L.DomUtil.create('div', 'layer-rows', scrollBox);
   const rowEls = {};
 
   // Grupos recolhíveis (<details>); aberto/fechado fica em localStorage.
@@ -9483,7 +9485,7 @@ layerPanel.onAdd = function () {
     `<button type="button" data-scene="trace">${uiIcon('trace')}<span>Traçar</span></button>` +
     `<button type="button" data-scene="parking">${uiIcon('bike-parking')}<span>Estacionar</span></button>` +
     `<button type="button" data-scene="relief">${uiIcon('relief')}<span>Relevo</span></button>`;
-  div.insertBefore(scenes, rowsBox);
+  scrollBox.insertBefore(scenes, rowsBox);
   scenes.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-scene]');
     if (!b) return;
@@ -9670,7 +9672,7 @@ layerPanel.onAdd = function () {
   // pilha plana: um grupo mistura camadas de pontos distantes da pilha, então
   // subir/descer só faz sentido vendo a pilha inteira. (E, no toque, a 2 px do
   // ☰/📍, um toque torto reordenava — e persistia — a pilha.)
-  const orderToggle = L.DomUtil.create('button', 'layer-order-toggle', div);
+  const orderToggle = L.DomUtil.create('button', 'layer-order-toggle', scrollBox);
   orderToggle.type = 'button';
   const ORDER_LABEL = {
     off: `${uiIcon('sort')} Ordenar camadas`,
@@ -9684,11 +9686,12 @@ layerPanel.onAdd = function () {
     orderToggle.setAttribute('aria-pressed', String(on));
     orderToggle.innerHTML = on ? ORDER_LABEL.on : ORDER_LABEL.off;
     layoutRows();
+    scrollBox.scrollTop = 0;   // a lista trocou inteira: começa do alto
   });
 
   // Reset da ordem de empilhamento (substitui o botão "Restaurar padrão" do
   // antigo modal).
-  const reset = L.DomUtil.create('button', 'layer-order-reset-inline', div);
+  const reset = L.DomUtil.create('button', 'layer-order-reset-inline', scrollBox);
   reset.type = 'button';
   reset.innerHTML = `${uiIcon('reset')} Ordem padrão`;
   reset.addEventListener('click', () => {
@@ -9714,7 +9717,7 @@ layerPanel.onAdd = function () {
 
   // Pé do painel: o crédito do mapa, sempre à mão de quem escolhe camadas — é
   // um dos dois lugares onde a licença segue achável com o crédito recolhido.
-  const credit = L.DomUtil.create('p', 'layer-credit', div);
+  const credit = L.DomUtil.create('p', 'layer-credit', scrollBox);
   credit.innerHTML = `${OSM_CREDIT_LINK}${CREDIT_SEP}<button type="button" class="credit-more" data-open-credits>Créditos e licenças</button>`;
 
   L.DomEvent.disableClickPropagation(div);
@@ -10764,12 +10767,15 @@ function syncRightDock() {
   const cl = document.body.classList;
   const pane = openPanes('dock').length > 0;
   const docked = pane || cl.contains('ride-docked');
+  cl.toggle('pane-docked', pane);
+  cl.toggle('pane-sheet', openPanes('sheet').length > 0);
+  // Com a vaga ocupada o mapa toma também a coluna da lista (CSS). Re-medido já,
+  // antes de qualquer enquadre, e sem mexer na vista: o que se olha não anda.
+  if (docked !== _rightDocked) map.invalidateSize({ animate: false, pan: false });
   const width = pane ? paneDockWidth() : RIDE_DOCK_WIDTH;
   const mapRight = map.getContainer().getBoundingClientRect().right;
   _rightDockCover = docked ? Math.max(0, Math.round(mapRight - (window.innerWidth - RIDE_DOCK_MARGIN - width))) : 0;
   document.body.style.setProperty('--dock-cover', `${_rightDockCover}px`);
-  cl.toggle('pane-docked', pane);
-  cl.toggle('pane-sheet', openPanes('sheet').length > 0);
   if (docked !== _rightDocked) {   // a lista saiu de vista, ou voltou
     _rightDocked = docked;
     updateMenuBtnPressed();

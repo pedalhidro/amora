@@ -1615,8 +1615,10 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   bolinhas de foto, cone, tira e `.secondary-btn` ficam dentro de
   `@media (hover: hover)` — o iOS aplica :hover no toque e ele gruda. A
   bolinha de fechar NÃO sai de vista ao rolar: nas folhas é sticky (1º
-  filho); no painel de Camadas, no toque, só `.layer-rows` rola (flex column —
-  bolinha, título e "☰ Rotas" ficam); na sidebar de rotas é sticky com
+  filho); no painel de Camadas só o `.layer-scroll` rola (cenas, linhas, ordenar
+  e crédito; bolinha e título ficam), e a altura vem do canto do Leaflet, que é
+  uma coluna flex — não volte ao `max-height` em %, que não descontava o botão de
+  camadas; na sidebar de rotas é sticky com
   `top: -32px` (o sticky conta a partir da borda do CONTEÚDO do contêiner que
   rola — o padding de cima entra na conta, no Blink e no WebKit). Filas de
   ação no pé de folha que rola (compartilhar localização, ficha da foto) são

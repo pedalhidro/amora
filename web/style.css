@@ -254,7 +254,19 @@ body.header-hidden .leaflet-top {
   font-size: var(--ui-text-small);
   color: var(--ui-content-muted);
 }
-.layer-credit a { color: inherit; }
+/* O painel é um .leaflet-bar, e nele o Leaflet faz de todo <a> um botão de 26 px
+   em bloco: os dois links do pé ficavam um em cima do outro. */
+.layer-panel .layer-scroll > .layer-credit a {
+  display: inline;
+  width: auto;
+  height: auto;
+  line-height: inherit;
+  text-align: inherit;
+  text-decoration: underline;
+  border: 0;
+  background: none;
+  color: inherit;
+}
 .credit-more {
   padding: 0;
   border: 0;
@@ -676,7 +688,7 @@ body.modal-open { overflow: hidden; }
 .date-filter {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   margin: 8px 0 10px;
   padding: 6px 8px;
   background: var(--ui-surface-tint);
@@ -693,6 +705,9 @@ body.modal-open { overflow: hidden; }
   line-height: 1;
 }
 .linkbtn:hover { color: var(--ui-accent-hover); }
+/* A seta de limpar é pequena; o alvo dela, não (sem mexer na largura da faixa). */
+#date-reset { position: relative; flex: none; }
+#date-reset::before { content: ''; position: absolute; inset: -13px -9px -13px -4px; }
 .range-value {
   color: var(--ui-content-primary);
   font-variant-numeric: tabular-nums;
@@ -750,7 +765,7 @@ body.modal-open { overflow: hidden; }
   position: relative;
   flex: 1;
   height: 22px;
-  min-width: 80px;
+  min-width: 48px;   /* cede antes que o botão de limpar saia da caixa */
 }
 .dual-range::before {
   content: '';
@@ -1032,7 +1047,6 @@ body.modal-open { overflow: hidden; }
     min-width: 0;
     max-width: none;
     max-height: 40vh;
-    overflow-y: auto;
     margin: 0 !important;          /* sobrescreve spacing do .leaflet-bar */
     font-size: var(--ui-text-small);
     border-radius: 12px 12px 0 0;
@@ -1047,7 +1061,7 @@ body.modal-open { overflow: hidden; }
   body:not(.layers-hidden) .layer-panel { transform: translateY(0); }
   body.layers-hidden .layer-panel {
     /* mantém no DOM pra preservar a animação; só desloca pra fora da tela */
-    display: block !important;
+    display: flex !important;
     transform: translateY(100%);
   }
 
@@ -1146,6 +1160,17 @@ body.modal-open { overflow: hidden; }
 .photo-fallback-content .photo-popup {
   width: 100%;
   max-width: none;
+}
+.photo-fallback-content .photo-popup > img { border-radius: 0; }   /* a folha já arredonda */
+/* No toque o ✕ é só o traço, e aqui cai em cima da foto: um disco claro o segura. */
+@media (pointer: coarse) {
+  .photo-fallback-content > .close-dot::before {
+    content: "";
+    position: absolute;
+    inset: 6px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--ui-surface-panel) 88%, transparent);
+  }
 }
 .photo-fallback-content .photo-popup img { max-height: 50vh; }
 .photo-fallback-content .photo-popup.video-popup > video { max-height: 50vh; }
@@ -2187,14 +2212,29 @@ body.trace-preview .tp-label { display: none !important; }
   box-shadow: 0 1px 4px var(--ui-shadow-color-control);
   font-size: var(--ui-text-small);
   min-width: 280px;
-  /* Nunca mais alto que o mapa: num iPhone em paisagem (844px → layout de
-     desktop) o mapa tem ~250-330px e o painel ~460px — as últimas linhas
-     (mapas base, Imagens, Pessoas ao vivo…) ficavam cortadas, sem rolagem. O %
-     resolve contra o canto do Leaflet, que ganha altura logo abaixo. */
-  max-height: calc(100% - 20px);
-  overflow-y: auto;
+  /* A faixa do título e a bolinha ficam; o resto (cenas, linhas, ordenar,
+     crédito) rola junto no .layer-scroll. */
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
-.leaflet-top.leaflet-right { bottom: 0; }
+.layer-scroll {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* Nunca mais alto que o que sobra do mapa embaixo do botão de camadas: o canto
+   do Leaflet ganha a altura do mapa e vira coluna, e o painel é quem encolhe. (Um
+   max-height em % não descontava o botão: o fim do painel saía da tela.) */
+.leaflet-top.leaflet-right {
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.leaflet-top.leaflet-right > * { flex: none; }
+.leaflet-top.leaflet-right > .layer-panel { flex: 0 1 auto; min-height: 0; margin-bottom: 10px; }
 /* Título "Camadas" na faixa reservada, ao lado da bolinha (igual ao header dos
    modais). Absolute → não desloca as linhas. */
 .layer-panel-title {
@@ -2397,6 +2437,13 @@ body.trace-preview .tp-label { display: none !important; }
 .layer-order-reset-inline:hover,
 .layer-order-toggle[aria-pressed="true"] { border-color: var(--ui-accent-default); color: var(--ui-accent-default); }
 .layer-panel:not(.is-ordering) .layer-order-reset-inline { display: none; }
+/* Ordenando, a pilha é comprida: o "Pronto" fica à mão no pé. */
+.layer-panel.is-ordering .layer-order-toggle {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--ui-layer-inner-top);
+  background: var(--ui-surface-panel);
+}
 /* "☰ Rotas" (cabeçalho) só existe no toque — ver abaixo. */
 .layer-routes-btn { display: none; }
 
@@ -2461,17 +2508,12 @@ body.trace-preview .tp-label { display: none !important; }
 @media (pointer: coarse) and (max-width: 760px) {
   body .layer-panel { max-height: 55vh; }
 }
-/* No toque só as LINHAS rolam: o painel inteiro rolava e levava junto a
-   bolinha de fechar, o título e o "☰ Rotas" (absolutos na faixa de cima) — pra
-   fechar depois de ligar "Pessoas ao vivo", lá no fim, era rolar tudo de volta.
-   Os botões de ordem ficam fixos embaixo. */
+/* Celular pequeno deitado: 55vh não chegavam à primeira camada. */
+@media (max-width: 760px) and (max-height: 500px) {
+  body .layer-panel { max-height: 78vh; }
+}
 @media (pointer: coarse) {
-  body .layer-panel { display: flex; flex-direction: column; overflow: hidden; }
-  body .layer-panel > .layer-rows {
-    flex: 1 1 auto; min-height: 0;
-    overflow-y: auto; overscroll-behavior: contain;
-  }
-  body .layer-panel > :not(.layer-rows) { flex: none; }
+  .layer-panel .layer-scroll > .layer-credit :is(a, .credit-more) { display: inline-block; padding: 12px 0; }
 }
 
 /* Instructions modal */
@@ -2850,9 +2892,12 @@ body.trace-preview .tp-label { display: none !important; }
 .photo-popup {
   width: 440px;
   max-width: min(440px, 92vw);
+  /* Uma coluna: a foto em cima, na largura toda, e a ficha embaixo. (Eram duas,
+     e a foto ficava na altura da 1ª linha do texto, ao lado de botões esticados.)
+     minmax(0, 1fr), não só 1fr: sem o mínimo 0 a largura intrínseca da imagem
+     espreme a ficha pra quase 0 px. */
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
-  align-items: stretch;
+  grid-template-columns: minmax(0, 1fr);
   position: relative;
 }
 /* No toque: a mesma bolinha das folhas (ver "Bolinhas no toque") — × visível,
@@ -2870,37 +2915,16 @@ body.trace-preview .tp-label { display: none !important; }
   }
 }
 .photo-popup > img {
-  grid-column: 2;   /* foto à direita — deixa o canto sup. esq. (×/verde) sobre o painel de texto */
-  grid-row: 1 / -1;
   display: block;
   width: 100%;
-  height: 100%;
-  max-height: 60vh;
+  aspect-ratio: auto 4 / 3;   /* o lugar da foto já existe antes de ela chegar: a folha não pula */
+  max-height: 45vh;
   object-fit: cover;
-  border-radius: 0 6px 6px 0;
+  border-radius: 6px 6px 0 0;
   background: var(--ui-surface-control);
   image-orientation: none;
 }
-.photo-popup > :not(img):not(video):not(audio) { grid-column: 1; min-width: 0; }
-/* Em larguras muito apertadas (modal estreito em celular), volta a uma coluna
-   só pra texto não amassar. */
-@media (max-width: 420px) {
-  .photo-popup {
-    /* minmax(0, 1fr), não só 1fr: sem o mínimo 0 explícito, o <img> (elemento
-       substituído, largura intrínseca gigante) vira o "min-content" da
-       coluna e ESPREME a `dl` de detalhes pra quase 0px de largura. */
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .photo-popup > img {
-    grid-column: 1;   /* senão herda grid-column:2 da regra larga e cria uma
-                         2ª coluna IMPLÍCITA do tamanho intrínseco da imagem,
-                         espremendo a coluna explícita (texto) pra 0px */
-    grid-row: auto;
-    border-radius: 6px 6px 0 0;
-    max-height: 45vh;
-  }
-  .photo-popup > :not(img):not(video):not(audio) { grid-column: 1; }
-}
+.photo-popup > :not(img):not(video):not(audio) { min-width: 0; }
 /* Structured detail rows under the thumbnail (Quando/Onde/Quem/Licença/Envio). */
 .photo-popup .photo-details {
   display: grid;
@@ -2910,13 +2934,6 @@ body.trace-preview .tp-label { display: none !important; }
   margin: 0;
   font-size: var(--ui-text-small);
   line-height: 1.4;
-}
-/* Popup de FOTO: o painel de texto agora fica à esquerda (foto foi pra
-   direita), bem embaixo das bolinhas de fechar/maximizar — reserva espaço
-   pra não colar no "QUANDO". Vídeo não precisa (o player vem primeiro; as
-   bolinhas ficam só no canto dele, não sobre texto). */
-.photo-popup:not(.video-popup) > .photo-details {
-  padding-top: 22px;
 }
 .photo-popup .photo-details dt {
   color: var(--ui-content-muted);
@@ -2971,8 +2988,6 @@ body.trace-preview .tp-label { display: none !important; }
 .photo-popup .photo-actions button:hover { background: var(--ui-surface-neutral-hover); }
 .photo-popup .photo-actions .icon { width: 16px; height: 16px; flex: none; }
 .photo-popup .photo-actions-lead { padding: 10px 10px 2px; gap: 8px; }
-.photo-popup:not(.video-popup) > .photo-actions-lead { padding-top: 28px; }
-.photo-popup:not(.video-popup) > .photo-actions-lead + .photo-details { padding-top: 8px; }
 .photo-popup .photo-actions-lead button {
   flex: 1 1 0;
   min-height: 40px;
@@ -4091,10 +4106,12 @@ code, kbd, .data, .trace-metrics, .range-value, .route-number.sidebar-badge,
     font-size: var(--ui-text-small);
     min-height: 52px;
   }
-  /* A lista fica embaixo da folha: some enquanto ela está ancorada (as bordas
-     dela, com a bolinha de fechar, apareciam em volta da folha, e o foco do
-     teclado caía num painel coberto). */
+  /* A lista some enquanto a vaga está ocupada (o foco do teclado caía num painel
+     coberto) e o MAPA passa por baixo da folha: só com a lista escondida, a
+     coluna dela virava uma moldura branca em volta. O syncRightDock re-mede o
+     mapa. Escondida, não display: none — ela volta rolada onde estava. */
   body:is(.ride-docked, .pane-docked) .sidebar { visibility: hidden; }
+  body:is(.ride-docked, .pane-docked) #map { grid-column: 1 / -1; }
 }
 
 /* ─── Menu de ações (⋯) ───────────────────────────────────────────────────── */
@@ -4188,6 +4205,11 @@ body.poster-mode .scene-chip { display: none; }
 }
 @media (min-width: 761px) {
   body:is(.ride-docked, .pane-docked) .leaflet-right { right: var(--dock-cover, 0px); }
+  /* No meio do que sobra do mapa, não atrás da folha. */
+  body:is(.ride-docked, .pane-docked) .scene-chip {
+    left: calc((100% - var(--dock-cover, 0px)) / 2);
+    max-width: calc(100% - var(--dock-cover, 0px) - 140px);
+  }
 }
 /* No Traçar (todo link de rota abre nele) o chip foge da barra do editor: ela
    fica no alto no desktop e no pé no celular. */
@@ -4559,13 +4581,11 @@ body.modal-open .creditos-bar { display: none; }   /* a folha aberta é mais est
     left: calc((100vw - 320px) / 2);
     max-width: calc(100vw - 344px);
   }
-  body:is(.ride-docked, .pane-docked).sidebar-hidden .creditos-bar {
+  /* Com a vaga ocupada o mapa toma a largura toda, com ou sem a lista. */
+  body.ride-docked.ride-docked .creditos-bar,
+  body.pane-docked.pane-docked .creditos-bar {
     left: calc((100vw - var(--dock-cover, 0px)) / 2);
     max-width: calc(100vw - var(--dock-cover, 0px) - 24px);
-  }
-  body:is(.ride-docked, .pane-docked):not(.sidebar-hidden) .creditos-bar {
-    left: calc((100vw - 320px - var(--dock-cover, 0px)) / 2);
-    max-width: calc(100vw - 344px - var(--dock-cover, 0px));
   }
 }
 /* O painel de camadas aberto termina acima do aviso (e rola por dentro): 54 px
@@ -4673,9 +4693,9 @@ body.pool-empty #tour-article :is(img[src*="/photos/"], img[src*="/clips/"]) { d
   padding: 64px 12px 12px;
 }
 .modal-window[data-pane="dock"] > .modal-content { width: min(420px, 46vw); max-height: none; }
-/* Duas réguas não precisam da altura toda: sem a lista embaixo, sobra mapa. */
-body.sidebar-hidden #viario-modal[data-pane="dock"] { align-items: flex-start; }
-body.sidebar-hidden #viario-modal[data-pane="dock"] > .modal-content { max-height: 100%; }
+/* Duas réguas não precisam da altura toda: sobra mapa. */
+#viario-modal[data-pane="dock"] { align-items: flex-start; }
+#viario-modal[data-pane="dock"] > .modal-content { max-height: 100%; }
 .modal-window[data-pane="float"] > .modal-content { position: absolute; }
 .modal-window:not([data-pane="sheet"]) .modal-content > header {
   pointer-events: auto;
