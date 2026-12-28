@@ -706,13 +706,18 @@ Key flows:
     viário FGB and the baked graph are NOT in the weekly path —
     `workflow_dispatch` has a `viario` input for the FGB (it first copies the
     published one to `gs://telhas/viario/anterior/`, dated).
-  - **The rest of the world, for Simujaules** (amora does not read these):
+  - **The rest of the world** (Simujaules, and amora since v476 — the Viário OSM
+    layer, "pelo viário" routing and the terrain mode's water and bridges):
     `scripts/build-mundo.py`, run monthly by `.github/workflows/build-mundo.yml`,
     one continent per job: `world-viario-<parte>.fgb`, `world-water-areas-…`,
     `world-water-rivers-…` (13 parts) and, by hand only, `world-population.fgb`
     (Kontur, CC BY 4.0). Published on R2 only (`scripts/publicar-r2.sh`, which
     refuses a file under half the published size). The `PARTES` boxes are also the
-    table of Simujaules' `lib/cloud-files.js`: change both together.
+    table of Simujaules' `lib/cloud-files.js`, of which
+    `web/lib/cloud-files.js` is a byte-for-byte COPY (re-sync by copying): change all
+    together. In app.js the source is a KIND (`VIARIO_FGB`, `WATER_*_FGB`), not a URL:
+    `forEachFgbFeature` opens every file that covers the bbox, one after the other, and
+    skips the ways repeated in two parts (`featureKey`).
   - **The SW keeps a block cache of FGB range requests** (`FGB_CACHE =
     'phidro-fgb-blocks-v1'` in `web/sw.js`). Nothing else stores them: the
     Cache API refuses 206, Cloudflare BYPASSes (file too big for its cache —
@@ -738,9 +743,8 @@ Key flows:
     wipes caches for dev), so test the cache at `http://amora.localhost:8080`
     — Chrome treats `*.localhost` as secure and the dev check doesn't match
     it.
-  - **Coverage regressed to South America** (the extract the pipeline
-    already used). Overpass worked worldwide. Outside SA the layers are
-    empty and "pelo viário" falls through to free-energy routing.
+  - **"Morros e Águas" and "Cicloinfra OSM" cover South America only** (their
+    files are built only for it); outside it those two layers are empty.
 - **OpenInfraMap layers** (`oim-power`/`oim-water`/`oim-telecoms`/
   `oim-petroleum`): the OIM has NO raster tiles any more — only MVT at
   `openinframap.org/map/<tema>/{z}/{x}/{y}.pbf` (CORS open, max z17, 512 px
@@ -1881,8 +1885,9 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
     do vocabulário): vale pra todos os trechos, inclusive geometria importada,
     pede confirmação acima de `REROUTE_CONFIRM_THRESHOLD` e entra no
     histórico.
-- **Menor energia pelo viário: vias que ficam de fora (v475).** Três opções na
-  barra do Traçar (`#trace-avoid`, só nesse modo): sem vias rápidas (motorway/
+- **Menor energia pelo viário: vias que ficam de fora (v475).** Três opções no
+  diálogo dos parâmetros (`#params-modal`, "Vias que a rota evita"; "Restaurar
+  padrões" as desliga): sem vias rápidas (motorway/
   trunk/primary sem cicloinfra — a regra do Simujaules), sem caminhos a pé
   (path/footway/steps…, menos `bicycle=designated`) e sem portões e ruas
   privadas. A soma dos tipos é `traceAvoid` (`phidro:traceAvoid`, fora do

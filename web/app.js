@@ -37,6 +37,7 @@ import {
 } from './lib/ctopo-field.js';
 import { ROAD_ALL, ROAD_CLOSED, ROAD_FAST, ROAD_FOOT, ROAD_TAG_COLUMNS, roadClass } from './lib/road-filter.js';
 import { icon as uiIcon } from './lib/icons.js';
+import { cloudFiles, featureKey } from './lib/cloud-files.js';
 
 // ─── Créditos públicos da Abirutolândia ──────────────────────────────────────
 // A caixa comum que paga a nuvem dos sites (lib/creditos.js e lib/creditos.css,
@@ -3280,7 +3281,7 @@ function makeOsmFgbLayer({ id, label, sources,
       map.on('moveend rotate', onMoveEnd);
       // Microtask, não direto: o restoreLayerState() do boot chama show()
       // antes de o resto do app.js avaliar, e o caminho do FGB
-      // (`_flatgeobufPromise`, VIARIO_FGB_URL) ainda estava em TDZ — a
+      // (`_flatgeobufPromise`, VIARIO_FGB) ainda estava em TDZ — a
       // hidrografia lembrada ligada abria só com a rede do coletivo.
       waiting = true;
       queueMicrotask(() => { waiting = false; refresh(); });
@@ -3381,7 +3382,7 @@ const cicloinfraLayer = makeOsmFgbLayer({
 });
 
 // Viário OSM: TODO highway=* — o mesmo FGB do "Menor energia pelo viário" e do
-// modo terreno (VIARIO_FGB_URL, na seção do viário; só é lido no refresh, que
+// modo terreno (VIARIO_FGB, na seção do viário; só é lido no refresh, que
 // sai depois do boot) — em branco sobre fundo transparente. Por padrão com 3 m
 // de largura REAL, sem piso em px (decisão do coletivo): em SP dá ~0,09 px no
 // zoom 12, ~0,7 no 15 e ~5,5 no 18 — de longe é um véu que só aparece onde o
@@ -3418,7 +3419,7 @@ const viarioLayer = makeOsmFgbLayer({
   density0: 300,         // vias/km² no centro de SP — estimativa da 1ª carga
   sources: [{
     packed: true,
-    load: (bb, opts) => streamFgbPackedLines(VIARIO_FGB_URL, bb, opts),
+    load: (bb, opts) => streamFgbPackedLines(VIARIO_FGB, bb, opts),
     style: () => ({ color: tokens.map.road.viario, widthM: settings.viario.widthM,
       minPx: settings.viario.minPx, farMinPx: VIARIO_FAR_MIN_PX }),
   }],
@@ -11905,11 +11906,8 @@ function traceLegendHtml() {
     ['', 'Arraste um ponto', `Muda o caminho. ${tap} nele para dar nome ou remover.`],
     [uiIcon('undo') + uiIcon('redo'), 'Desfazer e refazer', ''],
     ['', 'Caminho', 'Como ligar os pontos: em linha reta, pelas ruas ou gastando menos energia. Vale para os próximos trechos; os que já existem ficam como estão.'],
-    ['', 'Sem vias rápidas', 'No Menor energia pelo viário: deixa de fora vias expressas, rodovias e avenidas principais, menos as que têm ciclovia ou ciclofaixa.'],
-    ['', 'Sem caminhos a pé', 'No Menor energia pelo viário: deixa de fora trilhas, calçadas e escadas, menos as sinalizadas para bicicleta.'],
-    ['', 'Sem portões e ruas privadas', 'No Menor energia pelo viário: não passa por portões, cancelas e ruas particulares ou fechadas, menos onde a bicicleta é aceita.'],
     [uiIcon('reroute'), 'Refazer tudo', 'Refaz a rota inteira do jeito escolhido em Caminho.'],
-    [uiIcon('settings'), 'Você e sua bike', 'Seu peso, sua força, sua bike: muda a conta de energia.'],
+    [uiIcon('settings'), 'Você e sua bike', 'Seu peso, sua força, sua bike: muda a conta de energia. É aqui também que se escolhem as vias que a rota evita.'],
     [uiIcon('trash'), 'Descartar', 'Apaga o traçado e o rascunho guardado.'],
     [uiIcon('swap'), 'Inverter', 'A chegada vira a partida.'],
     [uiIcon('folder-open'), 'Carregar', 'Abre uma rota salva ou um arquivo GPX.'],
@@ -12021,9 +12019,8 @@ const DEFAULT_PARAMS = {
   demSmoothSigmaM: 30,
   // Fonte do viário no "menor energia pelo viário": grafo PRÉ-COZIDO de SP
   // (sampa-viario-graph.bin — elevações baked, sem DEM por rota) por padrão,
-  // com o FGB da América do Sul (range requests) como fallback; desligado
+  // com os FGB do mundo todo (range requests) como fallback; desligado
   // roteia no grid raster da MESMA rede (serrilhado de ~30 m, sem grafo).
-  // Fora da América do Sul não há viário nenhum — o modo cai na energia livre.
   // (Chave histórica "Gpkg" mantida — renomear órfanaria a preferência salva.)
   useViarioGpkg: true,
   // "Menor energia pelo terreno": tratar lagos/represas e rios dos FGBs de
@@ -12116,7 +12113,7 @@ let routingMode = 'straight';
 // "Menor energia pelo viário": tipos de via que ficam de fora (soma dos ROAD_*
 // de lib/road-filter.js). Mora fora do `params` de
 // propósito: é escolha de caminho, não medida do corpo/da bike — não pode vir
-// junto num GPX nem sumir no "Restaurar padrões" dos Parâmetros.
+// junto num GPX. O "Restaurar padrões" dos Parâmetros a desliga.
 const TRACE_AVOID_KEY = 'phidro:traceAvoid';
 let traceAvoid = (parseInt(storage.get(TRACE_AVOID_KEY), 10) || 0) & ROAD_ALL;
 // Roteamento é POR SEGMENTO: cada um (o caminho que CHEGA em tp) leva o
@@ -12159,28 +12156,30 @@ traceRoutingMode.addEventListener('change', () => {
   // de agora: arrastar B em A-B-C-D refaz A-B e B-C neste modo; C-D fica.
   syncLineageMeta();          // o desfazer não devolve o seletor antigo
   scheduleTraceDraftSave();   // persiste o modo selecionado
-  syncTraceAvoid();
   noteRoutingModeScope();
 });
-// As três opções do "Menor energia pelo viário" (só aparecem nesse modo).
-// Mudar uma refaz os trechos desse modo, como as outras fontes de dados do
+// As três opções do "Menor energia pelo viário", no diálogo dos parâmetros
+// (#params-modal). Mudar uma refaz os trechos desse modo, como as outras fontes de dados do
 // roteamento (routingSettingsNow / segmentDependsOn); ↶ desfaz.
-const traceAvoidRow = document.getElementById('trace-avoid');
 const TRACE_AVOID_INPUTS = [
   [document.getElementById('trace-avoid-fast'), ROAD_FAST],
   [document.getElementById('trace-avoid-foot'), ROAD_FOOT],
   [document.getElementById('trace-avoid-closed'), ROAD_CLOSED],
 ];
 function syncTraceAvoid() {
-  traceAvoidRow.hidden = routingMode !== 'energy_road';
   for (const [input, bit] of TRACE_AVOID_INPUTS) input.checked = !!(traceAvoid & bit);
 }
 for (const [input, bit] of TRACE_AVOID_INPUTS) {
   input.addEventListener('change', () => {
-    traceAvoid = input.checked ? traceAvoid | bit : traceAvoid & ~bit;
-    storage.set(TRACE_AVOID_KEY, String(traceAvoid));
-    rerouteCurrentDraft();
+    setTraceAvoid(input.checked ? traceAvoid | bit : traceAvoid & ~bit);
   });
+}
+function setTraceAvoid(bits) {
+  if (bits === traceAvoid) return;
+  traceAvoid = bits;
+  storage.set(TRACE_AVOID_KEY, String(traceAvoid));
+  syncTraceAvoid();
+  rerouteCurrentDraft();
 }
 // "Refazer tudo neste modo" (o 🔁 ao lado do seletor): o jeito EXPLÍCITO de
 // re-rotear o traçado inteiro no modo selecionado — o que trocar o seletor
@@ -13443,18 +13442,22 @@ function rasterizeRoads(lines, bb, H, W, A) {
   return mask;
 }
 
-// ─── Rede viária vetorial (FlatGeobuf da América do Sul) ────────────────────
+// ─── Rede viária vetorial (FlatGeobuf, o mundo todo) ────────────────────────
 // FlatGeobuf do viário (OSM highway= com bridge/tunnel/layer) hospedado junto
-// dos DEMs — cobre a AMÉRICA DO SUL inteira. O índice espacial do FGB (packed
+// dos DEMs: um arquivo da América do Sul (build-viario.py) e o resto do mundo em
+// partes (build-mundo.py). Quais arquivos cobrem uma área é com o
+// lib/cloud-files.js (cópia do simujaules); quem lê passa o TIPO ('viario',
+// 'water-areas', 'water-rivers') no lugar do endereço, e o forEachFgbFeature lê
+// todos como se fossem um. O índice espacial do FGB (packed
 // Hilbert R-tree) permite buscar SÓ OS BYTES da bbox via HTTP Range — nada de
 // baixar o arquivo inteiro (o antigo gpkg de SP, ~125 MB, era baixado inteiro
 // e consultado via sql.js). No "Menor energia pelo viário" é FALLBACK do grafo
 // pré-cozido (VIARIO_GRAPH_URL abaixo); segue sendo a fonte PRIMÁRIA do modo
 // terreno (água + corredores + portais de ponte/túnel). Gerado por
 // scripts/build-viario.py. sql.js/proj4 ficam SÓ pra rede custom em .gpkg.
-const VIARIO_FGB_URL       = 'https://fabdem.pedalhidrografi.co/viario/south-america-viario.fgb';
-const WATER_AREAS_FGB_URL  = 'https://fabdem.pedalhidrografi.co/viario/south-america-water-areas.fgb';
-const WATER_RIVERS_FGB_URL = 'https://fabdem.pedalhidrografi.co/viario/south-america-water-rivers.fgb';
+const VIARIO_FGB       = 'viario';
+const WATER_AREAS_FGB  = 'water-areas';
+const WATER_RIVERS_FGB = 'water-rivers';
 const SQLJS_BASE = 'https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/';
 const PROJ4_URL  = 'https://cdn.jsdelivr.net/npm/proj4@2.9.0/dist/proj4.js';
 
@@ -13561,7 +13564,31 @@ function yieldToEventLoop() {
 }
 const FGB_YIELD_EVERY_MS = 40;
 
-// Itera as feições do FGB na bbox (range requests), chamando onFeature(f) —
+// Itera as feições de `src` na bbox: um endereço .fgb, ou um tipo de arquivo da
+// nuvem ('viario'…, ver VIARIO_FGB). Perto de um corte entre partes abrem-se dois
+// arquivos, um depois do outro, e a via que cruza o corte vem inteira nos dois: a
+// repetida é pulada. Mar aberto não tem arquivo nenhum (nenhuma feição, sem erro).
+async function forEachFgbFeature(src, bb, onFeature, opts = {}) {
+  const urls = src.startsWith('http') ? [src]
+    : cloudFiles(src, { minX: bb.west, minY: bb.south, maxX: bb.east, maxY: bb.north });
+  const seen = urls.length > 1 ? new Set() : null;
+  let stopped = false;
+  for (const url of urls) {
+    await forEachFgbFileFeature(url, bb, (f) => {
+      if (seen) {
+        const key = featureKey(f);
+        if (seen.has(key)) return true;
+        seen.add(key);
+      }
+      if (onFeature(f) !== false) return true;
+      stopped = true;
+      return false;
+    }, opts);
+    if (stopped) return;
+  }
+}
+
+// Itera as feições de UM FGB na bbox (range requests), chamando onFeature(f) —
 // que devolve false pra parar (teto). Parar (teto, `isStale()`, `signal`,
 // timeout) ABORTA os range requests da consulta ainda em voo (ver
 // installFgbFetchAbort) e sai do for-await; cancelado rejeita com AbortError
@@ -13570,7 +13597,7 @@ const FGB_YIELD_EVERY_MS = 40;
 // a cada 250 ms. O timeout é de INATIVIDADE — VIARIO_FETCH_TIMEOUT_MS sem
 // nenhuma feição: uma bbox grande num 4G lento pode passar disso no total sem
 // estar travada.
-async function forEachFgbFeature(url, bb, onFeature, { isStale = null, signal = null } = {}) {
+async function forEachFgbFileFeature(url, bb, onFeature, { isStale = null, signal = null } = {}) {
   const stale = () => (signal && signal.aborted) || (isStale && isStale());
   if (stale()) throw fgbCancelError();
   const fgb = await ensureFlatgeobuf();
@@ -13638,8 +13665,8 @@ async function forEachFgbFeature(url, bb, onFeature, { isStale = null, signal = 
 // download (AbortError); `maxParts` é o teto de feições guardadas (o array
 // volta com `.capped = true`, e resultado cortado não entra no cache);
 // `keep(props)` descarta na hora o que não vai ser desenhado.
-async function streamFgbFeatures(url, bb, useCache = true, { isStale = null, signal = null, maxParts = Infinity, keep = null } = {}) {
-  const key = `${url}|${bb.west.toFixed(4)},${bb.south.toFixed(4)},${bb.east.toFixed(4)},${bb.north.toFixed(4)}`;
+async function streamFgbFeatures(src, bb, useCache = true, { isStale = null, signal = null, maxParts = Infinity, keep = null } = {}) {
+  const key = `${src}|${bb.west.toFixed(4)},${bb.south.toFixed(4)},${bb.east.toFixed(4)},${bb.north.toFixed(4)}`;
   const hit = useCache && _fgbCache.get(key);
   if (hit) {
     _fgbCache.delete(key); _fgbCache.set(key, hit);   // refresca a posição LRU
@@ -13648,7 +13675,7 @@ async function streamFgbFeatures(url, bb, useCache = true, { isStale = null, sig
   }
   const feats = [];
   let verts = 0, capped = false;
-  await forEachFgbFeature(url, bb, (f) => {
+  await forEachFgbFeature(src, bb, (f) => {
     if (keep && !keep(f.properties || {})) return true;
     feats.push(f);
     verts += geomVertexCount(f.geometry);
@@ -13677,7 +13704,7 @@ async function streamFgbFeatures(url, bb, useCache = true, { isStale = null, sig
 // `maxParts` ou o timeout cortam o DOWNLOAD, não só o resultado — no zoom 12
 // são dezenas de MB que não devem continuar baixando à toa.
 const PACKED_CHUNK_VERTS = 1 << 16;
-async function streamFgbPackedLines(url, bb, { maxParts = Infinity, isStale = null, tol = 0 } = {}) {
+async function streamFgbPackedLines(src, bb, { maxParts = Infinity, isStale = null, tol = 0 } = {}) {
   const chunks = [];
   let cur = null, parts = 0, capped = false;
   const addLine = (coords) => {
@@ -13710,7 +13737,7 @@ async function streamFgbPackedLines(url, bb, { maxParts = Infinity, isStale = nu
     cur.nv = k / 2;
     parts++;
   };
-  await forEachFgbFeature(url, bb, (f) => {
+  await forEachFgbFeature(src, bb, (f) => {
     const g = f.geometry;
     if (!g) return true;
     if (g.type === 'LineString') addLine(g.coordinates);
@@ -13784,7 +13811,7 @@ async function viarioRoadProducts(bb, W, H, A, { signal = null } = {}) {
   const t0 = performance.now();
   const p = newRoadProducts(bb, W, H, A);
   let nFeat = 0;
-  await forEachFgbFeature(VIARIO_FGB_URL, bb, (f) => {
+  await forEachFgbFeature(VIARIO_FGB, bb, (f) => {
     const g = f.geometry;
     if (!g) return true;
     nFeat++;
@@ -13947,7 +13974,7 @@ async function buildViarioSrc(SQL, bytes) {
 // rampa. Zero DEM, zero montagem de grafo por sessão. O FGB do viário
 // (streamFgbFeatures acima) segue em uso pro modo TERRENO (água/corredores/
 // portais) e como fallback do viário fora da cobertura do grafo (que é SÓ SP —
-// o FGB cobre a América do Sul). Formato: ver o bloco "Grafo pré-cozido" no
+// os FGB cobrem o mundo). Formato: ver o bloco "Grafo pré-cozido" no
 // script.
 //
 // O grafo (~4,8 M nós, ~68 MB descomprimido) mora num WORKER
@@ -14183,7 +14210,7 @@ async function bakedViarioRoute(fromLatLng, toLatLng, bb, signal) {
 
 // ─── Rede viária custom (fgb, gpkg ou GeoJSON carregado de arquivo) ──────────
 // Carregada em memória pelo modal "Fontes de dados"; tem PRIORIDADE sobre o
-// FGB da América do Sul no "Menor energia pelo viário". .fgb é
+// FGB do OpenStreetMap no "Menor energia pelo viário". .fgb é
 // parseado inteiro (arquivo local não ganha nada com range) e vira o kind
 // geojson; .gpkg passa pelo pipeline sql.js (buildViarioSrc + queryGpkgLines);
 // GeoJSON (sempre WGS84, RFC 7946) é varrido direto pra [lng,lat]. Efêmera:
@@ -14284,13 +14311,13 @@ window.__phidroViario = {
 // Consulta o viário que cai na bbox e devolve as linhas em WGS84 (array de
 // polilinhas [[lng,lat], …]). É a matéria-prima do roteamento vetorial — a
 // rota segue a geometria real das vias, sem o serrilhado do grid raster.
-// Sem `src`: o FGB remoto da América do Sul, por range request (só os bytes
+// Sem `src`: os FGB remotos do viário (o mundo todo), por range request (só os bytes
 // da bbox; `opts` = {signal, isStale} de streamFgbFeatures). Com `src`: um
 // .gpkg custom já aberto (pipeline sql.js abaixo).
 async function queryViarioLines(bb, src, opts = {}) {
   if (!src) {
     const t0 = performance.now();
-    const feats = await streamFgbFeatures(VIARIO_FGB_URL, bb, true, opts);
+    const feats = await streamFgbFeatures(VIARIO_FGB, bb, true, opts);
     const out = queryGeojsonLines(bb, { features: feats });
     // O produtor SEMPRE grava bridge/tunnel/layer no FGB — hasTags fixo em
     // true pra nunca acionar o fallback de tags por proximidade (que só
@@ -14512,7 +14539,7 @@ async function queryWater(bb, opts = {}) {
     failures++; console.warn('[water] FGB falhou:', url, e.message); return [];
   });
   const [areas, rivers] = await Promise.all([
-    grab(WATER_AREAS_FGB_URL), grab(WATER_RIVERS_FGB_URL),
+    grab(WATER_AREAS_FGB), grab(WATER_RIVERS_FGB),
   ]);
   if (failures === 2) return null;
   const polys = [], lines = [];
@@ -14812,7 +14839,7 @@ function viarioGraphRoute(lines, meta, fromLatLng, toLatLng, dem, bb, A) {
 }
 
 // `mode` = 'free' (qualquer célula do DEM) | 'road' (restringe ao viário:
-// grafo pré-cozido → FGB da América do Sul → grid raster do mesmo FGB)
+// grafo pré-cozido → FGB do viário → grid raster do mesmo FGB)
 // `superseded` diz quando o resultado não vai mais ser usado: um número = o
 // pendingRouteSeq da chamada (modelo de seq global — velho quando outra edição
 // sai na frente) ou uma função que devolve true quando o pedido ficou velho
@@ -14964,7 +14991,7 @@ async function energyRouteInner(fromLatLng, toLatLng, mode, signal) {
   // ROAD com rede custom: se o usuário carregou um fgb/gpkg/GeoJSON de viário
   // no modal "Fontes de dados", ele tem PRIORIDADE — mesma engine de grafo do
   // viário remoto. Sucesso = retorno imediato; falha/sem caminho cai pro FGB
-  // da América do Sul abaixo (a rede custom pode cobrir só parte do trecho).
+  // do viário abaixo (a rede custom pode cobrir só parte do trecho).
   if (mode === 'road' && _customNetwork) {
     try {
       const { lines, meta, hasTags } = await queryCustomNetworkLines(bb);
@@ -14988,16 +15015,15 @@ async function energyRouteInner(fromLatLng, toLatLng, mode, signal) {
     }
   }
 
-  // ROAD, fonte única: o FGB do viário da América do Sul. A rede é buscada UMA
+  // ROAD, fonte única: o FGB do viário. A rede é buscada UMA
   // vez e serve às duas tentativas, do melhor pro pior:
   //   1) grafo VETORIAL → a rota segue a geometria real das vias (linhas
   //      suaves, sem o serrilhado de ~30 m do grid), com ponte/túnel achatados
   //      a partir das colunas bridge/tunnel do próprio FGB;
   //   2) grid RASTER (máscara + Dijkstra no DEM) → serrilhado, porém
   //      resiliente; só roda se o grafo não achar caminho.
-  // Não há mais terceira fonte: o Overpass saiu (era o plano B ao vivo, e com
-  // ele saiu a cobertura fora da América do Sul — lá o "pelo viário" agora cai
-  // direto na energia livre).
+  // Não há terceira fonte (o Overpass, plano B ao vivo, saiu): sem vias, o
+  // "pelo viário" cai na energia livre.
   // Toggle (Parâmetros): ligado usa o grafo vetorial; desligado vai direto ao
   // grid raster da MESMA rede.
   let roadLines = null, roadMeta = null;
@@ -17549,6 +17575,7 @@ paramsReset.addEventListener('click', () => {
   saveParams();
   fillParamInputs();
   updateMetrics();
+  setTraceAvoid(0);
 });
 for (const [key, input] of Object.entries(PARAM_INPUTS)) {
   input.addEventListener('input', () => {
@@ -17635,6 +17662,7 @@ function fillParamInputs() {
   PARAM_CHECKBOXES.useWaterMask.checked    = params.useWaterMask !== false;
   PARAM_CHECKBOXES.usePortals.checked      = params.usePortals !== false;
   PARAM_CHECKBOXES.suvCompareEnabled.checked = params.suvCompareEnabled !== false;
+  syncTraceAvoid();
   updateCostReadout();
 }
 
@@ -18274,7 +18302,6 @@ function updateTraceControls() {
   if (traceReverse) traceReverse.disabled = trackpoints.length < 2;
   const reroute = document.getElementById('trace-reroute');
   if (reroute) reroute.disabled = trackpoints.length < 2;
-  syncTraceAvoid();
 }
 
 // ─── Rascunho persistente do traçado (localStorage) ─────────────────────────

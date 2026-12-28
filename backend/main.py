@@ -5839,7 +5839,7 @@ O [amora](@@SITE@@) é o mapa do Pedal Hidrográfico, coletivo de ciclismo urban
 - **Bicicletários** e **Paraciclos** — onde deixar a bicicleta, com o acesso e o horário.
 - **Ônibus com bicicleta** e **Metrô e trens** — as linhas da Grande São Paulo que levam bicicleta. Os dados destas quatro camadas vêm do [Bici Busão Sampa](https://busao.bicisampa.info/).
 - **Cicloinfra OSM** — ciclovias e ciclofaixas do OpenStreetMap.
-- **Viário OSM** — todas as ruas e caminhos do OpenStreetMap, a partir do zoom 10; a espessura das linhas se ajusta nas configurações da camada.
+- **Viário OSM** — todas as ruas e caminhos do OpenStreetMap, no mundo todo, a partir do zoom 10; a espessura das linhas se ajusta nas configurações da camada.
 
 ## Infraestrutura material
 
@@ -5858,7 +5858,7 @@ As telhas do coletivo (relevo colorido e o mapa de 1850) seguem o padrão XYZ e 
 
 O mapa de fundo **OpenStreetMap**, as camadas **Morros e Águas**, **Cicloinfra OSM** e **Viário OSM**, as do OpenInfraMap, as de transporte e de onde deixar a bicicleta, a busca de lugares e as rotas calculadas no editor usam dados do OpenStreetMap: [© OpenStreetMap](https://www.openstreetmap.org/copyright), de quem contribui com ele, sob a [Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/1-0/).
 
-O amora publica os extratos que ele mesmo lê: vias, cursos d'água, cristas e ciclovias da América do Sul e o oceano do mundo, em FlatGeobuf, em `https://fabdem.pedalhidrografi.co/viario/<nome>.fgb` (`south-america-viario`, `south-america-hidro`, `south-america-cicloinfra`, `south-america-water-areas`, `south-america-water-rivers`, `world-sea`), e a malha viária da Grande São Paulo em `https://telhas.pedalhidrografi.co/viario/sampa-viario-graph.bin`. São bancos de dados derivados do OpenStreetMap e seguem sob a mesma licença: quem usar dá o crédito ao OpenStreetMap e, se alterar os dados, distribui o resultado sob a ODbL. O aviso que acompanha os arquivos fica em `https://fabdem.pedalhidrografi.co/viario/LICENSE.txt`.
+O amora publica os extratos que ele mesmo lê: vias do mundo todo, cursos d'água, cristas e ciclovias da América do Sul e o oceano do mundo, em FlatGeobuf, em `https://fabdem.pedalhidrografi.co/viario/<nome>.fgb` (`south-america-viario`, `south-america-hidro`, `south-america-cicloinfra`, `south-america-water-areas`, `south-america-water-rivers`, `world-sea`; o resto do mundo em partes, como `world-viario-europe-w`), e a malha viária da Grande São Paulo em `https://telhas.pedalhidrografi.co/viario/sampa-viario-graph.bin`. São bancos de dados derivados do OpenStreetMap e seguem sob a mesma licença: quem usar dá o crédito ao OpenStreetMap e, se alterar os dados, distribui o resultado sob a ODbL. O aviso que acompanha os arquivos fica em `https://fabdem.pedalhidrografi.co/viario/LICENSE.txt`.
 
 As outras fontes de cada camada estão em **Mais › Créditos e licenças**, no mapa.
 """

@@ -214,11 +214,6 @@
         <button type="button" id="trace-save" class="trace-save" title="Salvar GPX" aria-label="Salvar GPX"><svg class="icon" data-icon="save" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h10l4 4v10a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2"/><path d="M10 14a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M14 4l0 4l-6 0l0 -4"/></svg> <span class="tb-label">Salvar</span></button>
         <button type="button" id="trace-view" class="trace-view" title="Ver — oculta os pontos e suaviza o traçado" aria-label="Ver"><svg class="icon" data-icon="view" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6"/></svg> <span class="tb-label">Ver</span></button>
         <span class="trace-break" aria-hidden="true"></span>
-        <div class="trace-avoid" id="trace-avoid" role="group" aria-label="Vias que ficam de fora" hidden>
-          <label title="Deixa de fora vias expressas, rodovias e avenidas principais, menos as que têm ciclovia ou ciclofaixa"><input type="checkbox" id="trace-avoid-fast"> Sem vias rápidas</label>
-          <label title="Deixa de fora trilhas, calçadas e escadas, menos as sinalizadas para bicicleta"><input type="checkbox" id="trace-avoid-foot"> Sem caminhos a pé</label>
-          <label title="Não passa por portões, cancelas e ruas particulares ou fechadas, menos onde a bicicleta é aceita"><input type="checkbox" id="trace-avoid-closed"> Sem portões e ruas privadas</label>
-        </div>
         <div class="trace-readout">
           <button type="button" class="trace-metrics" id="trace-metrics" aria-expanded="false" aria-controls="trace-info" title="Ver os números desta rota">Toque no mapa para começar</button>
           <span class="trace-status" id="trace-status" role="status" aria-live="polite" hidden></span>
@@ -304,11 +299,11 @@
           <ul>
             <li>A publicação do Instagram mostrada no passeio não traz os comentários (é limitação do próprio Instagram).</li>
             <li>Os modos <em>OSM ciclismo</em> e <em>a pé</em> usam um servidor público, que às vezes recusa pedidos. Quando isso acontece, o trecho vira uma linha reta: mexa no ponto para tentar de novo.</li>
-            <li>Fora da América do Sul não há ruas nem rios nas camadas do amora, e o Traçar segue só pelo relevo.</li>
+            <li>Morros e Águas e Cicloinfra OSM só cobrem a América do Sul. As ruas (Viário OSM e o Traçar) cobrem o mundo todo.</li>
           </ul>
 
           <h3 id="help-credits">Créditos e licenças</h3>
-          <p>O mapa de fundo, as ruas, os rios, as ciclovias, a busca de endereços e o traçado pelas ruas usam dados do <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>, que são abertos sob a <a href="https://opendatacommons.org/licenses/odbl/" target="_blank" rel="noopener">Open Database License (ODbL)</a>. Os arquivos que o amora prepara a partir deles (ruas, rios e ciclovias da América do Sul, e a rede de ruas de São Paulo) seguem a mesma licença.</p>
+          <p>O mapa de fundo, as ruas, os rios, as ciclovias, a busca de endereços e o traçado pelas ruas usam dados do <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>, que são abertos sob a <a href="https://opendatacommons.org/licenses/odbl/" target="_blank" rel="noopener">Open Database License (ODbL)</a>. Os arquivos que o amora prepara a partir deles (ruas do mundo todo, rios e ciclovias da América do Sul, e a rede de ruas de São Paulo) seguem a mesma licença.</p>
           <ul>
             <li>Mapa de fundo: telhas do <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>.</li>
             <li>Infraestrutura (energia, água, telecom, petróleo e gás): <a href="https://openinframap.org/copyright" target="_blank" rel="noopener">OpenInfraMap</a>, sobre o OpenStreetMap.</li>
@@ -500,7 +495,23 @@
           <button class="close" id="params-close" type="button" aria-label="Fechar">&times;</button>
         </header>
         <div class="params-body">
-          <p class="muted">Ajuste ao seu corpo e à sua bike. Os números da rota mudam na hora.</p>
+          <h3 class="ds-h3">Vias que a rota evita</h3>
+          <p class="muted">Vale no modo Menor energia pelo viário. Se não houver outro caminho, a rota usa o mínimo dessas vias e avisa.</p>
+          <label class="param-row" title="Deixa de fora vias expressas, rodovias e avenidas principais, menos as que têm ciclovia ou ciclofaixa.">
+            <span class="param-label">Sem vias rápidas</span>
+            <span class="param-input"><input type="checkbox" id="trace-avoid-fast"></span>
+          </label>
+          <label class="param-row" title="Deixa de fora trilhas, calçadas e escadas, menos as sinalizadas para bicicleta.">
+            <span class="param-label">Sem caminhos a pé</span>
+            <span class="param-input"><input type="checkbox" id="trace-avoid-foot"></span>
+          </label>
+          <label class="param-row" title="Não passa por portões, cancelas e ruas particulares ou fechadas, menos onde a bicicleta é aceita. Por enquanto, só na Grande São Paulo.">
+            <span class="param-label">Sem portões e ruas privadas</span>
+            <span class="param-input"><input type="checkbox" id="trace-avoid-closed"></span>
+          </label>
+
+          <h3 class="ds-h3">Seu corpo e sua bike</h3>
+          <p class="muted">Os números da rota mudam na hora.</p>
           <details class="params-explain">
             <summary>Como a conta é feita</summary>
             <p class="muted">A velocidade é simulada por segmento a partir destes valores. A potência do ciclista varia por terreno (subida / plano / descida — o limiar é configurável abaixo). Em descidas o ciclista recupera apenas <em>ε</em>% da energia gravitacional como velocidade. O tempo total é o tempo de movimento dividido pela <em>eficiência de movimento</em> (paradas, semáforos, imagens). A <strong>energia (kJ)</strong> usa o modelo <strong>v2</strong> (<em>bicycling-energy-model</em>): arrasto cobrado só fora das subidas (à velocidade de plano <em>v_f</em>, derivada da potência de plano), recuperação na descida estimada do próprio perfil e um <em>deadband</em> de elevação — o <em>ε</em> acima afeta só a velocidade/tempo, não a energia.</p>
@@ -567,7 +578,7 @@
           </div>
 
           <h3 style="margin: 1.2rem 0 .35rem; font-size: .95rem; border-top: 1px dashed var(--ui-border-dashed); padding-top: .75rem">Elevação &amp; roteamento por energia</h3>
-          <button type="button" id="open-datasources" class="ds-open-btn" title="Escolher as fontes de elevação (FABDEM / DEM de SP / DEM custom) e de viário (FlatGeobuf da América do Sul / rede custom)">Fontes de dados: DEM e rede viária…</button>
+          <button type="button" id="open-datasources" class="ds-open-btn" title="Escolher as fontes de elevação (FABDEM / DEM de SP / DEM custom) e de viário (OpenStreetMap do mundo todo / rede custom)">Fontes de dados: DEM e rede viária…</button>
           <p class="muted" style="margin: .4rem 0 .2rem">O custo de roteamento usa o modelo de energia <strong>v2</strong> derivado dos parâmetros físicos acima (massa, Crr, CdA, ρ, eficiência da transmissão e a velocidade de plano vinda da potência) — os antigos α/β/η foram removidos.</p>
           <label class="param-row" title="Quanto expandir a bbox dos dois endpoints antes de pedir o DEM">
             <span class="param-label">Margem da busca</span>
@@ -628,7 +639,7 @@
           <button class="close" id="datasources-close" type="button" aria-label="Fechar">&times;</button>
         </header>
         <div class="params-body">
-          <p class="muted">Fontes de elevação e de viário pro perfil e pro roteamento por energia. Um <strong>DEM custom</strong> ou uma <strong>rede viária custom</strong> carregados abaixo têm <strong>prioridade</strong> sobre o FABDEM/DEM de SP e o viário da América do Sul onde cobrirem.</p>
+          <p class="muted">Fontes de elevação e de viário pro perfil e pro roteamento por energia. Um <strong>DEM custom</strong> ou uma <strong>rede viária custom</strong> carregados abaixo têm <strong>prioridade</strong> sobre o FABDEM/DEM de SP e o viário do OpenStreetMap onde cobrirem.</p>
 
           <h3 class="ds-h3">Elevação (DEM)</h3>
           <label class="param-row" title="DEM global FABDEM (Range fetch de tiles 1°×1°). Fallback quando o DEM de SP/custom não cobre.">
@@ -655,7 +666,7 @@
           <h3 class="ds-h3">Rede viária (Menor energia pelo viário)</h3>
           <!-- id "…viario-gpkg" é histórico (era o gpkg de SP) — renomear
                órfanaria a preferência salva dos usuários. -->
-          <label class="param-row" title="Ligado: roteia no grafo vetorial — grafo pré-cozido do viário de SP (elevações já amostradas no preparo, sem DEM por rota) e, como fallback, o FlatGeobuf da América do Sul (busca só os bytes da bbox, por range request). Desligado: roteia na MESMA rede rasterizada numa grade de ~30 m (traçado serrilhado). Fora da América do Sul não há viário — o modo cai na menor energia livre.">
+          <label class="param-row" title="Ligado: roteia no grafo vetorial — grafo pré-cozido do viário de SP (elevações já amostradas no preparo, sem DEM por rota) e, como fallback, os FlatGeobuf do viário do mundo todo (busca só os bytes da bbox, por range request). Desligado: roteia na MESMA rede rasterizada numa grade de ~30 m (traçado serrilhado).">
             <span class="param-label">Viário vetorial (senão grade)</span>
             <span class="param-input"><input type="checkbox" id="param-use-viario-gpkg"></span>
           </label>
@@ -669,7 +680,7 @@
               <button type="button" id="custom-net-load">Carregar rede…</button>
               <button type="button" id="custom-net-clear" class="linkbtn" hidden>Limpar</button>
             </div>
-            <p class="muted ds-hint">FlatGeobuf (linhas), GeoPackage (camada LINESTRING) ou GeoJSON de linhas, em WGS84. Tem prioridade sobre o viário da América do Sul. Tags <code>bridge</code>/<code>tunnel</code>/<code>layer</code> (se houver) achatam o tabuleiro; sem elas, os tabuleiros são casados por proximidade com as pontes do viário. Fica só em memória (some ao recarregar).</p>
+            <p class="muted ds-hint">FlatGeobuf (linhas), GeoPackage (camada LINESTRING) ou GeoJSON de linhas, em WGS84. Tem prioridade sobre o viário do OpenStreetMap. Tags <code>bridge</code>/<code>tunnel</code>/<code>layer</code> (se houver) achatam o tabuleiro; sem elas, os tabuleiros são casados por proximidade com as pontes do viário. Fica só em memória (some ao recarregar).</p>
           </div>
         </div>
       </div>

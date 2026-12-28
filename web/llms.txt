@@ -74,7 +74,9 @@ Fatos rápidos:
   `south-america-viario` (vias), `south-america-hidro` (cursos d'água e
   cristas), `south-america-cicloinfra` (infraestrutura cicloviária),
   `south-america-water-areas` e `south-america-water-rivers` (água) e
-  `world-sea` (oceano). A malha viária da Grande São Paulo, com altitudes,
+  `world-sea` (oceano). O resto do mundo vem em partes: `world-viario-<parte>`,
+  `world-water-areas-<parte>` e `world-water-rivers-<parte>` (as partes estão em
+  `https://amora.pedalhidrografi.co/lib/cloud-files.js`). A malha viária da Grande São Paulo, com altitudes,
   fica em `https://telhas.pedalhidrografi.co/viario/sampa-viario-graph.bin`.
 - Licença: © OpenStreetMap contributors, Open Database License (ODbL) 1.0 —
   https://www.openstreetmap.org/copyright. São bancos de dados derivados e
