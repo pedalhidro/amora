@@ -1078,8 +1078,8 @@ body.modal-open { overflow: hidden; }
   .modal > .modal-content:not(.maximized) {
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
-  /* Modais com conteúdo mais longo (leitura, foto+resumo do passeio,
-     parâmetros, topo da câmera, rotas salvas) — permitem cobrir até 70vh pra
+  /* Modais com conteúdo mais longo (leitura, foto+resumo do passeio, rotas
+     salvas) — permitem cobrir até 70vh pra
      dar espaço de leitura/uso sem virar tela cheia. Também o ☰ Ações (em 40vh
      o Compartilhar localização, Ajustes e Ajuda — que só existem ali — ficavam
      abaixo do corte), o QR (abria cortado), o compartilhar localização (o
@@ -1088,8 +1088,6 @@ body.modal-open { overflow: hidden; }
   #help-modal .modal-content,
   #settings-modal .modal-content,
   #route-modal .modal-content,
-  #params-modal .modal-content,
-  #camera-topo-modal .modal-content,
   #saved-routes-modal .modal-content,
   #subir-modal .modal-content,
   #qr-modal .modal-content,
@@ -2072,7 +2070,7 @@ body.trace-preview .tp-label { display: none !important; }
   align-self: center;
   accent-color: var(--ui-accent-default);
 }
-.param-input output { min-width: 6ch; text-align: right; }
+.param-input output { min-width: 6ch; align-self: center; text-align: right; }
 @media (pointer: coarse) {
   .param-input input[type="range"] { min-height: var(--ui-target-min); }
 }
@@ -2123,24 +2121,7 @@ body.trace-preview .tp-label { display: none !important; }
   order: -1;
 }
 
-/* Fontes de dados (DEM / rede viária): botão de abertura + modal. */
-.ds-open-btn {
-  justify-self: stretch;
-  width: 100%;
-  background: var(--ui-surface-control);
-  color: var(--ui-content-primary);
-  border: 1px solid var(--ui-border-default);
-  border-radius: 5px;
-  padding: 7px 12px;
-  font: inherit;
-  font-size: var(--ui-text-small);
-  cursor: pointer;
-  margin: 2px 0 4px;
-}
-.ds-open-btn:hover {
-  background: var(--ui-state-hover);
-  border-color: var(--ui-accent-default);
-}
+/* Seções dentro do Avançado: fontes de dados (DEM / rede viária) e SUV. */
 .ds-h3 {
   margin: 12px 0 2px;
   font-size: .9rem;
@@ -4113,7 +4094,7 @@ code, kbd, .data, .trace-metrics, .range-value, .route-number.sidebar-badge,
   /* A lista fica embaixo da folha: some enquanto ela está ancorada (as bordas
      dela, com a bolinha de fechar, apareciam em volta da folha, e o foco do
      teclado caía num painel coberto). */
-  body.ride-docked .sidebar { visibility: hidden; }
+  body:is(.ride-docked, .pane-docked) .sidebar { visibility: hidden; }
 }
 
 /* ─── Menu de ações (⋯) ───────────────────────────────────────────────────── */
@@ -4206,7 +4187,7 @@ body.poster-mode .scene-chip { display: none; }
   .scene-chip { top: auto; bottom: 14px; max-width: calc(100% - 170px); }
 }
 @media (min-width: 761px) {
-  body.ride-docked .leaflet-right { right: var(--ride-dock-cover, 0px); }
+  body:is(.ride-docked, .pane-docked) .leaflet-right { right: var(--dock-cover, 0px); }
 }
 /* No Traçar (todo link de rota abre nele) o chip foge da barra do editor: ela
    fica no alto no desktop e no pé no celular. */
@@ -4578,13 +4559,13 @@ body.modal-open .creditos-bar { display: none; }   /* a folha aberta é mais est
     left: calc((100vw - 320px) / 2);
     max-width: calc(100vw - 344px);
   }
-  body.ride-docked.sidebar-hidden .creditos-bar {
-    left: calc((100vw - var(--ride-dock-cover, 0px)) / 2);
-    max-width: calc(100vw - var(--ride-dock-cover, 0px) - 24px);
+  body:is(.ride-docked, .pane-docked).sidebar-hidden .creditos-bar {
+    left: calc((100vw - var(--dock-cover, 0px)) / 2);
+    max-width: calc(100vw - var(--dock-cover, 0px) - 24px);
   }
-  body.ride-docked:not(.sidebar-hidden) .creditos-bar {
-    left: calc((100vw - 320px - var(--ride-dock-cover, 0px)) / 2);
-    max-width: calc(100vw - 344px - var(--ride-dock-cover, 0px));
+  body:is(.ride-docked, .pane-docked):not(.sidebar-hidden) .creditos-bar {
+    left: calc((100vw - 320px - var(--dock-cover, 0px)) / 2);
+    max-width: calc(100vw - 344px - var(--dock-cover, 0px));
   }
 }
 /* O painel de camadas aberto termina acima do aviso (e rola por dentro): 54 px
@@ -4595,7 +4576,8 @@ body.modal-open .creditos-bar { display: none; }   /* a folha aberta é mais est
 }
 /* Janela baixa em layout de desktop (celular deitado): não cabem os dois. */
 @media (min-width: 761px) and (max-height: 560px) {
-  body:not(.layers-hidden) .creditos-bar { display: none; }
+  body:not(.layers-hidden) .creditos-bar,
+  body.pane-docked .creditos-bar { display: none; }
 }
 @media (max-width: 760px) {
   /* No celular: acima da navegação (56 px), do "+ Novo" (até 120 px) e do chip
@@ -4642,49 +4624,165 @@ body.pool-empty .layer-row[data-pool] > label > span::after { content: " · sem 
 /* Passeio sem rota: a folha dele é o HTML do servidor, que traz a faixa de fotos. */
 body.pool-empty #tour-article :is(img[src*="/photos/"], img[src*="/clips/"]) { display: none; }
 
-/* ═══ v478 — janela dos parâmetros do Traçar ═════════════════════════════════
-   Não é um diálogo modal: nada fica escurecido, e o mapa e a barra do editor
-   seguem respondendo. Posição e altura vêm do placeParamsWindow (app.js). */
+/* ═══ v480 — painéis vivos (.modal-window) ═══════════════════════════════════
+   Ajustes da rota, Câmera Topográfica e Viário OSM. Não são diálogos modais:
+   nada fica escurecido, e o mapa segue respondendo. O app.js decide o lugar pelo tamanho
+   da tela e o escreve em data-pane (placePanes); aqui só se lê isso. */
 .modal.modal-window {
   background: transparent;
   pointer-events: none;
+  animation: none;
   z-index: var(--ui-layer-window);
 }
 .modal.modal-window > .modal-content { pointer-events: auto; }
+/* Título preso no alto; em tela larga ele é também a alça de arrastar. */
+.modal-window .modal-content > header {
+  position: sticky;
+  background: var(--ui-surface-panel);
+  gap: 8px;
+}
+.modal-window .modal-content > header + *:not(iframe) { padding-top: 8px; }
+.modal-window .modal-content > header h2 { flex: 1 1 auto; min-width: 0; }
+.modal-window .pane-toggle {
+  flex: none;
+  pointer-events: auto;
+  background: none;
+  border: 0;
+  padding: 0 4px;
+  min-height: 26px;
+  font: inherit;
+  font-size: var(--ui-text-small);
+  color: var(--ui-accent-default);
+  cursor: pointer;
+}
+.modal-window .pane-toggle:hover { color: var(--ui-accent-hover); }
+/* No mouse a bolinha de fechar gruda junto do título, sem ocupar linha (no toque
+   o ✕ já é sticky, à direita: o botão do título fica antes dele). */
+@media (pointer: fine) {
+  .modal-window > .modal-content > .close-dot { position: sticky; float: left; margin: 8px 0 -21px 9px; }
+}
+@media (pointer: coarse) {
+  .modal-window .modal-content > header { padding-right: 48px; }
+  .modal-window .pane-toggle { min-height: var(--ui-target-min); }
+}
+.modal-window .pane-toggle[hidden] { display: none; }
+/* Encaixado: a vaga e as medidas da folha do passeio (paneDockWidth, app.js). */
+.modal-window[data-pane="dock"] {
+  align-items: stretch;
+  justify-content: flex-end;
+  padding: 64px 12px 12px;
+}
+.modal-window[data-pane="dock"] > .modal-content { width: min(420px, 46vw); max-height: none; }
+/* Duas réguas não precisam da altura toda: sem a lista embaixo, sobra mapa. */
+body.sidebar-hidden #viario-modal[data-pane="dock"] { align-items: flex-start; }
+body.sidebar-hidden #viario-modal[data-pane="dock"] > .modal-content { max-height: 100%; }
+.modal-window[data-pane="float"] > .modal-content { position: absolute; }
+.modal-window:not([data-pane="sheet"]) .modal-content > header {
+  pointer-events: auto;
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* Folha baixa: mais da metade do mapa livre. No celular ela para em cima da
+   barra do editor (desfazer, modo e números à mão) ou da navegação do pé. */
+.modal-window[data-pane="sheet"] { align-items: flex-end; bottom: var(--pane-bottom, 0px); }
+.modal-window[data-pane="sheet"] > .modal-content {
+  width: 100%;
+  max-width: none;
+  max-height: 38vh;
+  margin: 0 6px;
+  border-radius: 12px 12px 0 0;
+  border-bottom: 0;
+}
+.modal-window[data-pane="sheet"].is-tall > .modal-content { max-height: min(70vh, calc(100% - 64px)); }
+body.drawing .modal-window[data-pane="sheet"] > .modal-content { border-bottom: 1px solid var(--ui-border-default); }
+@media (max-width: 760px) {
+  body.drawing .modal-window[data-pane="sheet"] > .modal-content { border-radius: 12px; padding-bottom: 0; }
+  /* O perfil de elevação sai enquanto uma folha está aberta: sobra mapa. */
+  body.pane-sheet .trace-profile { display: none; }
+}
+/* O aviso dos créditos ficaria em cima (ou embaixo) da folha. */
+body.pane-sheet .creditos-bar { display: none; }
+/* Um painel aberto por cima da folha do passeio: ela volta quando ele fecha. */
+body:is(.pane-docked, .pane-sheet) #route-modal { visibility: hidden; }
 @media (min-width: 761px) {
-  .modal.modal-window > .modal-content { position: absolute; }
-  /* O título é a alça: preso no alto, arrasta a janela. */
-  .modal.modal-window header {
-    position: sticky;
-    background: var(--ui-surface-panel);
-    pointer-events: auto;
-    cursor: move;
-    touch-action: none;
-    user-select: none;
-    -webkit-user-select: none;
-  }
-  .modal.modal-window > .modal-content > header + *:not(iframe) { padding-top: 6px; }
+  /* A barra do editor e os botões da direita cabem no que sobra do mapa. */
+  body.pane-docked .trace-controls { max-width: calc(100% - var(--dock-cover, 0px) - 126px); }
 }
-@media (min-width: 761px) and (pointer: fine) {
-  .modal.modal-window > .modal-content > .close-dot { position: sticky; float: left; margin: 8px 0 -21px 9px; }
+
+/* ── Miolo dos Ajustes da rota ── */
+.pane-section { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.pane-section .ds-h3 { font: 600 var(--ui-text-lead)/1.2 var(--ui-font-display); }
+/* "Mostrar explicações" na mesma linha do 1º título: numa folha baixa, uma linha
+   só dela empurrava o que importa pra fora da vista. */
+#params-modal .param-help-toggle { grid-area: 1 / 1; justify-self: end; align-self: start; z-index: var(--ui-layer-inner-back); padding: 2px 0; }
+.param-help-toggle + .pane-section { grid-area: 1 / 1; }
+.param-help-toggle + .pane-section .ds-h3 { margin-top: 0; padding-top: 0; border-top: 0; }
+@media (pointer: coarse) { #params-modal .param-help-toggle { min-height: var(--ui-target-min); margin-top: -12px; } }
+.pane-sub { margin: 6px 0 0; font-size: var(--ui-text-label); font-weight: 600; }
+.pane-sub + .muted { margin-bottom: 0; }
+.param-input select {
+  max-width: 230px;
+  background: var(--ui-surface-control);
+  color: var(--ui-content-primary);
+  border: 1px solid var(--ui-border-default);
+  border-radius: 4px;
+  padding: 4px 6px;
+  font: inherit;
+  font-size: var(--ui-text-label);
 }
-@media (max-width: 760px) {
-  /* Folha baixa em cima da barra: desfazer, modo e números continuam à mão. O
-     perfil de elevação sai enquanto ela está aberta, pra sobrar mapa. */
-  #params-modal.modal-window { bottom: var(--trace-bar-top, 0px); }
-  #params-modal.modal-window .modal-content {
-    max-height: 38vh;
-    margin: 0 6px;
-    border-bottom: 1px solid var(--ui-border-default);
-    border-radius: 12px;
-    padding-bottom: 0;
-  }
-  body:has(#params-modal:not([hidden])) .trace-profile { display: none; }
+@media (pointer: coarse) { .param-input select { min-height: var(--ui-target-min); font-size: 16px; } }
+.params-advanced > .param-row, .params-sub > .param-row { margin: 4px 0; }
+.params-sub { margin: 6px 0; }
+.params-sub > summary {
+  cursor: pointer;
+  color: var(--ui-accent-default);
+  font-size: var(--ui-text-label);
+  padding: 6px 0;
 }
-/* Primeiro título logo depois do "Mostrar explicações": sem a linha e o vão que
-   separam as seções seguintes. */
-#params-modal .param-help-toggle + .ds-h3 { margin-top: 0; padding-top: 0; border-top: 0; }
-@media (max-width: 760px) {
-  #params-modal .params-body { padding-top: 42px; gap: 6px; }
-  #params-modal .params-body > .muted { margin-bottom: 0; }
+.params-sub[open] { padding-left: 10px; border-left: 2px solid var(--ui-border-default); }
+.params-sub .ds-h3:first-of-type { border-top: 0; padding-top: 0; margin-top: 4px; }
+@media (pointer: coarse) { .params-sub > summary { padding: 12px 0; } }
+/* Peso, força ou bike mudaram e o caminho é o de antes: o convite pra refazer
+   gruda no pé do painel, perto de qualquer campo que a pessoa esteja mexendo. */
+.route-stale {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--ui-layer-inner-actions);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 4px -16px -18px;
+  padding: 10px 16px;
+  background: var(--ui-surface-panel);
+  border-top: 1px solid var(--ui-border-default);
+  font-size: var(--ui-text-label);
+}
+.route-stale[hidden] { display: none; }
+.route-stale span { flex: 1 1 160px; }
+.route-stale button {
+  flex: 0 1 auto;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: var(--ui-radius-control);
+  background: var(--ui-accent-default);
+  color: var(--ui-content-on-color);
+  font: 600 var(--ui-text-label)/1.2 var(--ui-font-text);
+  cursor: pointer;
+}
+@media (pointer: coarse) { .route-stale button { min-height: var(--ui-target-min); } }
+.modal-content:has(.route-stale:not([hidden]))::after { display: none; }
+
+/* Folha larga (tablet em pé): as seções lado a lado, em vez de uma coluna
+   esticada. Com as explicações à vista volta a ser uma coluna. */
+.modal-window[data-pane="sheet"] > .modal-content { container-type: inline-size; }
+@container (min-width: 640px) {
+  .params-body:not(.show-param-help) { grid-template-columns: 1fr 1fr; column-gap: 28px; }
+  .params-body:not(.show-param-help) > :not(.pane-section):not(.param-row) { grid-column: 1 / -1; }
+  .params-body:not(.show-param-help) > .pane-section .ds-h3 { margin-top: 0; padding-top: 0; border-top: 0; }
+  .params-body:not(.show-param-help) > .pane-section + .pane-section { grid-area: 1 / 2; }
+  #params-modal .params-body:not(.show-param-help) > .param-help-toggle { grid-column: 2; }
 }

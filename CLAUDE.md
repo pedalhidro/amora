@@ -1463,8 +1463,9 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
     rota dele sai grossa na cor de destaque e as outras caem pra `ROUTE_DIM`;
     sem foco, passeio de mais de 1 ano esmaece até `ROUTE_AGE_FLOOR` aos 3.
     No desktop a folha do passeio ANCORA à direita (`dockRideSheet`,
-    `body.ride-docked`, `--ride-dock-cover`) e o mapa segue vivo: ela não é um
-    diálogo modal ali (o controlador de a11y a pula).
+    `body.ride-docked`, `--dock-cover`) e o mapa segue vivo: ela não é um
+    diálogo modal ali (o controlador de a11y a pula). A vaga é a mesma dos painéis
+    vivos.
   - **Cenas** (`SCENE_LAYERS` = os presets da tela de início + `rides` e
     `relief`): os quatro botões no alto do painel de camadas chamam
     `applyScene`; tocar na cena ativa a desfaz. Camada nova num preset entra em
@@ -1887,14 +1888,42 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
     do vocabulário): vale pra todos os trechos, inclusive geometria importada,
     pede confirmação acima de `REROUTE_CONFIRM_THRESHOLD` e entra no
     histórico.
-- **Parâmetros do Traçar = janela, não diálogo (v478).** `#params-modal` tem a
-  classe `.modal-window`: sem véu, sem `inert` no fundo, sem prender o Tab
-  (`isBlocking`), z `ui.layer.window` (abaixo dos modais). `placeParamsWindow` a
-  põe embaixo da barra do editor (desktop; arrasta pelo título) ou logo acima dela
-  (celular, `--trace-bar-top`; o perfil some enquanto ela está aberta). Com ela
-  aberta o editor está VIVO: handler de teclado ou de mapa não pode supor o
-  contrário. Sair do editor ou entrar no modo Ver a fecha. As janelas que ela abre
-  (fontes de dados, SUV) seguem modais.
+- **Painéis vivos: ajustar OLHANDO o mapa (v480; `.modal-window`, "Painéis vivos"
+  no app.js).** Ajustes da rota (`#params-modal`, a engrenagem do Traçar),
+  Câmera Topográfica (`#camera-topo-modal`) e Viário OSM (`#viario-modal`, v481)
+  não são diálogos: sem véu, sem `inert`
+  no fundo, sem prender o Tab (`isBlocking`), z `ui.layer.window` (abaixo dos
+  modais). Um conjunto de painéis, dois arranjos — é o tamanho da tela que decide
+  (`placePanes` → `data-pane`, que o CSS só lê):
+  - `dock` (≥ 1000 px, ou janela baixa e larga): na vaga da direita, a mesma da
+    folha do passeio, no lugar da lista. UM por vez; a folha do passeio some
+    embaixo e volta quando ele fecha; abrir um passeio fecha o painel.
+    `syncRightDock` é a fonte única de quanto do mapa a vaga cobre (`--dock-cover`,
+    `_rightDockCover`): controle novo na direita do mapa desconta dela. A lista
+    embaixo da vaga não conta como aberta (`routesSidebarOpen` = à vista): tocar
+    em Passeios fecha quem estiver na frente e a mostra.
+  - `float`: o `dock` depois de "Soltar" ou de arrastar pelo título; "Encaixar"
+    devolve.
+  - `sheet` (o resto): folha de 38vh em cima da barra do editor ou da navegação
+    (`--pane-bottom`; o perfil some no celular). Puxar pra cima = `.is-tall`; pra
+    baixo recolhe, depois fecha.
+  Painel novo: `class="modal modal-window"`, abrir com `openPane(modal)`, fechar
+  com `hidden = true` (um observer desfaz a vaga) — e o conteúdo tem que caber em
+  420 px e numa folha baixa, o que importa primeiro. Com ele aberto o editor está
+  VIVO: handler de teclado ou de mapa não pode supor o contrário. `openPane`
+  traz de volta à vista o traçado que ficou embaixo (`keepTraceInView`, só se
+  estava INTEIRO à vista); enquadre de rascunho usa `paneFitOptions()`.
+  **Com o painel aberto, outra coisa pode mudar os mesmos ajustes** (cena, chip
+  "Camadas da rota", importação): quem os muda por fora chama `syncPaneInputs()`,
+  senão o próximo toque num campo grava de volta os valores velhos.
+- **Peso, força e bike não refazem o caminho sozinhos (v480).** Cada trecho de
+  menor energia guarda com que preços foi roteado (`path.costKey`,
+  `routingCostKey`: só as RAZÕES entre os custos do `readCost` + o limiar de
+  subida). Diferente do de agora → o aviso `#route-stale` oferece "Refazer com
+  estes valores", que refaz só esses, cada um no seu modo. O carimbo viaja no
+  desfazer e no rascunho, como o `mode`; rota salva, link e GPX não o levam: trecho
+  sem carimbo conta como feito com os valores de agora. Propriedade nova que
+  mude o custo por aresta entra na `routingCostKey`.
 - **Menor energia pelo terreno: trecho longo vai por partes (v479).** Até
   `ENERGY_SINGLE_GRID_KM` (20 km), uma grade só de ~30 m (`energyRouteInner`).
   Acima, `energyRouteLong`: um GUIA na área inteira (`energyGuide`, overviews do
@@ -1905,8 +1934,8 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   exato no FABDEM) também barra. Só a área que nem a grade de 16″ comporta
   (~1.000 km de lado) vira reta, com aviso.
 - **Menor energia pelo viário: vias que ficam de fora (v475).** Quatro opções no
-  diálogo dos parâmetros (`#params-modal`, "Vias que a rota evita"; "Restaurar
-  padrões" as desliga; ajuste técnico novo nesse diálogo entra em "Avançado"): sem vias rápidas (motorway/
+  painel Ajustes da rota (`#params-modal`, "Vias que a rota evita"; "Restaurar
+  padrões" as desliga; ajuste técnico novo nesse painel entra em "Avançado"): sem vias rápidas (motorway/
   trunk/primary sem cicloinfra — a regra do Simujaules), sem caminhos a pé
   (path/footway/steps…, menos `bicycle=designated`), sem portões e ruas
   privadas e sem contramão (v476). A soma dos tipos é `traceAvoid` (`phidro:traceAvoid`, fora do
@@ -2031,7 +2060,7 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   `sampleDemPoints` (perfis: resolução cheia, só os tiles com pontos) e
   `loadDemHandleMosaic` (terreno: o overview mais grosso ainda ≤ 1″ — no DEM
   de SP, o IFD2 de ~21 m). **O DEM de SP tem uma moldura de até ~700 m gravada
-  como 0 m, sem nodata declarado** (v480): `openSampaDem` põe `nodata = 0` e
+  como 0 m, sem nodata declarado** (v482): `openSampaDem` põe `nodata = 0` e
   `frame`; o mosaico que encosta na moldura vai inteiro pro FABDEM (nos overviews
   a borda mistura zero com relevo) e o perfil passa de uma fonte pra outra nos
   últimos 300 m (`blendSampaEdge`). Não voltar a ler
