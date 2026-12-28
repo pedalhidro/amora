@@ -1951,17 +1951,16 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
     atualiza os tipos com o OSM de hoje.
   - **Portões são NÓS do OSM**: só esse arquivo os conhece (toda aresta que
     encosta num portão é fechada; numa esquina, só as vias menores). Fora do
-    grafo a opção avisa (`noteAvoidUnknown`), e o acesso particular só vale
-    depois que o `south-america-viario.fgb` for refeito com `access`/`vehicle`
-    (já estão em `VIARIO_COLUMNS`).
+    grafo a opção avisa (`noteAvoidUnknown`), e o acesso particular vem das
+    colunas `access`/`vehicle` do FGB (na América do Sul desde 28/12/2026).
   - **A contramão depende do SENTIDO**, não é tipo de via: vem de `roadOneway`
     (1/-1/0, na ordem em que a via está desenhada), não de `roadClass`. No arquivo
     dos tipos são os bits 3 e 4 de cada aresta (PHVC v2); no worker, uma entrada do
     `xc` por sentido. "Inverter" com a opção ligada roteia de novo os trechos do
-    "pelo viário". Os FGB publicados ainda não têm a coluna `oneway` (já está em
-    `VIARIO_COLUMNS`: entra no próximo build mensal do mundo e quando o viário da
-    América do Sul for refeito); até lá `noteAvoidUnknown` avisa, e some sozinho
-    quando a coluna aparecer.
+    "pelo viário". O `south-america-viario.fgb` tem a coluna `oneway` desde
+    28/12/2026; os do resto do mundo a ganham no próximo build mensal (até lá
+    `noteAvoidUnknown` avisa, e some sozinho quando a coluna aparecer — aí os
+    `title` das duas opções no `index.html`, que dizem onde elas valem, mudam).
   - Sem caminho só pelas permitidas, uma 2ª busca usa o MÍNIMO das outras
     (`AVOID_J_PER_M` no worker = `VIARIO_AVOID_J_PER_M` no app.js) e um aviso diz
     quantos metros (`path.avoidedM`).
