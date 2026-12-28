@@ -776,7 +776,7 @@
   <button type="button" role="menuitem" data-act="lists">＋ Adicionar a listas</button>
   <button type="button" role="menuitem" data-act="unlist">－ Remover de listas</button>
   <button type="button" role="menuitem" data-act="download">⤓ Baixar</button>
-  <button type="button" role="menuitem" data-act="delete" class="danger">🗑 Excluir</button>
+  <button type="button" role="menuitem" data-act="delete" class="danger">🗑 Apagar</button>
 </div>
 
 <!-- Menu do ☰ na barra de seleção (celular) — todas as ações menos compartilhar -->
@@ -785,7 +785,7 @@
   <button type="button" role="menuitem" data-act="lists">＋ Adicionar a listas</button>
   <button type="button" role="menuitem" data-act="unlist">－ Remover de listas</button>
   <button type="button" role="menuitem" data-act="download">⤓ Baixar</button>
-  <button type="button" role="menuitem" data-act="delete" class="danger">🗑 Excluir</button>
+  <button type="button" role="menuitem" data-act="delete" class="danger">🗑 Apagar</button>
 </div>
 
 <!-- Modal: adicionar seleção a listas -->
@@ -827,6 +827,7 @@ import {
   loadScript, loadN3, loadTomSelect,
 } from './lib/utils.js?api=2';
 import { fmtDateShort } from './lib/dates.js';
+import { ask } from './lib/ask.js';
 const $  = (q) => document.querySelector(q);
 const $$ = (q) => Array.from(document.querySelectorAll(q));
 // localStorage com try/catch: com "Bloquear todos os cookies" no Safari o
@@ -2168,7 +2169,7 @@ function wireGallery() {
   // (listas, baixar, excluir) saía sem nada selecionado.
   document.addEventListener('pointerdown', (e) => {
     if (!selected.size && !_forceSelectMode) return;
-    if (e.target.closest('.tile, #selbar, .ctx-menu, .toolbar, #lightbox, .modal, #toast')) return;
+    if (e.target.closest('.tile, #selbar, .ctx-menu, .toolbar, #lightbox, .modal, .ask, #toast')) return;
     clearSelection();
   });
 }
@@ -3164,22 +3165,23 @@ function wireDownloadModal() {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#dl-modal').hidden) closeDownloadModal(); });
 }
 
-// Excluir seleção → POST /delete-image|/delete-video.
+// Apagar seleção → POST /delete-image|/delete-video.
 async function deleteSelected() {
   const recs = selectedRecords();
   if (!recs.length) return;
-  if (!confirm(`Apagar ${recs.length === 1 ? 'esta foto ou vídeo' : `${recs.length} fotos e vídeos`}? Some para todo mundo e não dá para desfazer.`)) return;
+  const what = recs.length > 1 ? `${recs.length} fotos e vídeos` : recs[0].kind === 'image' ? 'esta foto' : 'este vídeo';
+  if (!await ask({ title: `Apagar ${what}?`, text: 'Some para todo mundo, e não dá para desfazer.', confirmLabel: 'Apagar', danger: true })) return;
   let done = 0, fail = 0;
   for (const r of recs) {
     const url = r.kind === 'image' ? `./delete-image/${r.phash}` : `./delete-video/${r.vhash}`;
     try { const resp = await fetch(url, { method: 'POST' }); if (!resp.ok) fail++; }
     catch (_) { fail++; }
     done++;
-    toast(`Excluindo ${done}/${recs.length}…`);
+    toast(`Apagando ${done} de ${recs.length}…`);
   }
   selected.clear();
   await refresh();
-  if (fail) showError(`${fail} exclusão(ões) falharam.`);
+  if (fail) showError(fail === recs.length ? 'Não deu para apagar. Tente de novo daqui a pouco.' : `Não deu para apagar ${fail} de ${recs.length}. Tente de novo daqui a pouco.`);
 }
 
 // ── Refresh após mutação: recarrega dados, re-roda consulta, avisa o mapa ─────

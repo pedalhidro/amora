@@ -131,6 +131,7 @@ import {
   fmtDateTime, parseDuration, attachDateTimePicker, localizeFilePicker,
 } from './lib/utils.js?api=2';
 import { fmtDateShort } from './lib/dates.js';
+import { ask } from './lib/ask.js';
 // ═══════════════════════ [pure] lógica de TTL (sem DOM) ═══════════════════
 // Mesmo dialeto do upload_tour.html. O save usa mode=patch: o documento só
 // afirma os campos que MUDARAM (mais `a ph:Tour` pra identificar o alvo) e
@@ -541,7 +542,7 @@ function refreshToolbar() {
   btn.disabled = dirtyN === 0;
   const missingN = tours.filter(t => missingOf(t).length).length;
   $('#stats').textContent =
-    `${tours.length} passeios · ${missingN} com campo(s) faltando`;
+    `${tours.length} passeios · ${missingN} com algo faltando`;
   for (const k of Object.keys(FIELD_PREDS)) {
     const n = tours.filter(t => missingOf(t).includes(k)).length;
     const span = $(`#chip-count-${k}`);
@@ -571,9 +572,13 @@ function buildChips() {
     chips.appendChild(lab);
   }
   $('#show-all').addEventListener('change', applyFilter);
-  $('#reload').addEventListener('click', () => {
+  $('#reload').addEventListener('click', async () => {
     const n = tours.filter(isDirty).length;
-    if (n && !confirm(`${n} passeio(s) com alterações não salvas — recarregar descarta tudo. Recarregar mesmo assim?`)) return;
+    if (n && !await ask({
+      title: 'Recarregar sem salvar?',
+      text: n === 1 ? 'Um passeio tem mudanças que ainda não foram salvas.' : `${n} passeios têm mudanças que ainda não foram salvas.`,
+      confirmLabel: 'Recarregar', danger: true,
+    })) return;
     location.reload();
   });
   $('#save-all').addEventListener('click', async () => {

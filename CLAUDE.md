@@ -1518,7 +1518,9 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
     (Promise<boolean>), nunca `confirm()`/`alert()`: o título diz o que
     acontece, o botão leva o verbo. Sobraram só os dois `window.confirm` de
     `confirmFormClose`/`confirmFormNavigate`, síncronos por contrato com os
-    closers. Erro que a pessoa precisa ver é `showToast(msg, ms, 'problem')`.
+    closers. Nas páginas fora do mapa o par é o `ask()` de `lib/ask.js` (os
+    mesmos campos; `cancelLabel: null` = só um aviso): `confirm()` nelas, só nas
+    perguntas síncronas de sair no meio (`subir`, `upload_tour`). Erro que a pessoa precisa ver é `showToast(msg, ms, 'problem')`.
   - **Avisos:** `showToast(msg, ms, kind)` com `done`/`working`/`problem`
     (`toastKind` adivinha pelo texto quando não vem). Falha de carga é
     `failToast('o que', err)` e falha de ação é `problemToast('apagar a

@@ -381,7 +381,7 @@
         <small id="catalogStatus">Carregando catálogo…</small>
         <div id="notices" role="status" aria-live="polite" style="margin: .5rem 0;"></div>
         <div style="margin-top: .5rem">
-          <button type="button" id="clearAll" disabled>Limpar todos os cards</button>
+          <button type="button" id="clearAll" disabled>Limpar a lista</button>
         </div>
       </div>
     </div>
@@ -465,6 +465,7 @@ import {
   tryExtractVideoCreationDate, tryExtractVideoGps, videoFirstFrameBlob
 } from './lib/media-pipeline.js?api=4';
 import { fmtDateShort } from './lib/dates.js';
+import { ask } from './lib/ask.js';
 // Helpers comuns das páginas (?api=N: idem).
 import {
   escapeHtml, turtleEscape, TTL_PREFIXES, slugifyList, randPersonSlug, IS_IOS,
@@ -2579,11 +2580,11 @@ async function handlePickedFiles(files) {
     // Tela acesa enquanto lê (antes só com > 5 arquivos — mas 1 vídeo longo
     // já leva o bastante pro iPhone bloquear no meio do vHash).
     await withWakeLock(processBatch);
-    const parts = [`+${tally.ok} card(s)`];
-    if (tally.duplicate)             parts.push(`<span class="warn">${tally.duplicate} duplicado(s)</span>`);
+    const parts = [!tally.ok ? 'nenhum arquivo novo' : tally.ok === 1 ? '1 arquivo entrou na lista' : `${tally.ok} arquivos entraram na lista`];
+    if (tally.duplicate)             parts.push(`<span class="warn">${tally.duplicate} já no acervo ou na lista</span>`);
     const errs = tally['decode-error'] + tally['heic-unavailable'] + tally['heic-convert-failed'] + tally['vhash-failed'];
     if (errs)                        parts.push(`<span class="err">${errs} com erro</span>`);
-    parts.push(`(total: ${cards.length}).`);
+    if (cards.length > tally.ok) parts.push(`${cards.length} ao todo`);
     $('#filesStatus').innerHTML = parts.join(' · ');
     refreshGenerateButtons();
   } finally {
@@ -2616,8 +2617,13 @@ function clearAllCards() {
 }
 
 // Botão "Limpar todos os cards"
-$('#clearAll').addEventListener('click', () => {
-  if (cards.length && !confirm(`Remover todos os ${cards.length} card(s)?`)) return;
+$('#clearAll').addEventListener('click', async () => {
+  const n = cards.length;
+  if (n && !await ask({
+    title: n === 1 ? 'Tirar da lista o arquivo escolhido?' : `Tirar da lista os ${n} arquivos escolhidos?`,
+    text: 'O que já foi enviado continua no acervo; o resto precisa ser escolhido de novo.',
+    confirmLabel: 'Tirar da lista', danger: true,
+  })) return;
   clearAllCards();
 });
 
@@ -3150,9 +3156,9 @@ async function uploadAll() {
       await Promise.all(workers);
       const left = cards.filter((c) => !c.uploaded).length;
       setUploadAllStatus(
-        `<span class="ok">${ok} enviada(s)</span>` +
+        `<span class="ok">${ok} ${ok === 1 ? 'enviada' : 'enviadas'}</span>` +
         (fail ? ` · <span class="err">${fail} com erro</span>` : '') +
-        (_batchStop && left ? ` · <span class="warn">envio pausado (a janela foi fechada) — ${left} pendente(s); toque em “Enviar todas” pra continuar</span>` : ''),
+        (_batchStop && left ? ` · <span class="warn">envio pausado (a janela foi fechada): ${left === 1 ? 'falta 1' : `faltam ${left}`}. Toque em “Enviar todas” para continuar</span>` : ''),
       );
       // Todas enviadas sem erro (e nenhum card pendente restante) → modal azul.
       const allDone = fail === 0 && cards.every(c => c.uploaded);
@@ -3379,7 +3385,8 @@ async function openMapPicker(initLat, initLon, onConfirm, opts = {}) {
     // Leaflet às vezes calcula o tamanho antes do modal estar visível.
     setTimeout(() => _picker.map.invalidateSize(), 50);
   } catch (e) {
-    alert(`Não foi possível abrir o mapa: ${e.message}`);
+    console.warn('[envio] mapa de posição:', e);
+    ask({ title: 'O mapa não abriu', text: 'Veja se há conexão e toque de novo em Posicionar no mapa.', confirmLabel: 'Entendi', cancelLabel: null });
   }
 }
 

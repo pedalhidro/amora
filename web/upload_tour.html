@@ -383,6 +383,7 @@ import {
   escapeHtml, turtleEscape, TTL_PREFIXES, randPersonSlug, setupEmbeddedPage,
   loadN3, loadTomSelect, fmtDateTime, parseDuration, attachDateTimePicker, localizeFilePicker,
 } from './lib/utils.js?api=2';
+import { ask } from './lib/ask.js';
 const $  = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
@@ -1453,7 +1454,11 @@ async function prefillFromId(tourId) {
   delBtn.hidden = false;
   delBtn.addEventListener('click', async () => {
     if (formBusy) return;
-    if (!confirm(`Apagar este passeio para todo mundo?\n\nSomem a página dele, a rota no mapa e a arte do anúncio. As fotos continuam no acervo. Não dá para desfazer.`)) return;
+    if (!await ask({
+      title: 'Apagar este passeio para todo mundo?',
+      text: 'Somem a página dele, a rota no mapa e a arte do anúncio. As fotos continuam no acervo. Não dá para desfazer.',
+      confirmLabel: 'Apagar', danger: true,
+    }) || formBusy) return;
     delBtn.disabled = true;
     const orig = delBtn.textContent;
     delBtn.textContent = 'Apagando…';
@@ -1643,8 +1648,8 @@ function showDraftNotice(d, serverChanged) {
     (serverChanged ? ' Atenção: o passeio mudou no servidor depois deste rascunho — confira antes de salvar.' : '') +
     ' <button type="button" class="linkish" id="discard-draft">descartar rascunho</button>';
   box.hidden = false;
-  $('#discard-draft').addEventListener('click', () => {
-    if (!confirm('Descartar o rascunho e voltar ao estado salvo do passeio?')) return;
+  $('#discard-draft').addEventListener('click', async () => {
+    if (!await ask({ title: 'Descartar o rascunho?', text: 'O formulário volta ao que está salvo do passeio.', confirmLabel: 'Descartar', danger: true })) return;
     clearDraft();
     $('#t-announcement').value = '';
     announcePicker?.sync();

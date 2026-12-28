@@ -32,3 +32,14 @@ test('page.css não mexe no tamanho do html (os formulários medem em rem)', () 
   const css = read('lib/page.css').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.doesNotMatch(css, /(^|[\s,}])html\b/);
 });
+
+test('as páginas perguntam pelo lib/ask.js: nada de alert(), e confirm() só ao sair no meio', () => {
+  const leaving = /fechar mesmo assim|sair desta página|\bsair\b|BUSY_LEAVE_MSG|mesmo assim\?|Voltar ao censo/i;
+  for (const name of [...PAGES, 'imagens']) {
+    const html = read(`${name}.html`).replace(/^\s*\/\/.*$/gm, '');
+    assert.doesNotMatch(html, /[^\w.]alert\(/, `${name}.html usa alert()`);
+    for (const m of html.matchAll(/[^\w.]confirm\((?!\))[^\n]*/g)) assert.match(m[0], leaving, `${name}.html: ${m[0].slice(0, 90)}`);
+    if (/\bask\(\{/.test(html)) assert.ok(html.includes("import { ask } from './lib/ask.js';"), `${name}.html chama ask() sem importar`);
+  }
+  assert.ok(read('sw.js').includes("'./lib/ask.js'"), 'ask.js fora do PAGE_ASSETS');
+});

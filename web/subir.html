@@ -301,6 +301,7 @@ import {
   escapeHtml, turtleEscape, TTL_PREFIXES, slugifyList, randPersonSlug, IS_IOS,
   EMBEDDED, setupEmbeddedPage, loadN3, heic2anyReady,
 } from './lib/utils.js?api=1';
+import { ask } from './lib/ask.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -985,7 +986,7 @@ function renderActs(item) {
     // galeria: edição no formulário completo (?edit=<iri>, aqui num overlay),
     // exclusão via POST /delete-image|/delete-video (apaga triples E arquivos).
     const edit = mk('✎', 'Editar (formulário completo)');
-    const del = mk('🗑', 'Excluir', 'danger');
+    const del = mk('🗑', 'Apagar', 'danger');
     edit.addEventListener('click', () => openEditor(item));
     del.addEventListener('click', () => deleteItem(item, edit, del));
     if (item.partial && item.fullState === 'err') {
@@ -1294,7 +1295,7 @@ function renderFull() {
 }
 
 async function deleteItem(item, edit, del) {
-  if (!confirm(`Excluir ${item.name} do acervo? Isso remove arquivos e triples e não pode ser desfeito.`)) return;
+  if (!await ask({ title: `Apagar ${item.kind === 'video' ? 'este vídeo' : 'esta foto'}?`, text: `${item.name} some para todo mundo, e não dá para desfazer.`, confirmLabel: 'Apagar', danger: true })) return;
   edit.disabled = del.disabled = true;
   const url = item.kind === 'video' ? `./delete-video/${item.phash}` : `./delete-image/${item.phash}`;
   try {
@@ -1302,7 +1303,8 @@ async function deleteItem(item, edit, del) {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
   } catch (e) {
     edit.disabled = del.disabled = false;
-    $('.st', item.li).innerHTML = `exclusão falhou: ${escapeHtml(e.message)}`;
+    console.warn('subir: apagar falhou —', e);
+    $('.st', item.li).textContent = 'não deu para apagar: tente de novo';
     return;
   }
   // Some das listas de dedup: pode ser reenviada nesta mesma sessão.
@@ -1314,7 +1316,7 @@ async function deleteItem(item, edit, del) {
   }
   item.accepted = false;
   dropFull(item);
-  setState(item, 'deleted', 'excluída');
+  setState(item, 'deleted', item.kind === 'video' ? 'apagado' : 'apagada');
   renderFull();
   notifyParent(item.kind === 'video' ? 'delete-video' : 'delete-image', item.phash);
   const si = sentItems.indexOf(item); if (si >= 0) sentItems.splice(si, 1);

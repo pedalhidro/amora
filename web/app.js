@@ -5471,7 +5471,7 @@ function _photoDetailRows(ph) {
     rows.push(['Autoria', personLinks(ph.authors, ph.authorIris || [])]);
   }
   if (ph.providers && ph.providers.length) {
-    rows.push(['Quem subiu', personLinks(ph.providers, ph.providerIris || [])]);
+    rows.push(['Quem enviou', personLinks(ph.providers, ph.providerIris || [])]);
   }
   if (ph.lists && ph.lists.length) {
     const names = ph.lists.map((l) => escapeHtml(listCatalog.get(l)?.name || l.split(/[/#]/).pop()));
