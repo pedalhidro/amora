@@ -971,65 +971,6 @@ body.modal-open { overflow: hidden; }
   /* Sem a barra em cima, os controles do mapa é que desviam do relógio/notch. */
   .leaflet-top { padding-top: env(safe-area-inset-top, 0px); }
 
-  /* Trace controls panel no mobile: ocupa toda a largura disponível, ancorado
-     no rodapé do mapa (pra não brigar com os controles de zoom e o toggle do
-     cabeçalho no canto sup. esq.). O `.trace-break` (flex-basis 100%) força
-     uma quebra de linha; com a ordem atual no HTML (undo/redo/seletor de
-     roteamento, ⚙, ⤓🗺︎, break, métricas), os botões ocupam a 1ª linha e
-     a faixa de métricas fica embaixo.
-     `body` no seletor sobe a especificidade pra ganhar do `.trace-controls`
-     base (que vem depois neste arquivo). */
-  body .trace-controls {
-    left: 6px;
-    right: 6px;
-    top: auto;
-    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
-    flex-wrap: wrap;
-    max-width: none;
-    padding: 6px;
-    gap: 3px;
-  }
-  body .trace-controls > *:not(.trace-readout):not(.trace-profile):not(.trace-toggle):not(.trace-info) { flex-shrink: 0; }
-  /* Seletor de roteamento: único item que cresce, preenchendo o espaço que
-     sobra na 1ª linha (até o botão Ver) sem quebrar a linha — os outros itens
-     têm flex-shrink:0 (tamanho fixo), então o crescimento só consome espaço
-     ocioso, nunca empurra os outros. */
-  body .trace-controls .trace-toggle { flex: 1 1 0%; min-width: 0; }
-  body .trace-controls .trace-break {
-    display: block;
-    flex-basis: 100%;
-    width: 100%;
-    height: 0;
-    margin: 0;
-    padding: 0;
-  }
-  .trace-controls button {
-    min-height: 28px;
-    padding: 3px 6px;
-    font-size: var(--ui-text-small);
-  }
-  .trace-controls .trace-toggle { padding: 0 2px; }
-  /* Preenche a largura do próprio .trace-toggle (que agora cresce pra ocupar
-     o espaço ocioso da linha — ver regra acima); o texto da opção trunca com
-     reticências quando não cabe. */
-  .trace-controls .trace-toggle select {
-    font-size: var(--ui-text-small);
-    padding: 2px 4px;
-    width: 100%;
-    max-width: none;
-    text-overflow: ellipsis;
-  }
-  .trace-toggle {
-    border-left: none !important;
-    margin-left: 0;
-    padding-left: 4px;
-  }
-  .trace-metrics {
-    font-size: var(--ui-text-small);
-    padding: 0;
-  }
-  .trace-metrics { border-left: none; padding-left: 0; flex: 1 1 0; min-width: 0; text-align: center; }
-
   /* Layer panel no mobile: bottom-sheet em vez do controle topright nativo
      do Leaflet. Quando `body.layers-hidden` está presente, fica fora da tela
      via transform; sem ela, sobe pra ocupar até 40vh.
@@ -1717,93 +1658,9 @@ body.drawing .draft-line:active { cursor: grabbing; }
 
 #map { position: relative; } /* anchor for floating trace controls */
 
-.trace-controls {
-  position: absolute;
-  top: 10px;
-  left: 56px; /* clear of Leaflet zoom controls */
-  z-index: var(--ui-layer-map-control);
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 6px;
-  background: var(--ui-surface-panel);
-  border: 1px solid var(--ui-border-default);
-  border-radius: 7px;
-  box-shadow: var(--ui-shadow-elevated);
-  font-size: var(--ui-text-small);
-  max-width: calc(100vw - 280px); /* leave room for the layer panel */
-}
-.trace-controls[hidden] { display: none; }
-.trace-controls .trace-break { display: none; }
-.trace-controls button {
-  background: var(--ui-surface-control);
-  color: var(--ui-content-primary);
-  border: 1px solid var(--ui-border-default);
-  border-radius: 4px;
-  padding: 3px 8px;
-  font-size: var(--ui-text-small);
-  font-weight: 600;
-  cursor: pointer;
-}
-.trace-controls button:hover:not(:disabled) {
-  background: var(--ui-state-hover);
-  border-color: var(--ui-accent-default);
-}
-.trace-controls button:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-.trace-controls .trace-save {
-  border-color: var(--ui-status-ok-border);
-  color: var(--ui-status-ok);
-}
-.trace-controls .trace-save:hover {
-  background: var(--ui-status-ok-tint);
-  border-color: var(--ui-status-ok-border-hover);
-}
-/* "Ver" (modo visualização): tom azul, irmão do Salvar verde. */
-.trace-controls .trace-view {
-  border-color: var(--ui-action-view-border);
-  color: var(--ui-action-view);
-}
-.trace-controls .trace-view:hover {
-  background: var(--ui-state-hover);
-  border-color: var(--ui-accent-default);
-}
-/* ── Barra de edição (#trace-controls): ajustes por modo de dispositivo ──── */
-/* Celular RETRATO: só ícones (sem rótulos Carregar/Salvar/Ver) + botões
-   centralizados. As métricas já caem na 2ª linha pelo .trace-break do bloco
-   mobile (max-width:760). */
-@media (orientation: portrait) and (max-width: 600px) {
-  .trace-controls .tb-label { display: none; }
-  body .trace-controls { justify-content: center; }
-  /* Seletor de modo numa linha própria, no topo da barra: espremido entre os
-     botões ele virava "Menor…" pros DOIS modos de energia (e só a setinha a
-     320 px). Os botões dividem a linha de baixo por igual, com alvo de 40 px. */
-  body #trace-controls > .trace-toggle { order: -1; flex: 1 1 100%; }
-  body #trace-controls > button { flex: 1 1 0; min-width: 0; min-height: 40px; padding: 2px 0; font-size: 15px; }
-  body #trace-controls > .trace-info-btn { flex: 0 0 40px; }
-}
-/* Celular PAISAGEM (altura baixa): só ícones + TUDO numa linha só (botões +
-   métricas juntos) — sem a quebra que joga as métricas pra baixo. */
-@media (orientation: landscape) and (max-height: 500px) {
-  .trace-controls .tb-label { display: none; }
-  body .trace-controls { flex-wrap: nowrap; justify-content: center; }
-  body .trace-controls .trace-break { display: none; }
-}
-/* Celular PAISAGEM no toque: com o seletor legível (16 px) e alvos de 36 px
-   a barra não cabe numa linha — as métricas descem pra 2ª. O painel de
-   camadas some no editor, então a barra pode usar quase a largura toda. */
-@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
-  /* left: livra a coluna de controles do Leaflet, que cobria o Desfazer. */
-  body .trace-controls { flex-wrap: wrap; left: 62px; max-width: calc(100vw - 120px); }
-  body .trace-controls .trace-break { display: block; flex-basis: 100%; height: 0; }
-  .trace-controls button { min-height: 36px; min-width: 36px; }
-  body .trace-controls .trace-metrics { flex: 1 1 0; min-width: 0; }
-}
-/* ⓘ da barra: legenda dos botões/gestos + detalhamento da simulação (antes
-   só em `title`, que o toque nunca mostra). Abre pra baixo no desktop (barra
-   no topo) e pra cima no celular (barra no rodapé). */
+/* O painel que abre da barra do Traçar: como usar o editor, ou os números da rota.
+   Abre pra baixo no desktop (barra no topo) e pra cima no celular (barra no
+   rodapé). O resto da barra: "Barra do Traçar", mais abaixo. */
 .trace-info {
   position: absolute;
   left: 0;
@@ -1825,7 +1682,7 @@ body.drawing .draft-line:active { cursor: grabbing; }
 @media (max-width: 760px) {
   /* left: livra a coluna de controles do Leaflet (zoom, localizar, 🔍), que
      pinta por cima de tudo que tem o mesmo z-index. */
-  body .trace-controls .trace-info { top: auto; bottom: calc(100% + 6px); left: 46px; max-height: 52vh; }
+  .trace-controls .trace-info { top: auto; bottom: calc(100% + 6px); left: 46px; max-height: 52vh; }
 }
 .trace-info-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
 .trace-info .trace-info-close { min-width: 36px; min-height: 36px; }
@@ -1834,14 +1691,6 @@ body.drawing .draft-line:active { cursor: grabbing; }
 .trace-legend dd { margin: 0; color: var(--ui-content-muted); }
 .trace-info-sub { margin: 10px 0 4px; font-weight: 600; }
 .trace-metrics-detail { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: var(--ui-text-small); color: var(--ui-content-primary); }
-/* iPad RETRATO: mantém os rótulos, mas joga as MÉTRICAS pra 2ª linha (na 1ª
-   linha elas estouravam a barra). */
-@media (orientation: portrait) and (min-width: 601px) and (max-width: 1024px) {
-  .trace-controls { flex-wrap: wrap; max-width: calc(100vw - 160px); }
-  .trace-controls .trace-break {
-    display: block; flex-basis: 100%; width: 100%; height: 0; margin: 0; padding: 0;
-  }
-}
 /* Modo visualização ("Ver"): some com os pontos e rótulos do traçado. */
 body.trace-preview .trackpoint-marker,
 body.trace-preview .tp-label { display: none !important; }
@@ -1955,57 +1804,6 @@ body.trace-preview .tp-label { display: none !important; }
   cursor: pointer;
 }
 .geo-search-popup button:hover {
-  background: var(--ui-state-hover);
-  border-color: var(--ui-accent-default);
-}
-.trace-metrics {
-  color: var(--ui-content-primary);
-  font-variant-numeric: tabular-nums;
-  padding: 0 3px;
-  font-size: var(--ui-text-small);
-  border-left: 1px solid var(--ui-border-default);
-  padding-left: 8px;
-}
-.trace-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: var(--ui-text-small);
-  color: var(--ui-content-muted);
-  cursor: pointer;
-  user-select: none;
-  padding: 0 4px;
-  border-left: 1px solid var(--ui-border-default);
-  margin-left: 2px;
-  padding-left: 8px;
-}
-.trace-toggle input[type="checkbox"] { accent-color: var(--ui-accent-default); }
-.trace-toggle:hover { color: var(--ui-content-primary); }
-.trace-toggle select {
-  background: var(--ui-surface-control);
-  color: var(--ui-content-primary);
-  border: 1px solid var(--ui-border-default);
-  border-radius: 4px;
-  padding: 3px 6px;
-  font: inherit;
-  font-size: var(--ui-text-small);
-}
-/* No toque, 8 px era ilegível (e < 16 px faz o iOS dar zoom ao focar). */
-@media (pointer: coarse) {
-  .trace-toggle select { font-size: 16px; min-height: 36px; }
-}
-
-.params-btn {
-  background: var(--ui-surface-control);
-  color: var(--ui-content-muted);
-  border: 1px solid var(--ui-border-default);
-  border-radius: 5px;
-  padding: 5px 10px;
-  font-size: var(--ui-text-small);
-  cursor: pointer;
-}
-.params-btn:hover {
-  color: var(--ui-content-primary);
   background: var(--ui-state-hover);
   border-color: var(--ui-accent-default);
 }
@@ -4152,8 +3950,9 @@ code, kbd, .data, .trace-metrics, .range-value, .route-number.sidebar-badge,
 .action-menu-item small { font-weight: 400; font-size: var(--ui-text-small); color: var(--ui-content-muted); }
 .action-menu-item:focus-visible { outline: 2px solid var(--ui-accent-default); outline-offset: -2px; }
 .action-menu-item.is-danger, .action-menu-item.is-danger .icon { color: var(--ui-status-error); }
+.action-menu-item:disabled { opacity: 0.4; cursor: default; }
 @media (hover: hover) {
-  .action-menu-item:hover { background: var(--ui-state-hover); }
+  .action-menu-item:hover:enabled { background: var(--ui-state-hover); }
 }
 /* A grade da folha não pode crescer com o conteúdo (a fila de ações e a arte
    empurravam a coluna pra fora da folha no celular). */
@@ -4220,33 +4019,112 @@ body.poster-mode .scene-chip { display: none; }
   body.drawing .scene-chip { top: calc(12px + env(safe-area-inset-top, 0px)); bottom: auto; }
 }
 
-/* ═══ v451 — editor de traçado: leitura, perfil, legenda, salvar ═════════════ */
-/* A barra tem sempre três andares: botões; os três números (+ a linha de
-   estado, que é onde "Lendo o relevo…" aparece em vez de um aviso flutuante);
-   o perfil de elevação. */
-.trace-controls { flex-wrap: wrap; }
-.trace-controls .trace-break { display: block; flex-basis: 100%; width: 100%; height: 0; margin: 0; padding: 0; }
-.trace-readout { flex: 1 1 100%; min-width: 0; display: flex; align-items: center; gap: 10px; }
-body .trace-controls .trace-metrics {
+/* ═══ Barra do Traçar ════════════════════════════════════════════════════════ */
+/* Um cartão de três andares: ferramentas; os três números (+ a linha de estado,
+   que é onde "Lendo o relevo…" aparece em vez de um aviso flutuante); o perfil de
+   elevação. No alto do mapa em tela larga, no pé no celular. */
+.trace-controls {
+  position: absolute;
+  top: 10px;
+  left: 56px;   /* ao lado da coluna do zoom */
+  z-index: var(--ui-layer-map-control);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 540px;
+  max-width: calc(100% - 126px);   /* sobra o botão de camadas, no outro canto */
+  padding: 6px;
+  background: var(--ui-surface-panel);
+  border: 1px solid var(--ui-border-default);
+  border-radius: 7px;
+  box-shadow: var(--ui-shadow-elevated);
+  font-size: var(--ui-text-label);
+}
+.trace-controls[hidden] { display: none; }
+.trace-controls button {
+  background: var(--ui-surface-control);
+  color: var(--ui-content-primary);
+  border: 1px solid var(--ui-border-default);
+  border-radius: 4px;
+  font-size: var(--ui-text-label);
+  font-weight: 600;
+  cursor: pointer;
+}
+.trace-controls button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* 1º andar. O nome do modo ocupa a sobra; os rótulos e o nome inteiro só entram
+   quando cabem todos (senão os dois modos de energia ficavam "Menor energia p…"). */
+.trace-tools { display: flex; align-items: center; gap: 4px; container-type: inline-size; }
+.trace-tools > button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0 7px;
+}
+.trace-tools .icon { width: 18px; height: 18px; }
+.trace-tools .tb-label, .trace-mode-full { display: none; }
+.trace-controls .trace-save { border-color: var(--ui-status-ok-border); color: var(--ui-status-ok); }
+.trace-mode {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 34px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  padding: 0 6px;
+  border: 1px solid var(--ui-border-default);
+  border-radius: 4px;
+  background: var(--ui-surface-control);
+  cursor: pointer;
+}
+.trace-mode span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.trace-mode .icon { width: 13px; height: 13px; color: var(--ui-content-muted); }
+/* O seletor de verdade, transparente por cima (16 px: menos que isso o iOS dá zoom). */
+.trace-mode select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  font-size: 16px;
+  cursor: pointer;
+}
+.trace-mode:has(select:focus-visible) { outline: 2px solid var(--ui-accent-default); outline-offset: 1px; }
+@container (min-width: 520px) {
+  .trace-tools .tb-label, .trace-mode-full { display: inline; }
+  .trace-mode-short { display: none; }
+  .trace-mode { padding: 0 9px; }
+  .trace-tools > :is(#params-btn, .trace-save) { padding: 0 10px; }
+}
+/* Celular de 320 px: sem nada a refazer, o Refazer cede o lugar ao nome do modo. */
+@container (max-width: 316px) {
+  #trace-redo:disabled { display: none; }
+}
+
+/* 2º andar */
+.trace-readout { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.trace-controls .trace-metrics {
   flex: 0 1 auto;
   min-width: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 2px 14px;
+  gap: 0 14px;
   background: none;
   border: 0;
   border-radius: var(--ui-radius-control);
-  padding: 4px 6px;
-  min-height: 32px;
+  padding: 2px 6px;
+  min-height: 34px;
   font-family: var(--ui-font-text);
-  font-size: var(--ui-text-label);
   font-weight: 400;
-  color: var(--ui-content-primary);
   text-align: left;
-  cursor: pointer;
 }
-body .trace-controls .trace-metrics:hover { background: var(--ui-state-hover); border: 0; }
 .trace-metrics .tm-num { white-space: nowrap; }
 .trace-metrics .tm-num b {
   font-family: var(--ui-font-data);
@@ -4281,8 +4159,25 @@ body .trace-controls .trace-metrics:hover { background: var(--ui-state-hover); b
   border-top-color: var(--ui-accent-default);
   animation: spin 0.9s linear infinite;
 }
+@media (prefers-reduced-motion: reduce) { .trace-status::before { animation: none; } }
+/* No fim da linha dos números: carregar uma rota (só com a barra vazia) e
+   recolher/mostrar o perfil. */
+.trace-controls :is(.trace-load, .trace-profile-btn) {
+  flex: none;
+  margin-left: auto;
+  min-width: 34px;
+  min-height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.trace-controls .trace-load { padding: 0 10px; }
+.trace-controls :is(.trace-load, .trace-profile-btn)[hidden] { display: none; }
+
+/* 3º andar */
 .trace-profile {
-  flex: 1 1 100%;
   position: relative;
   height: 44px;
   border-radius: var(--ui-radius-small);
@@ -4292,20 +4187,6 @@ body .trace-controls .trace-metrics:hover { background: var(--ui-state-hover); b
   cursor: crosshair;
 }
 .trace-profile[hidden] { display: none; }
-/* Recolhe/mostra o perfil: no fim da linha dos números. */
-.trace-controls .trace-profile-btn {
-  flex: 0 0 auto;
-  margin-left: auto;
-  min-width: 32px;
-  min-height: 32px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-.trace-controls .trace-profile-btn[hidden] { display: none; }
-@media (pointer: coarse) {
-  .trace-controls .trace-profile-btn { min-width: var(--ui-target-min); min-height: 36px; }
-}
 .trace-profile canvas { display: block; width: 100%; height: 100%; }
 .trace-profile::after {
   content: '';
@@ -4338,18 +4219,45 @@ body .trace-controls .trace-metrics:hover { background: var(--ui-state-hover); b
   transform: translateX(-50%);
 }
 .draft-sweep { pointer-events: none; }
-@media (prefers-reduced-motion: reduce) { .trace-status::before { animation: none; } }
-/* Paisagem baixa (celular deitado): não há altura pro perfil nem pra frase. */
-@media (orientation: landscape) and (max-height: 500px) {
-  .trace-profile, .trace-controls .trace-profile-btn, .trace-metrics .tm-car { display: none; }
+
+/* Só com mouse: no iOS o :hover gruda no botão tocado. */
+@media (hover: hover) {
+  .trace-controls button:hover:enabled, .trace-mode:hover {
+    background: var(--ui-state-hover);
+    border-color: var(--ui-accent-default);
+  }
+  .trace-controls .trace-save:hover { background: var(--ui-status-ok-tint); border-color: var(--ui-status-ok-border-hover); }
 }
+/* No toque: alvos de dedo, e a coluna do zoom é mais larga. */
 @media (pointer: coarse) {
-  body .trace-controls .trace-metrics { min-height: var(--ui-target-min); }
+  .trace-controls { left: 64px; width: 580px; max-width: calc(100% - 134px); }
+  .trace-tools > button, .trace-mode,
+  .trace-controls :is(.trace-metrics, .trace-load, .trace-profile-btn, .trace-info-close) { min-height: var(--ui-target-min); }
+  .trace-tools > button, .trace-controls :is(.trace-profile-btn, .trace-info-close) { min-width: var(--ui-target-min); }
   .trace-profile { height: 52px; }
 }
+/* Celular: a largura toda, no pé do mapa. */
 @media (max-width: 760px) {
-  body .trace-controls .trace-metrics { justify-content: flex-start; text-align: left; }
+  .trace-controls {
+    top: auto;
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    left: 6px;
+    right: 6px;
+    width: auto;
+    max-width: none;
+  }
 }
+/* Celular deitado: não há altura pro perfil nem pra frase do carro, e os números
+   dividem a linha com as ferramentas. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .trace-controls { flex-flow: row wrap; align-items: center; gap: 4px 10px; }
+  .trace-tools { flex: 1 1 330px; }
+  .trace-readout { flex: 1 1 270px; }
+  .trace-profile, .trace-controls .trace-profile-btn, .trace-metrics .tm-car { display: none; }
+}
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 761px) { .trace-controls { width: 720px; } }
+/* Fotos fora do mapa enquanto se traça: a linha da camada segue marcada, e diz. */
+body.trace-no-media .layer-row[data-id="photos"] > label > span::after { content: " · fora do Traçar"; }
 
 /* ⓘ e os números: o mesmo painel, duas leituras. */
 .trace-info { font-size: var(--ui-text-label); padding: 10px 12px; }
@@ -4728,7 +4636,7 @@ body.pane-sheet .creditos-bar { display: none; }
 body:is(.pane-docked, .pane-sheet) #route-modal { visibility: hidden; }
 @media (min-width: 761px) {
   /* A barra do editor e os botões da direita cabem no que sobra do mapa. */
-  body.pane-docked .trace-controls { max-width: calc(100% - var(--dock-cover, 0px) - 126px); }
+  body:is(.ride-docked, .pane-docked) .trace-controls { max-width: calc(100% - var(--dock-cover, 0px) - 134px); }
 }
 
 /* ── Miolo dos Ajustes da rota ── */

@@ -3459,6 +3459,12 @@ let photosLoading  = null;
 // senão uma carga lenta em voo sobrescreveria dados mais novos ao terminar.
 let photosFetchSeq = 0;
 let photosVisible  = false;
+// Com o Traçar aberto as fotos e os vídeos saem do mapa: o toque numa bolinha
+// abria a foto em vez de pôr um ponto. O checkbox da camada não muda (a escolha é
+// da pessoa); quem as quer de volta usa "Mostrar as fotos", no ⋯ da barra. Mora
+// aqui, e não com o editor, porque o boot passa pelo applyPhotoVisibility antes de
+// o módulo chegar lá.
+let mediaOffForTrace = false;
 let photosOpacity  = 1;
 // Quando setado ({date, label}), só as fotos daquele pedal ficam visíveis.
 let photoRideFilter = null;
@@ -4803,7 +4809,7 @@ function ghostShouldSuspend() {
   // Créditos públicos esgotados: os clipes saem do bucket, e cada troca de
   // clipe é download pago. O fantasma fica suspenso e o applyPool o reconcilia
   // quando o nível muda (a Animação dos marcadores, local, segue).
-  return poolEmpty || _otherMediaPlaying.size > 0 || mapCoveredByModal();
+  return poolEmpty || mediaOffForTrace || _otherMediaPlaying.size > 0 || mapCoveredByModal();
 }
 function reconcileGhostSuspension() {
   const want = ghostShouldSuspend();
@@ -5779,6 +5785,7 @@ function applyPhotoVisibility() {
       }
       shouldShow = photosVisible && matchesDate && mediaMatchesFilter(ph.id, ph.lists);
     }
+    if (mediaOffForTrace) shouldShow = false;
     if (hold) shouldShow = false;
     else if (!shouldShow && m === photoPreviewMarker) continue;
     if (shouldShow && !map.hasLayer(m)) m.addTo(map);
@@ -5821,14 +5828,16 @@ function clipsAnimationActive() {
 }
 function applyClipMarkersVisibility() {
   const hold = photosOnHold();
-  const animOn = clipsAnimationActive() && !poolEmpty;   // sem créditos o vídeo animado está suspenso
+  // Sem créditos o vídeo animado está suspenso; no Traçar ele sai com as fotos.
+  const animOn = clipsAnimationActive() && !poolEmpty && !mediaOffForTrace;
   for (const e of clipsMarkers) {
     if (!e) continue;
     const m = e.marker;
     // O dot estático respeita o filtro de listas; a animação (ghost-video)
     // ignora o filtro e toca todos os clipes.
     const matchesList = mediaMatchesFilter(e.clip.iri, e.clip.lists);
-    const showStatic = !hold && photosVisible && (matchesList || m === photoPreviewMarker);
+    const showStatic = !hold && photosVisible &&
+      ((matchesList && !mediaOffForTrace) || m === photoPreviewMarker);
     const onMap = showStatic || animOn;
     if (onMap && !map.hasLayer(m)) m.addTo(map);
     else if (!onMap && map.hasLayer(m)) map.removeLayer(m);
@@ -5842,6 +5851,14 @@ function applyClipMarkersVisibility() {
   scheduleRelax(true);   // clipes entram na mesma relaxação das fotos
 }
 
+// Tira (ou devolve) fotos e vídeos do mapa do Traçar — ver mediaOffForTrace.
+function setMediaOffForTrace(off) {
+  if (off === mediaOffForTrace) return;
+  mediaOffForTrace = off;
+  document.body.classList.toggle('trace-no-media', off);   // a linha da camada diz por quê
+  applyPhotoVisibility();
+  reconcileGhostSuspension();
+}
 function showPhotos() {
   photosVisible = true;
   loadPhotos().then(() => {
@@ -5872,6 +5889,7 @@ function showPhotosForRide(date, label) {
   if (poolBlocksPhotos()) return;
   photoRideFilter = { date, label: label || date };
   photosVisible = true;
+  setMediaOffForTrace(false);   // pediu as fotos com o Traçar aberto
   const cb = document.querySelector(
     '.layer-panel .layer-row[data-id="photos"] input[type="checkbox"]',
   );
@@ -5886,7 +5904,7 @@ function clearPhotoRideFilter() {
 // Chip flutuante mostrando o filtro de pedal ativo (✕ limpa o filtro).
 function renderPhotoFilterChip() {
   let chip = document.getElementById('photo-filter-chip');
-  if (!photoRideFilter || !photosVisible) {
+  if (!photoRideFilter || !photosVisible || mediaOffForTrace) {
     if (chip) chip.remove();
     return;
   }
@@ -9595,6 +9613,9 @@ layerPanel.onAdd = function () {
         // O vídeo animado só toca com a Animação ligada: sem ela não há o que avisar.
         if (o.id !== 'clips-ghost' || settings.spotlight?.enabled) poolNotice(o.pool);
       }
+      // A PESSOA ligou as fotos (não uma cena, que dispara este mesmo evento):
+      // com o Traçar aberto elas voltam ao mapa.
+      if (l.id === 'photos' && e.isTrusted && e.target.checked) setMediaOffForTrace(false);
       if (o.show && o.hide) { if (e.target.checked) o.show(); else o.hide(); }
       else if (o.layer) {
         if (e.target.checked) o.layer.addTo(map);
@@ -9957,10 +9978,26 @@ function toggleRoutesSidebar() {
       if (document.body.classList.contains('ride-docked')) closeRouteModal();
     }
     document.body.classList.toggle('sidebar-hidden', nowHidden);
-    try { localStorage.setItem(SIDEBAR_HIDDEN_KEY, nowHidden ? '1' : '0'); } catch {}
+    // No Traçar a lista está de lado (setListAsideForTrace): abri-la ali é só por
+    // agora, a preferência fica.
+    if (!drawingMode) storage.set(SIDEBAR_HIDDEN_KEY, nowHidden ? '1' : '0');
     // Trigger a Leaflet reflow so the map fills the new width cleanly.
     setTimeout(() => map.invalidateSize(), 220);
   }
+  updateMenuBtnPressed();
+}
+
+// Com o Traçar aberto a lista sai do lado do mapa, e volta ao fechar se estava
+// lá. Re-medido na hora e sem mexer na vista: quem entra no editor enquadra a rota
+// em seguida. (No celular a lista é uma folha, que já se fecha sozinha.)
+let _listAsideForTrace = false;
+function setListAsideForTrace(aside) {
+  const cl = document.body.classList;
+  if (aside ? (isMobileViewport() || cl.contains('sidebar-hidden')) : !_listAsideForTrace) return;
+  _listAsideForTrace = aside;
+  cl.toggle('sidebar-hidden', aside);
+  map.invalidateSize({ animate: false, pan: false });
+  syncRightDock();
   updateMenuBtnPressed();
 }
 
@@ -10949,7 +10986,7 @@ if (typeof ResizeObserver === 'function') {
 // ─── Menu de ações (⋯) ───────────────────────────────────────────────────────
 // Um menu pequeno ancorado num botão: as ações secundárias de um item (passeio,
 // foto, linha de camada) saem da frente das principais. items = [{ icon?,
-// label, hint?, danger?, onSelect }, null (separador), …].
+// label, hint?, danger?, disabled?, onSelect }, null (separador), …].
 let _actionMenu = null;
 function closeActionMenu({ refocus = false } = {}) {
   const m = _actionMenu;
@@ -10979,6 +11016,7 @@ function openActionMenu(anchor, items) {
     b.type = 'button';
     b.className = 'action-menu-item' + (it.danger ? ' is-danger' : '');
     b.setAttribute('role', 'menuitem');
+    b.disabled = !!it.disabled;
     b.innerHTML = `${it.icon ? uiIcon(it.icon) : ''}<span>${escapeHtml(it.label)}` +
       `${it.hint ? `<small>${escapeHtml(it.hint)}</small>` : ''}</span>`;
     b.addEventListener('click', () => { closeActionMenu(); it.onSelect(); });
@@ -10998,7 +11036,7 @@ function openActionMenu(anchor, items) {
   place();
   const onDown = (e) => { if (!el.contains(e.target) && !anchor.contains(e.target)) closeActionMenu(); };
   const onKey = (e) => {
-    const btns = [...el.querySelectorAll('.action-menu-item')];
+    const btns = [...el.querySelectorAll('.action-menu-item:enabled')];
     const i = btns.indexOf(document.activeElement);
     if (e.key === 'Escape') {
       // preventDefault: o Esc do controlador de modais não fecha a folha por cima.
@@ -11019,7 +11057,7 @@ function openActionMenu(anchor, items) {
   anchor.setAttribute('aria-haspopup', 'menu');
   anchor.setAttribute('aria-expanded', 'true');
   _actionMenu = { el, anchor, onDown, onKey, onResize };
-  el.querySelector('.action-menu-item')?.focus({ preventScroll: true });
+  el.querySelector('.action-menu-item:enabled')?.focus({ preventScroll: true });
 }
 
 function focusRoute(id) {
@@ -12069,9 +12107,8 @@ const traceControls = document.getElementById('trace-controls');
 const traceUndo = document.getElementById('trace-undo');
 const traceRedo = document.getElementById('trace-redo');
 const traceSave = document.getElementById('trace-save');
-const traceView = document.getElementById('trace-view');
-const traceTrash = document.getElementById('trace-trash');
-const traceReverse = document.getElementById('trace-reverse');
+const traceMore = document.getElementById('trace-more');
+const traceLoad = document.getElementById('trace-load');
 // Modo "Ver": dentro da edição, oculta os pontos e suaviza a linha pra
 // pré-visualizar o traçado limpo. O botão Cancelar vira "Editar".
 let previewMode = false;
@@ -12084,24 +12121,14 @@ const traceRoutingMode = document.getElementById('trace-routing-mode');
 const traceMetrics = document.getElementById('trace-metrics');
 const traceProfile = document.getElementById('trace-profile');
 
-// ⓘ da barra de edição: como usar o editor, com os mesmos ícones da barra.
-// Os números da rota (tempos, energia por termo, comparação com o carro)
-// abrem num toque NOS NÚMEROS — os dois dividem o mesmo painel (#trace-info).
-const traceInfoBtn = document.createElement('button');
-traceInfoBtn.type = 'button';
-traceInfoBtn.id = 'trace-info-btn';
-traceInfoBtn.className = 'trace-info-btn';
-traceInfoBtn.innerHTML = uiIcon('info');
-traceInfoBtn.title = 'Como usar o editor';
-traceInfoBtn.setAttribute('aria-label', 'Como usar o editor');
-traceInfoBtn.setAttribute('aria-expanded', 'false');
-traceInfoBtn.setAttribute('aria-controls', 'trace-info');
+// Dois textos dividem o painel que abre da barra (#trace-info): como usar o editor
+// (no ⋯, com os mesmos ícones da barra) e os números da rota (tempos, energia por
+// termo, comparação com o carro), que abrem num toque NOS NÚMEROS.
 const traceInfo = document.createElement('div');
 traceInfo.id = 'trace-info';
 traceInfo.className = 'trace-info';
 traceInfo.hidden = true;
 traceInfo.setAttribute('role', 'region');
-traceControls.insertBefore(traceInfoBtn, traceControls.querySelector('.trace-break'));
 traceControls.append(traceInfo);
 
 // O que a última simulação deixou pra quem abre os números: linhas em
@@ -12118,13 +12145,9 @@ function traceLegendHtml() {
     ['', 'Arraste um ponto', `Muda o caminho. ${tap} nele para dar nome ou remover.`],
     [uiIcon('undo') + uiIcon('redo'), 'Desfazer e refazer', ''],
     ['', 'Caminho', 'Como ligar os pontos: em linha reta, pelas ruas ou gastando menos energia. Vale para os próximos trechos; os que já existem ficam como estão, a não ser que você ligue "Refazer a rota inteira" na engrenagem.'],
-    [uiIcon('reroute'), 'Refazer tudo', 'Refaz a rota inteira do jeito escolhido em Caminho.'],
     [uiIcon('settings'), 'Ajustes da rota', 'As vias que a rota evita, se ela é refeita ao mudar o Caminho, e o seu peso, a sua força e a sua bike, que mudam a conta de energia.'],
-    [uiIcon('trash'), 'Descartar', 'Apaga o traçado e o rascunho guardado.'],
-    [uiIcon('swap'), 'Inverter', 'A chegada vira a partida.'],
-    [uiIcon('folder-open'), 'Carregar', 'Abre uma rota salva ou um arquivo GPX.'],
     [uiIcon('save'), 'Salvar', 'Salva e copia o link, mostra o QR ou baixa o GPX.'],
-    [uiIcon('view'), 'Ver', 'Mostra a rota limpa, sem os pontos.'],
+    [uiIcon('more'), 'Mais ações', 'Refazer a rota inteira do jeito escolhido em Caminho, inverter o sentido, ver a rota sem os pontos, mostrar as fotos, carregar outra rota ou descartar o traçado.'],
     [uiIcon('trace'), 'Fechar', 'Fecha o editor. O rascunho fica guardado.'],
   ];
   return '<div class="trace-info-head"><strong>Como usar o editor</strong>' +
@@ -12159,16 +12182,13 @@ function openTraceInfo(mode = 'legend') {
   traceInfo.innerHTML = mode === 'detail' ? traceDetailHtml() : traceLegendHtml();
   traceInfo.setAttribute('aria-label', mode === 'detail' ? 'Os números desta rota' : 'Como usar o editor');
   traceInfo.hidden = false;
-  traceInfoBtn.setAttribute('aria-expanded', String(mode === 'legend'));
   traceMetrics.setAttribute('aria-expanded', String(mode === 'detail'));
 }
 function closeTraceInfo() {
   _traceInfoMode = '';
   traceInfo.hidden = true;
-  traceInfoBtn.setAttribute('aria-expanded', 'false');
   traceMetrics.setAttribute('aria-expanded', 'false');
 }
-traceInfoBtn.addEventListener('click', () => (_traceInfoMode === 'legend' ? closeTraceInfo() : openTraceInfo('legend')));
 traceMetrics.addEventListener('click', () => (_traceInfoMode === 'detail' ? closeTraceInfo() : openTraceInfo('detail')));
 traceInfo.addEventListener('click', (e) => { if (e.target.closest('.trace-info-close')) closeTraceInfo(); });
 
@@ -12348,17 +12368,36 @@ traceBtn.addEventListener('click', () => {
   if (!drawingMode) {
     enterDrawingMode();
     // Rascunho persistido (fechou o navegador / Cancelar sem descartar)
-    // volta pra tela — o descarte explícito é o 🗑 da barra.
+    // volta pra tela — o descarte explícito é o Descartar do ⋯.
     restoreTraceDraft();
   } else {
     exitDrawingMode();
   }
 });
 traceSave.addEventListener('click', () => saveAndExit());
-traceView.addEventListener('click', () => enterPreviewMode());
-traceTrash?.addEventListener('click', () => discardTrace());
-traceReverse.addEventListener('click', () => reverseTraceDirection());
-document.getElementById('trace-reroute')?.addEventListener('click', () => rerouteAllInSelectedMode());
+// O ⋯: o que não se usa a cada ponto. Montado na hora de abrir — o que depende de
+// haver traçado aparece desligado.
+function traceMoreItems() {
+  const short = trackpoints.length < 2;
+  const items = [
+    { icon: 'reroute', label: 'Refazer a rota inteira', hint: `Todos os trechos em "${routingModeLabel(routingMode)}"`, disabled: short, onSelect: rerouteAllInSelectedMode },
+    { icon: 'swap', label: 'Inverter o sentido', hint: 'A chegada vira a partida', disabled: short, onSelect: reverseTraceDirection },
+    { icon: 'view', label: 'Ver sem os pontos', disabled: short, onSelect: enterPreviewMode },
+  ];
+  if (photosVisible) {
+    items.push({ icon: 'gallery', label: mediaOffForTrace ? 'Mostrar as fotos' : 'Esconder as fotos', onSelect: () => setMediaOffForTrace(!mediaOffForTrace) });
+  }
+  items.push(
+    null,
+    { icon: 'folder-open', label: 'Carregar rota', hint: 'Salva no amora ou em arquivo GPX', onSelect: openSavedRoutesModal },
+    { icon: 'info', label: 'Como usar o editor', onSelect: () => openTraceInfo('legend') },
+    null,
+    { icon: 'trash', label: 'Descartar o traçado', danger: true, disabled: !trackpoints.length, onSelect: discardTrace },
+  );
+  return items;
+}
+traceMore.addEventListener('click', () => openActionMenu(traceMore, traceMoreItems()));
+traceLoad.addEventListener('click', () => openSavedRoutesModal());
 traceUndo.addEventListener('click', undo);
 traceRedo.addEventListener('click', redo);
 traceRoutingMode.addEventListener('change', () => {
@@ -12410,7 +12449,7 @@ function setTraceAvoid(bits) {
   syncTraceAvoid();
   rerouteCurrentDraft();
 }
-// "Refazer tudo neste modo" (o 🔁 ao lado do seletor): o jeito EXPLÍCITO de
+// "Refazer a rota inteira" (no ⋯ da barra): o jeito EXPLÍCITO de
 // re-rotear o traçado inteiro no modo selecionado — o que trocar o seletor
 // fazia sozinho até a v443. Vale pra todos os trechos, inclusive os de
 // geometria importada (um GPX) e os de outros modos. Entra no histórico: ↶
@@ -12432,7 +12471,7 @@ let _routingModeScopeTold = false;
 function noteRoutingModeScope() {
   if (_routingModeScopeTold || !drawingMode || trackpoints.length < 2) return;
   _routingModeScopeTold = true;
-  showToast(`${routingModeLabel(routingMode)}: vale para os trechos novos e os que você mexer. Para refazer a rota toda, use o 🔁 ao lado; para refazer sempre, ligue a opção na engrenagem.`, 6000);
+  showToast(`${routingModeLabel(routingMode)}: vale para os trechos novos e os que você mexer. Para refazer a rota toda, use o ⋯; para refazer sempre, ligue a opção na engrenagem.`, 6000);
 }
 // Rótulo de um modo de roteamento — o texto da própria opção do seletor.
 function routingModeLabel(mode) {
@@ -12458,6 +12497,7 @@ document.addEventListener('keydown', (e) => {
     // derrubava o modo de edição e o traçado ia embora junto.
     if (document.querySelector('.modal:not([hidden])')) return;
     if (previewMode) exitPreviewMode();   // Esc no modo Ver volta pra edição
+    else if (!traceInfo.hidden) closeTraceInfo();
     else exitDrawingMode();
   }
 });
@@ -12468,6 +12508,8 @@ function enterDrawingMode() {
   if (!drawingMode) mapCredit.add(OSM_CREDIT);
   drawingMode = true;
   document.body.classList.add('drawing');
+  setListAsideForTrace(true);
+  setMediaOffForTrace(true);
   // Toda sessão de desenho começa DESVINCULADA de qualquer rota do servidor.
   // Quem carrega uma rota (loadSavedRoute / loadGpxIntoEditor) re-seta o id
   // depois. Sem isto, traçar uma rota NOVA logo após salvar outra reusaria o
@@ -12569,7 +12611,7 @@ function exitPreviewMode() {
 function exitDrawingMode() {
   paramsModal.hidden = true;   // a janela é do editor
   // Cancelar/Esc NÃO descartam o traçado: o rascunho fica no localStorage e
-  // volta no próximo Traçar (o descarte explícito é o 🗑 da barra). Uma
+  // volta no próximo Traçar (o descarte explícito é o Descartar do ⋯). Uma
   // gravação debounced ainda pendente precisa ser descarregada AGORA — senão
   // o timer dispararia depois do wipe abaixo e salvaria um rascunho vazio.
   // (O popup de ponto fecha ANTES: fechar pode registrar o nome digitado,
@@ -12588,6 +12630,8 @@ function exitDrawingMode() {
   drawingMode = false;
   previewMode = false;
   document.body.classList.remove('drawing', 'trace-preview');
+  setListAsideForTrace(false);
+  setMediaOffForTrace(false);
 
   for (const t of trackpoints) map.removeLayer(t.marker);
   trackpoints = [];
@@ -16351,6 +16395,7 @@ function myLocationErrorText(err) {
 function setTraceRoutingMode(mode) {
   routingMode = mode;
   traceRoutingMode.value = mode;
+  syncPathMode();
 }
 
 let _routeToBusy = false;   // um pedido de localização por vez (toque duplo)
@@ -18099,7 +18144,17 @@ pathModeSelect.addEventListener('change', () => {
   traceRoutingMode.value = pathModeSelect.value;
   traceRoutingMode.dispatchEvent(new Event('change'));
 });
-function syncPathMode() { pathModeSelect.value = traceRoutingMode.value; }
+// O nome do modo na barra (o <select> dela é transparente): inteiro, ou curto onde
+// não cabe — o CSS escolhe pela largura.
+const traceModeFull = traceControls.querySelector('.trace-mode-full');
+const traceModeShort = traceControls.querySelector('.trace-mode-short');
+function syncPathMode() {
+  pathModeSelect.value = traceRoutingMode.value;
+  const opt = traceRoutingMode.selectedOptions[0];
+  traceModeFull.textContent = opt.textContent.trim();
+  traceModeShort.textContent = opt.dataset.short;
+}
+syncPathMode();
 
 // Explicações dos parâmetros: o texto vivia só no `title` de cada linha
 // (tooltip de mouse — o iOS nunca mostra). Vira texto visível sob a linha,
@@ -18854,10 +18909,7 @@ function restoreSnapshot(snap) {
 function updateTraceControls() {
   traceUndo.disabled = historyIndex <= 0;
   traceRedo.disabled = historyIndex >= drawHistory.length - 1;
-  if (traceTrash) traceTrash.disabled = trackpoints.length === 0;
-  if (traceReverse) traceReverse.disabled = trackpoints.length < 2;
-  const reroute = document.getElementById('trace-reroute');
-  if (reroute) reroute.disabled = trackpoints.length < 2;
+  traceLoad.hidden = trackpoints.length > 0;   // com traçado na tela, mora no ⋯
   syncPathMode();   // carregar uma rota ou desfazer muda o seletor da barra
 }
 
@@ -18865,7 +18917,7 @@ function updateTraceControls() {
 // O traçado em edição sobrevive a fechar o navegador/aba: cada mutação agenda
 // uma gravação (debounced — serializar uma rota longa a cada tecla sairia
 // caro) e o botão Traçar restaura o rascunho ao entrar. Cancelar/Esc só
-// fecham o editor; o descarte de verdade é o 🗑 (discardTrace). O formato
+// fecham o editor; o descarte de verdade é o do ⋯ (discardTrace). O formato
 // espelha snapshot() (geometria roteada, deckFlag, energia e modo por
 // segmento inclusos), mais o modo global, o nome e o vínculo com a rota
 // salva no servidor.
@@ -18903,7 +18955,7 @@ function saveTraceDraft() {
   // roteamento que terminou depois do Cancelar) APAGARIA o rascunho guardado.
   if (!drawingMode) return;
   // Tela vazia (desfazer até o começo, remover ponto a ponto) NÃO apaga o
-  // rascunho guardado: o descarte de verdade é só o 🗑 (clearTraceDraft) — um
+  // rascunho guardado: o descarte de verdade é só o do ⋯ (clearTraceDraft) — um
   // ↶ a mais e fechar o editor perdia a rota.
   if (!trackpoints.length) return;
   try {
@@ -20458,11 +20510,10 @@ helpChangelog?.addEventListener('toggle', async () => {
 // ─── Edit GPX (load a .gpx into the drawing tool) ────────────────────────────
 const editGpxInput = document.getElementById('edit-gpx-input');
 
-// "Carregar" (na barra de edição #trace-controls) abre o modal de carregar
+// "Carregar rota" (na barra vazia do Traçar, ou no ⋯ dela) abre o modal de carregar
 // rota (do servidor ou do computador) — o picker de .gpx fica dentro do modal
 // ("Carregar GPX do computador"). Carregar com a edição já aberta só troca o
 // traçado (os caminhos de load fazem `if (!drawingMode) enterDrawingMode()`).
-document.getElementById('trace-load')?.addEventListener('click', () => openSavedRoutesModal());
 // O `accept` do input inclui application/octet-stream (sem ele o seletor do
 // iOS deixava o .gpx cinza — o iOS não tem tipo de sistema pra GPX), então
 // qualquer arquivo pode chegar aqui: o tamanho barra antes de ler, e o

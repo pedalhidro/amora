@@ -863,8 +863,8 @@ Key flows:
   copy and materializes the **Rota destacada** layer (hidden until a
   highlight exists; its 🗑 clears it —
   `addRouteHighlight` / `clearRouteHighlight` / `setRouteHighlightRow`). In the
-  trace-edit toolbar the old **Editar** is now **📂 Carregar** (`#trace-load`,
-  opens the load-route modal). The **Ajustes** modal (Mais › Ajustes; never
+  trace editor **Carregar rota** (`#trace-load` while the trace is empty, else in
+  the bar's ⋯) opens the load-route modal. The **Ajustes** modal (Mais › Ajustes; never
   call it "Configurações" in UI text) lets the user switch the photo source
   between the server (same-origin; persisted value `'server'`, legacy `'pi'`
   is migrated on load) and a local kit (ZIP file picker — stored in memory,
@@ -1206,7 +1206,7 @@ Key flows:
   porque o estado salvo não tem elevação); o 🔗 de cada card copia o link.
   O rascunho do traçado persiste em localStorage (`phidro:traceDraft:v1`,
   gravação debounced a cada mutação): Cancelar/Esc só fecham o editor e o
-  próximo Traçar restaura; o descarte real é o 🗑 da barra de edição. Localização ao vivo (efêmera, EM MEMÓRIA —
+  próximo Traçar restaura; o descarte real é o **Descartar o traçado** do ⋯ da barra. Localização ao vivo (efêmera, EM MEMÓRIA —
   NÃO toca os catálogos): `POST /live-location` (upsert da posição + rastro de
   um token pseudônimo; body JSON `{id, name?, lat, lng, accuracy?, heading?,
   ttl?, age?, points?}` — `points` = a fila offline; rastro thinned por
@@ -1475,7 +1475,19 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
     `intensityForKj`. Número de kJ sem chip é bug.
   - **Uma família de datas:** `fmtDateShort` / `fmtTimeShort`; nada de ISO na
     tela.
-  - **Traçar:** a barra tem `#trace-metrics` (três números: km, subida, kJ com
+  - **Traçar, a barra (v485):** um cartão de três andares (`.trace-tools`,
+    `.trace-readout`, `#trace-profile`), com o CSS todo em "Barra do Traçar". Na
+    barra só entra o que se usa a cada ponto; ação nova vai no ⋯
+    (`traceMoreItems`), com nome escrito, e desligada (não escondida) quando falta
+    traçado. O `<select id="trace-routing-mode">` é transparente por cima do nome
+    do modo: opção nova precisa de `data-short`, e quem mudar o `.value` dele por
+    fora chama `syncPathMode()`. **Enquanto se traça, a lista de passeios e as
+    fotos/vídeos saem do mapa** (`setListAsideForTrace`, `setMediaOffForTrace`;
+    entram e saem em `enterDrawingMode`/`exitDrawingMode`): nada disso é
+    preferência da pessoa — não persiste, e o checkbox da camada não muda. Caminho
+    novo que mostre fotos A PEDIDO com o editor aberto chama
+    `setMediaOffForTrace(false)`.
+  - **Traçar, os números:** a barra tem `#trace-metrics` (três números: km, subida, kJ com
     chip — `renderTraceHero`; o resto abre em `#trace-info` no modo `detail`),
     `#trace-status` (linha de estado: os avisos `working` do `showToast` vão
     pra ela enquanto `body.drawing`) e `#trace-profile` (perfil de elevação em
@@ -1885,8 +1897,8 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
     mais ~100 pontos reamostrados do `routes.json` ligados em reta. Rota do
     RideWithGPS segue no traçado amostrado (retas de propósito).
   - O popup do ponto mostra "Trecho até aqui: <modo>" (`segmentModeNote`).
-  - Refazer o traçado INTEIRO no modo selecionado é um botão à parte, ao lado
-    do seletor (`#trace-reroute` → `rerouteAllInSelectedMode`; ícone `reroute`
+  - Refazer o traçado INTEIRO no modo selecionado é uma ação à parte, no ⋯ da
+    barra ("Refazer a rota inteira" → `rerouteAllInSelectedMode`; ícone `reroute`
     do vocabulário): vale pra todos os trechos, inclusive geometria importada,
     pede confirmação acima de `REROUTE_CONFIRM_THRESHOLD` e entra no
     histórico.
@@ -1980,7 +1992,7 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   ou "Traçar a partir daqui" guarda o rascunho deslocado em
   `phidro:traceDraft:prev` (`prepareEditorReplace` / `announceStashedDraft`,
   "↺ Restaurar" no aviso e no 📂 Carregar); `saveTraceDraft` não faz nada
-  fora do editor ou com o mapa vazio, e só o 🗑 apaga o rascunho. O vínculo
+  fora do editor ou com o mapa vazio, e só o Descartar do ⋯ apaga o rascunho. O vínculo
   com a rota do servidor (id/nome) é por "linhagem" (`_lineageMeta`) — mudou
   id/nome fora do `pushHistory`, chame `syncLineageMeta()`. No toque,
   inserir no meio da linha exige SEGURAR (300 ms, 8 px; 2º dedo cancela). O
