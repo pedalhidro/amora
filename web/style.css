@@ -2028,6 +2028,38 @@ body.trace-preview .tp-label { display: none !important; }
   border-bottom: 1px dashed var(--ui-border-default);
 }
 .param-label { color: var(--ui-content-muted); }
+/* Caixas de marcar em duas colunas; com as explicações à vista, uma só. */
+.param-checks { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.show-param-help .param-checks { grid-template-columns: 1fr; }
+.param-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  font-size: 13px;
+  color: var(--ui-content-muted);
+}
+.param-check input { flex: none; margin: 0; accent-color: var(--ui-accent-default); }
+/* Três números curtos numa linha, com o nome em cima de cada um. */
+.param-trio { display: flex; gap: 8px; }
+.param-trio label {
+  display: grid;
+  gap: 2px;
+  font-size: var(--ui-text-small);
+  color: var(--ui-content-muted);
+  text-align: center;
+}
+.params-advanced { margin-top: 8px; }
+.params-advanced > summary {
+  cursor: pointer;
+  color: var(--ui-accent-default);
+  font-size: var(--ui-text-label);
+  padding: 6px 0;
+}
+@media (pointer: coarse) {
+  .param-check, .params-advanced > summary { min-height: var(--ui-target-min); }
+  .params-advanced > summary { padding: 12px 0; }
+}
 .param-input {
   display: inline-flex;
   align-items: baseline;
@@ -2044,7 +2076,7 @@ body.trace-preview .tp-label { display: none !important; }
 @media (pointer: coarse) {
   .param-input input[type="range"] { min-height: var(--ui-target-min); }
 }
-.param-input input[type="number"] {
+.param-input input[type="number"], .param-trio input[type="number"] {
   width: 80px;
   background: var(--ui-surface-control);
   color: var(--ui-content-primary);
@@ -2057,10 +2089,13 @@ body.trace-preview .tp-label { display: none !important; }
   -moz-appearance: textfield;
 }
 .param-input input[type="number"]::-webkit-outer-spin-button,
-.param-input input[type="number"]::-webkit-inner-spin-button {
+.param-trio input[type="number"]::-webkit-outer-spin-button,
+.param-input input[type="number"]::-webkit-inner-spin-button,
+.param-trio input[type="number"]::-webkit-inner-spin-button {
   -webkit-appearance: none;
   margin: 0;
 }
+.param-trio input[type="number"] { width: 58px; }
 .params-actions {
   display: flex;
   justify-content: flex-end;

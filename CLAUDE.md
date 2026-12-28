@@ -1847,7 +1847,9 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   (`'straight'|'cycling'|'foot'|'energy'|'energy_road'`; ausente = sem
   proveniência: geometria importada, ou roteamento que falhou). O seletor da
   barra (`routingMode`) é só o modo dos trechos criados ou mexidos DAQUI PRA
-  FRENTE: **trocar o seletor não refaz nada** (até a v443 re-roteava o
+  FRENTE: **trocar o seletor não refaz nada**, a não ser com "Refazer a rota
+  inteira" ligada (v477, `traceAutoReroute`, desligada por padrão: chama o
+  `rerouteAllInSelectedMode`) (até a v443 re-roteava o
   rascunho inteiro). Em A-B-C-D, arrastar B refaz A-B e B-C no modo
   selecionado; C-D fica. Regras:
   - Um trecho só muda de modo em `routeNewSegment(tp)` — ponto novo,
@@ -1887,7 +1889,7 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
     histórico.
 - **Menor energia pelo viário: vias que ficam de fora (v475).** Quatro opções no
   diálogo dos parâmetros (`#params-modal`, "Vias que a rota evita"; "Restaurar
-  padrões" as desliga): sem vias rápidas (motorway/
+  padrões" as desliga; ajuste técnico novo nesse diálogo entra em "Avançado"): sem vias rápidas (motorway/
   trunk/primary sem cicloinfra — a regra do Simujaules), sem caminhos a pé
   (path/footway/steps…, menos `bicycle=designated`), sem portões e ruas
   privadas e sem contramão (v476). A soma dos tipos é `traceAvoid` (`phidro:traceAvoid`, fora do

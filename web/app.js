@@ -11905,9 +11905,9 @@ function traceLegendHtml() {
     ['', t ? 'Segure na linha' : 'Clique na linha', 'Põe um ponto no meio. Arraste para acertar.'],
     ['', 'Arraste um ponto', `Muda o caminho. ${tap} nele para dar nome ou remover.`],
     [uiIcon('undo') + uiIcon('redo'), 'Desfazer e refazer', ''],
-    ['', 'Caminho', 'Como ligar os pontos: em linha reta, pelas ruas ou gastando menos energia. Vale para os próximos trechos; os que já existem ficam como estão.'],
+    ['', 'Caminho', 'Como ligar os pontos: em linha reta, pelas ruas ou gastando menos energia. Vale para os próximos trechos; os que já existem ficam como estão, a não ser que você ligue "Refazer a rota inteira" na engrenagem.'],
     [uiIcon('reroute'), 'Refazer tudo', 'Refaz a rota inteira do jeito escolhido em Caminho.'],
-    [uiIcon('settings'), 'Você e sua bike', 'Seu peso, sua força, sua bike: muda a conta de energia. É aqui também que se escolhem as vias que a rota evita.'],
+    [uiIcon('settings'), 'Você e sua bike', 'Seu peso, sua força, sua bike: muda a conta de energia. É aqui também que se escolhem as vias que a rota evita e se a rota é refeita ao mudar o Caminho.'],
     [uiIcon('trash'), 'Descartar', 'Apaga o traçado e o rascunho guardado.'],
     [uiIcon('swap'), 'Inverter', 'A chegada vira a partida.'],
     [uiIcon('folder-open'), 'Carregar', 'Abre uma rota salva ou um arquivo GPX.'],
@@ -12154,10 +12154,24 @@ traceRoutingMode.addEventListener('change', () => {
   // arraste depois refazia os dois trechos num modo, o resto noutro, sem a
   // pessoa ter como saber qual). Vale pro que for criado ou mexido a partir
   // de agora: arrastar B em A-B-C-D refaz A-B e B-C neste modo; C-D fica.
+  // Quem prefere o traçado inteiro no modo novo liga traceAutoReroute.
   syncLineageMeta();          // o desfazer não devolve o seletor antigo
   scheduleTraceDraftSave();   // persiste o modo selecionado
-  noteRoutingModeScope();
+  if (traceAutoReroute) rerouteAllInSelectedMode();
+  else noteRoutingModeScope();
 });
+// "Refazer a rota inteira" ao trocar o modo (#params-modal; desligada por
+// padrão, fora do `params` como o traceAvoid). Ligar não refaz nada: vale a
+// partir da próxima troca.
+const TRACE_AUTO_REROUTE_KEY = 'phidro:traceAutoReroute';
+const traceAutoRerouteInput = document.getElementById('trace-auto-reroute');
+let traceAutoReroute = storage.get(TRACE_AUTO_REROUTE_KEY) === '1';
+function setTraceAutoReroute(on) {
+  traceAutoReroute = traceAutoRerouteInput.checked = on;
+  storage.set(TRACE_AUTO_REROUTE_KEY, on ? '1' : '0');
+}
+traceAutoRerouteInput.checked = traceAutoReroute;
+traceAutoRerouteInput.addEventListener('change', () => setTraceAutoReroute(traceAutoRerouteInput.checked));
 // As opções do "Menor energia pelo viário", no diálogo dos parâmetros
 // (#params-modal). Mudar uma refaz os trechos desse modo, como as outras fontes de dados do
 // roteamento (routingSettingsNow / segmentDependsOn); ↶ desfaz.
@@ -12204,7 +12218,7 @@ let _routingModeScopeTold = false;
 function noteRoutingModeScope() {
   if (_routingModeScopeTold || !drawingMode || trackpoints.length < 2) return;
   _routingModeScopeTold = true;
-  showToast(`${routingModeLabel(routingMode)}: vale pros trechos novos e pros que você mexer — o resto do traçado fica como está. Pra refazer tudo neste modo, use o 🔁 ao lado.`, 6000);
+  showToast(`${routingModeLabel(routingMode)}: vale para os trechos novos e os que você mexer. Para refazer a rota toda, use o 🔁 ao lado; para refazer sempre, ligue a opção na engrenagem.`, 6000);
 }
 // Rótulo de um modo de roteamento — o texto da própria opção do seletor.
 function routingModeLabel(mode) {
@@ -17547,7 +17561,7 @@ paramsBtn.addEventListener('click', () => {
 function setupParamHelp(modal) {
   const body = modal?.querySelector('.params-body');
   if (!body) return;
-  const rows = [...body.querySelectorAll('.param-row[title], .ds-open-btn[title]')];
+  const rows = [...body.querySelectorAll('.param-row[title], .param-check[title], .ds-open-btn[title]')];
   if (!rows.length) return;
   for (const row of rows) {
     const help = document.createElement('small');
@@ -17581,6 +17595,7 @@ paramsReset.addEventListener('click', () => {
   fillParamInputs();
   updateMetrics();
   setTraceAvoid(0);
+  setTraceAutoReroute(false);
 });
 for (const [key, input] of Object.entries(PARAM_INPUTS)) {
   input.addEventListener('input', () => {
