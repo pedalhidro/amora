@@ -1888,7 +1888,7 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
     do vocabulário): vale pra todos os trechos, inclusive geometria importada,
     pede confirmação acima de `REROUTE_CONFIRM_THRESHOLD` e entra no
     histórico.
-- **Painéis vivos: ajustar OLHANDO o mapa (v479; `.modal-window`, "Painéis vivos"
+- **Painéis vivos: ajustar OLHANDO o mapa (v480; `.modal-window`, "Painéis vivos"
   no app.js).** Ajustes da rota (`#params-modal`, a engrenagem do Traçar) e
   Câmera Topográfica (`#camera-topo-modal`) não são diálogos: sem véu, sem `inert`
   no fundo, sem prender o Tab (`isBlocking`), z `ui.layer.window` (abaixo dos
@@ -1911,7 +1911,7 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   traz de volta à vista o traçado que ficou embaixo (`keepTraceInView`, só se
   estava INTEIRO à vista); enquadre de rascunho usa `paneFitOptions()`. O
   Configurar do Viário OSM ainda é diálogo.
-- **Peso, força e bike não refazem o caminho sozinhos (v479).** Cada trecho de
+- **Peso, força e bike não refazem o caminho sozinhos (v480).** Cada trecho de
   menor energia guarda com que preços foi roteado (`path.costKey`,
   `routingCostKey`: só as RAZÕES entre os custos do `readCost` + o limiar de
   subida). Diferente do de agora → o aviso `#route-stale` oferece "Refazer com
@@ -1919,6 +1919,15 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   desfazer e no rascunho, como o `mode`; rota salva, link e GPX não o levam: trecho
   sem carimbo conta como feito com os valores de agora. Propriedade nova que
   mude o custo por aresta entra na `routingCostKey`.
+- **Menor energia pelo terreno: trecho longo vai por partes (v479).** Até
+  `ENERGY_SINGLE_GRID_KM` (20 km), uma grade só de ~30 m (`energyRouteInner`).
+  Acima, `energyRouteLong`: um GUIA na área inteira (`energyGuide`, overviews do
+  FABDEM, 60–500 m por célula, sem baixar o viário: a água não barra, ganha um
+  pedágio em altura por travessia e por metro) e depois partes de 15 km no cálculo
+  de sempre, das quais só os primeiros 70 % ficam (a emenda não entorta a rota: num
+  trecho de 40 km a energia deu 0,003 % da grade única). Nas partes o mar (0 m
+  exato no FABDEM) também barra. Só a área que nem a grade de 16″ comporta
+  (~1.000 km de lado) vira reta, com aviso.
 - **Menor energia pelo viário: vias que ficam de fora (v475).** Quatro opções no
   painel Ajustes da rota (`#params-modal`, "Vias que a rota evita"; "Restaurar
   padrões" as desliga; ajuste técnico novo nesse painel entra em "Avançado"): sem vias rápidas (motorway/

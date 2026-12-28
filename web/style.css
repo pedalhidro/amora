@@ -4624,7 +4624,7 @@ body.pool-empty .layer-row[data-pool] > label > span::after { content: " · sem 
 /* Passeio sem rota: a folha dele é o HTML do servidor, que traz a faixa de fotos. */
 body.pool-empty #tour-article :is(img[src*="/photos/"], img[src*="/clips/"]) { display: none; }
 
-/* ═══ v479 — painéis vivos (.modal-window) ═══════════════════════════════════
+/* ═══ v480 — painéis vivos (.modal-window) ═══════════════════════════════════
    Ajustes da rota e Câmera Topográfica. Não são diálogos modais: nada fica
    escurecido, e o mapa segue respondendo. O app.js decide o lugar pelo tamanho
    da tela e o escreve em data-pane (placePanes); aqui só se lê isso. */

@@ -13165,9 +13165,14 @@ async function refetchPath(target, mode) {
     if (mode === 'energy' || mode === 'energy_road') {
       // Cancela as leituras (DEM/FGB/grafo) quando um pedido mais novo pro
       // MESMO segmento o supera — devolve null, e `fresh` abaixo já é falso.
-      // Sem a época no predicado: desfazer/refazer reaproveita o resultado.
+      // Sem a época no predicado: desfazer/refazer reaproveita o resultado. Um
+      // trecho longo pelo terreno leva minutos: esse para quando nenhum trecho
+      // na tela o espera mais (refazer pede de novo — o snapshot fica pendente).
+      const long = mode === 'energy' && from.distanceTo(to) > ENERGY_SINGLE_GRID_KM * 1000;
+      const wanted = () => trackpoints.some((t, j) => j > 0 && t._routePending === mode &&
+        t.marker.getLatLng().equals(to) && trackpoints[j - 1].marker.getLatLng().equals(from));
       path = await energyRoute(from, to, mode === 'energy_road' ? 'road' : 'free',
-        () => tp._routeSeq !== seq);
+        () => tp._routeSeq !== seq || (long && !wanted()));
     } else {
       path = await osrmRoute(from, to, mode === 'foot' ? 'foot' : 'cycling');
     }
@@ -13273,11 +13278,12 @@ function noteRouteFailure() {
 }
 
 // ─── Roteamento por menor energia (FABDEM + Dijkstra) ────────────────────
-// Limite do segmento na energia LIVRE (pelo relevo) — fora dele o custo do DEM
-// cresce demais e a experiência azeda. Acima desta distância cai pra reta.
-// "Pelo viário" NÃO tem limite de distância: o grafo pré-cozido nem lê o DEM.
-// Os fallbacks dele leem, e seguem presos ao DEM_MOSAIC_MAX_CELLS (memória).
-const ENERGY_MAX_SEGMENT_KM = 20;
+// Nenhum dos dois modos tem limite de distância. "Pelo viário" o grafo
+// pré-cozido nem lê o DEM (os fallbacks dele leem, e seguem presos ao
+// DEM_MOSAIC_MAX_CELLS). "Pelo terreno" a grade de ~30 m cresce com o QUADRADO
+// da distância: até aqui vai numa grade só; acima, por partes — ver
+// energyRouteLong.
+const ENERGY_SINGLE_GRID_KM = 20;
 
 let _energyWorker = null;
 function getEnergyWorker() {
@@ -15062,11 +15068,6 @@ function viarioGraphRoute(lines, meta, fromLatLng, toLatLng, dem, bb, A) {
 // espera do grafo) são abortadas e a função devolve null — NUNCA uma reta, que
 // o chamador tomaria por resultado roteado e poderia gravar no trecho.
 async function energyRoute(fromLatLng, toLatLng, mode = 'free', superseded = null) {
-  const distKm = fromLatLng.distanceTo(toLatLng) / 1000;
-  if (mode !== 'road' && distKm > ENERGY_MAX_SEGMENT_KM) {
-    showToast(`Segmento ${distKm.toFixed(2)} km > ${ENERGY_MAX_SEGMENT_KM} km — usando reta`);
-    return straightPath(fromLatLng, toLatLng);
-  }
   const extra = typeof superseded === 'function' ? superseded
     : typeof superseded === 'number' ? () => superseded !== pendingRouteSeq : null;
   const isStale = () => !drawingMode || !!(extra && extra());
@@ -15075,8 +15076,10 @@ async function energyRoute(fromLatLng, toLatLng, mode = 'free', superseded = nul
   const signal = ctrl.signal;
   const poll = setInterval(() => { if (isStale()) ctrl.abort(); }, 200);
   _routingInflight++;
+  const long = mode !== 'road' && fromLatLng.distanceTo(toLatLng) > ENERGY_SINGLE_GRID_KM * 1000;
   try {
-    const path = await energyRouteInner(fromLatLng, toLatLng, mode, signal);
+    const path = long ? await energyRouteLong(fromLatLng, toLatLng, signal)
+      : await energyRouteInner(fromLatLng, toLatLng, mode, signal);
     if (path && path.avoidedM > 0 && !isStale()) {
       showToast(`Não há caminho só pelas ruas permitidas: ${Math.max(1, Math.round(path.avoidedM))} m deste trecho ` +
         `passam ${traceAvoid === ROAD_ONEWAY ? 'na contramão' : 'por uma via que você deixou de fora' +
@@ -15084,6 +15087,7 @@ async function energyRoute(fromLatLng, toLatLng, mode = 'free', superseded = nul
     }
     return path;
   } catch (e) {
+    if (long) noteLongRoute('Trecho longo interrompido.', 1500);   // tira o "parte x de y"
     if (signal.aborted || (e && e.name === 'AbortError')) return null;
     throw e;
   } finally {
@@ -15093,7 +15097,203 @@ async function energyRoute(fromLatLng, toLatLng, mode = 'free', superseded = nul
   }
 }
 
-async function energyRouteInner(fromLatLng, toLatLng, mode, signal) {
+// ── "Pelo terreno" em trecho longo (v479) ──
+// 1) um GUIA: o relevo da área inteira numa grade grossa (60 m a ~500 m, lida dos
+//    overviews do FABDEM) diz o caminho geral. Sem barreira de água — faltariam as
+//    pontes, que custariam baixar o viário da área toda: a água entra SUBIDA e
+//    ENRUGADA, um pedágio por travessia (ENERGY_GUIDE_WATER_M) mais um por metro
+//    (ENERGY_GUIDE_WATER_GRADE). Atravessar um rio fica possível; seguir pelo
+//    mar ou pelo meio de uma represa, não compensa.
+// 2) o guia é percorrido em partes de ENERGY_PART_KM, cada uma pelo mesmo cálculo
+//    dos trechos curtos (30 m, água, pontes). De cada parte só fica o começo
+//    (ENERGY_PART_KEEP): o fim ainda puxa pro ponto do guia, que é aproximado; a
+//    seguinte parte de onde o corte caiu, já sobre um caminho bom.
+// Rede, memória e tempo crescem com a distância, não com a área.
+const ENERGY_PART_KM = 15;
+const ENERGY_PART_KEEP = 0.7;
+const ENERGY_GUIDE_CELLS = 1.5e6;
+const ENERGY_GUIDE_MAX_STEP = 16;          // × 1″; o overview mais grosso do FABDEM é 8″
+const ENERGY_GUIDE_PAD_MAX_M = 25000;
+const ENERGY_GUIDE_WATER_M = 30;
+const ENERGY_GUIDE_WATER_GRADE = 0.12;     // rampa entre células vizinhas de água
+
+// Mosaico grosso do FABDEM: grade de `k` × 1″, um pixel do overview por célula.
+async function loadFabdemGuideMosaic(bb, k, signal) {
+  const S = FABDEM_ARCSEC * k;
+  const W = Math.round((bb.east - bb.west) / S), H = Math.round((bb.north - bb.south) / S);
+  const height = new Float32Array(W * H), mask = new Uint8Array(W * H);
+  const corners = [];
+  for (let lat = Math.floor(bb.south); lat < bb.north; lat++) {
+    for (let lon = Math.floor(bb.west); lon < bb.east; lon++) corners.push([lat, lon]);
+  }
+  const handles = await Promise.all(corners.map(([lat, lon]) => openFabdemTile(lat, lon)));
+  for (let i = 0; i < corners.length; i++) {
+    const t = handles[i];
+    if (!t) continue;
+    if (signal.aborted) throw demAbortError();
+    const [lat, lon] = corners[i];
+    let lv = t.level0;
+    for (const L of await demLevels(t)) {
+      if (Math.abs(L.rX) <= S * 1.0001 && Math.abs(L.rX) > Math.abs(lv.rX)) lv = L;
+    }
+    // Células cujo CENTRO cai neste tile de 1°.
+    const c0 = Math.max(0, Math.ceil((lon - bb.west) / S - 0.5)), c1 = Math.min(W, Math.ceil((lon + 1 - bb.west) / S - 0.5));
+    const r0 = Math.max(0, Math.ceil((bb.north - lat - 1) / S - 0.5)), r1 = Math.min(H, Math.ceil((bb.north - lat) / S - 0.5));
+    if (c1 <= c0 || r1 <= r0) continue;
+    const colOf = (c) => Math.max(0, Math.min(lv.W - 1, Math.floor((bb.west + (c + 0.5) * S - t.origin[0]) / lv.rX)));
+    const rowOf = (r) => Math.max(0, Math.min(lv.H - 1, Math.floor((bb.north - (r + 0.5) * S - t.origin[1]) / lv.rY)));
+    const px = await demWindowReader(t, lv, [colOf(c0), rowOf(r0), colOf(c1 - 1) + 1, rowOf(r1 - 1) + 1], signal);
+    if (!px) continue;
+    for (let r = r0; r < r1; r++) {
+      const pr = rowOf(r);
+      for (let c = c0; c < c1; c++) {
+        const v = px(colOf(c), pr);
+        if (v === undefined || !Number.isFinite(v) || (t.nodata != null && v === t.nodata)) continue;
+        height[r * W + c] = v;
+        mask[r * W + c] = 1;
+      }
+    }
+  }
+  return { height, mask, H, W, S };
+}
+
+// O caminho geral: { pts: [[lat,lng]…], cum: metros acumulados, wet: em água }.
+// null = sem relevo ou sem caminho; 'big' = área que nem a grade grossa comporta.
+async function energyGuide(fromLatLng, toLatLng, signal) {
+  const M_PER_DEG = 111320;
+  const cosLat = Math.max(0.05, Math.cos((fromLatLng.lat + toLatLng.lat) / 2 * Math.PI / 180));
+  const margin = Math.min(2, Math.max(0, (params.energySearchMarginPct || 0) / 100));
+  const span = Math.max(Math.abs(fromLatLng.lat - toLatLng.lat), Math.abs(fromLatLng.lng - toLatLng.lng) * cosLat) * M_PER_DEG;
+  const padLat = Math.min(ENERGY_GUIDE_PAD_MAX_M, Math.max(1000, span * margin)) / M_PER_DEG, padLng = padLat / cosLat;
+  const boxAt = (k) => {
+    const S = FABDEM_ARCSEC * k;
+    return {
+      west: Math.floor((Math.min(fromLatLng.lng, toLatLng.lng) - padLng) / S) * S,
+      east: Math.ceil((Math.max(fromLatLng.lng, toLatLng.lng) + padLng) / S) * S,
+      south: Math.floor((Math.min(fromLatLng.lat, toLatLng.lat) - padLat) / S) * S,
+      north: Math.ceil((Math.max(fromLatLng.lat, toLatLng.lat) + padLat) / S) * S,
+    };
+  };
+  const cells = (b, k) => (b.east - b.west) * (b.north - b.south) / (FABDEM_ARCSEC * k) ** 2;
+  let k = 2, bb = boxAt(k);
+  while (cells(bb, k) > ENERGY_GUIDE_CELLS && k < ENERGY_GUIDE_MAX_STEP) { k *= 2; bb = boxAt(k); }
+  if (cells(bb, k) > DEM_MOSAIC_MAX_CELLS / 2) return 'big';
+  const t0 = performance.now();
+  const { height, mask, H, W, S } = await loadFabdemGuideMosaic(bb, k, signal);
+  if (!mask.includes(1)) return null;
+  const tDem = performance.now();
+  const wet = new Uint8Array(W * H);
+  if (params.useWaterMask !== false) {
+    for (let i = 0; i < wet.length; i++) if (mask[i] && height[i] === 0) wet[i] = 1;   // o mar do FABDEM é 0 m exato
+    const fill = (rings) => fillRingsEvenOdd(rings.map((r) => r.map((p) => [(p[0] - bb.west) / S, (bb.north - p[1]) / S])), wet, W, H);
+    try {
+      await forEachFgbFeature(WATER_AREAS_FGB, bb, (f) => {
+        const g = f.geometry;
+        if (g?.type === 'Polygon') fill(g.coordinates);
+        else if (g?.type === 'MultiPolygon') g.coordinates.forEach(fill);
+        return true;
+      }, { signal });
+    } catch (e) {
+      if (signal.aborted) throw demAbortError();
+      console.warn('[energy] guia sem a água:', e.message);
+    }
+    // Quatro níveis num padrão 2×2: nenhum passo da grade cai no mesmo nível.
+    const step = ENERGY_GUIDE_WATER_GRADE * S * M_PER_DEG;
+    for (let i = 0; i < wet.length; i++) {
+      if (!wet[i]) continue;
+      const odd = Math.floor(i / W) & 1, level = odd ? 3 - (i % W & 1) : (i % W & 1);
+      height[i] += ENERGY_GUIDE_WATER_M + step * level;
+    }
+  }
+  if (signal.aborted) throw demAbortError();
+  const cell = (p) => [
+    Math.max(0, Math.min(H - 1, Math.floor((bb.north - p.lat) / S))),
+    Math.max(0, Math.min(W - 1, Math.floor((p.lng - bb.west) / S)))];
+  const [seedR, seedC] = cell(fromLatLng), [goalR, goalC] = cell(toLatLng);
+  mask[seedR * W + seedC] = 1; mask[goalR * W + goalC] = 1;
+  const dy = S * Math.PI / 180 * 6378137;
+  const tWater = performance.now();
+  const res = await runEnergyWorker({
+    height, mask, networkMask: null, H, W, dx: dy * cosLat, dy, seedR, seedC, goalR, goalC,
+    mode: 'from', cost: readCost(params), nDirs: 16,
+  });
+  if (signal.aborted) throw demAbortError();
+  console.info(`[energy] guia ${W}×${H} (${k}″): relevo ${(tDem - t0).toFixed(0)} ms · água ` +
+    `${(tWater - tDem).toFixed(0)} ms · caminho ${(performance.now() - tWater).toFixed(0)} ms`);
+  if (!res.path || !res.path.length) return null;
+  const pts = Array.from(res.path, (i) => [bb.north - (Math.floor(i / W) + 0.5) * S, bb.west + (i % W + 0.5) * S]);
+  return { pts, cum: cumulativeMeters(pts), wet: Array.from(res.path, (i) => !!wet[i]) };
+}
+function cumulativeMeters(pts) {
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + L.latLng(pts[i - 1]).distanceTo(L.latLng(pts[i])));
+  return cum;
+}
+
+// Andamento na linha de estado da barra; fora do editor ela não existe, e o
+// aviso viraria um toast de um cálculo que ninguém espera mais.
+function noteLongRoute(msg, ms = 60000) {
+  if (drawingMode) showToast(msg, ms, 'working');
+}
+
+async function energyRouteLong(fromLatLng, toLatLng, signal) {
+  if (poolEmpty) {
+    poolNotice('o traçado por menor energia volta', 'Este trecho ficou em linha reta.');
+    return straightPath(fromLatLng, toLatLng);
+  }
+  noteLongRoute('Trecho longo: procurando o caminho geral…');
+  let guide = null;
+  try {
+    await ensureGeoTIFF();
+    guide = await energyGuide(fromLatLng, toLatLng, signal);
+  } catch (e) {
+    if (signal.aborted) throw demAbortError();
+    console.warn('[energy] guia falhou:', e.message);
+  }
+  if (!guide || guide === 'big') {
+    showToast(guide === 'big' ? 'Trecho grande demais pra calcular aqui — ficou em linha reta. Ponha um ponto no meio.'
+      : 'Sem dados de relevo pra este trecho agora — ficou em linha reta.', 6000, 'problem');
+    return straightPath(fromLatLng, toLatLng);
+  }
+  // Alvos ao longo do guia, em terra: o da parte i fica ENERGY_PART_KM adiante de
+  // onde se espera que o corte da anterior caia.
+  const total = guide.cum[guide.cum.length - 1];
+  const partM = ENERGY_PART_KM * 1000, advance = partM * ENERGY_PART_KEEP;
+  const targets = [];
+  for (let at = partM, i = 0; total - at > advance / 2; at += advance) {
+    while (guide.cum[i] < at) i++;
+    let j = i;
+    while (j < guide.wet.length && guide.wet[j]) j++;
+    if (j >= guide.pts.length - 1) break;
+    if (!targets.length || guide.cum[j] > targets[targets.length - 1].at) targets.push({ at: guide.cum[j], ll: L.latLng(guide.pts[j]) });
+  }
+  targets.push({ at: total, ll: toLatLng });
+  const out = [];
+  let from = fromLatLng, energyJ = 0;
+  for (let i = 0; i < targets.length; i++) {
+    noteLongRoute(`Traçando pelo terreno: parte ${i + 1} de ${targets.length}…`);
+    const part = await energyRouteInner(from, targets[i].ll, 'free', signal, true);
+    let end = part.length - 1;
+    const exact = !!part.cumJ;   // sem cumJ = a parte ficou em reta (sem relevo/caminho)
+    if (exact && i < targets.length - 1) {
+      const cum = cumulativeMeters(part);
+      const keep = cum[end] * ENERGY_PART_KEEP;
+      while (end > 1 && cum[end - 1] >= keep) end--;
+    }
+    for (let j = out.length ? 1 : 0; j <= end; j++) out.push(part[j]);
+    energyJ += exact ? part.cumJ[end] : NaN;
+    // O ponto é o centro de uma célula; meia célula de volta ao canto faz a
+    // parte seguinte sair da MESMA célula (energyRouteInner arredonda o canto).
+    from = exact ? L.latLng(part[end][0] + FABDEM_ARCSEC / 2, part[end][1] - FABDEM_ARCSEC / 2) : L.latLng(part[end]);
+  }
+  noteLongRoute('Trecho longo traçado.', 1500);
+  if (Number.isFinite(energyJ)) out.routedEnergyJ = energyJ;
+  return out;
+}
+
+// `part` = uma parte de trecho longo (energyRouteLong): o mar também barra e o
+// caminho leva a energia acumulada em cada ponto (`cumJ`).
+async function energyRouteInner(fromLatLng, toLatLng, mode, signal, part = false) {
   const checkAbort = () => { if (signal.aborted) throw demAbortError(); };
   // Clampa nos dois lados: sem teto, um valor corrompido importado inflaria
   // a bbox do mosaico FABDEM e alocaria um Float32Array gigante. 200% é
@@ -15184,6 +15384,15 @@ async function energyRouteInner(fromLatLng, toLatLng, mode, signal) {
     // rota virava reta EM SILÊNCIO.
     showToast('Sem dados de relevo pra este trecho agora — ficou em linha reta.', 4000);
     return straightPath(fromLatLng, toLatLng);
+  }
+
+  // O mar do FABDEM é terreno válido a 0 m exato: plano, atrairia a rota longa de
+  // litoral. Marcado antes da suavização, que borra o zero.
+  let sea = null;
+  if (part && params.useWaterMask !== false) {
+    for (let i = 0; i < dem.height.length; i++) {
+      if (dem.mask[i] && dem.height[i] === 0) (sea ||= new Uint8Array(dem.height.length))[i] = 1;
+    }
   }
 
   // Passo da célula em metros — usado já pelo tratamento σ e depois pelo worker.
@@ -15311,6 +15520,10 @@ async function energyRouteInner(fromLatLng, toLatLng, mode, signal) {
       waterInfo = `${water.polys.length} áreas, ${water.lines.length} rios`;
     }
   } catch (e) { checkAbort(); console.warn('[energy] máscara de água falhou:', e.message); }
+  if (sea) {
+    block ||= new Uint8Array(dem.W * dem.H);
+    for (let i = 0; i < sea.length; i++) if (sea[i]) { block[i] = 1; waterCells++; }
+  }
 
   // Viário: (a) CORREDORES passáveis sobre a água — estradas/pontes atravessam
   // a água, como no sampasimu (só precisa se a água barrou alguma célula);
@@ -15417,6 +15630,7 @@ async function energyRouteInner(fromLatLng, toLatLng, mode, signal) {
     // minimizou — viaja no array do caminho (como o deckFlag) até a barra de
     // métricas, que a exibe ao lado da estimativa route-level.
     if (Number.isFinite(res.pathEnergy)) out.routedEnergyJ = res.pathEnergy;
+    if (part) out.cumJ = Array.from(res.path, (i) => res.energy[i]);
     return out;
   } catch (e) {
     checkAbort();
