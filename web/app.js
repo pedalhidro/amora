@@ -17222,7 +17222,10 @@ function setProfileTip(at) {
   profileTip.textContent =
     `${fmtDistCompact(at.dist)} · ${Math.round(at.elev)} m · ${sign}${Math.abs(pct).toFixed(0)} %`;
   profileTip.classList.add('is-live');
-  profileTip.style.left = `${Math.max(0, Math.min(100, at.frac * 100))}%`;
+  // Centrado no cursor, mas sem sair do gráfico: o limite depende da largura do
+  // texto (medida depois de escrito).
+  const w = traceProfile.clientWidth, half = profileTip.offsetWidth / 2;
+  profileTip.style.left = `${Math.max(half + 4, Math.min(w - half - 4, at.frac * w))}px`;
 }
 function profileGeo() {
   if (_profileGeo) return _profileGeo;

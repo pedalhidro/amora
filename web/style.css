@@ -4281,8 +4281,7 @@ body .trace-controls .trace-metrics:hover { background: var(--ui-state-hover); b
   pointer-events: none;
 }
 .trace-profile-tip.is-live {
-  right: auto;
-  left: clamp(70px, var(--profile-x, 50%), calc(100% - 70px));
+  right: auto; /* o `left` vem do setProfileTip */
   transform: translateX(-50%);
 }
 .draft-sweep { pointer-events: none; }
