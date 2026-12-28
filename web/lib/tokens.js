@@ -25,7 +25,8 @@ export const tokens = {
       "innerActions": "5",
       "posterArt": "650",
       "posterUi": "700",
-      "posterPanel": "1500"
+      "posterPanel": "1500",
+      "window": "4500"
     },
     "shadow": {
       "elevated": "0px 4px 16px rgb(16 24 32 / 0.14)",

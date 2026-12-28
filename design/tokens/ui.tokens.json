@@ -253,6 +253,18 @@
             ]
           }
         }
+      },
+      "window": {
+        "$value": 4500,
+        "$type": "number",
+        "$description": "Janela que deixa o mapa vivo (parâmetros do Traçar), abaixo dos modais.",
+        "$extensions": {
+          "info.pedalhidrografi": {
+            "usage": [
+              "z-index"
+            ]
+          }
+        }
       }
     },
     "shadow": {

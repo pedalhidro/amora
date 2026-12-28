@@ -223,6 +223,7 @@ técnicos".
 | `ui.layer.poster-art` | `650` | Arte do editor. |
 | `ui.layer.poster-ui` | `700` | Alças de edição sobre a arte. |
 | `ui.layer.poster-panel` | `1500` | Painel do editor. |
+| `ui.layer.window` | `4500` | Janela que deixa o mapa vivo (parâmetros do Traçar), abaixo dos modais. |
 | `ui.shadow.elevated` | `0px 4px 16px rgb(16 24 32 / 0.14)` | Sombra de elevação comum. |
 | `ui.font.display` | `Fredoka, "Open Sans", system-ui, sans-serif` | Títulos de passeio, de folha e números grandes: a letra dos pôsteres. |
 | `ui.font.text` | `"Open Sans", system-ui, -apple-system, "Segoe UI", sans-serif` | Texto de leitura: histórias, formulários, menus e botões. |

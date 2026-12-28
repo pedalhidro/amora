@@ -4641,3 +4641,50 @@ body.pool-empty :is(#subir-imagens-btn, #subir-upload-media, #subir-new-tour, #i
 body.pool-empty .layer-row[data-pool] > label > span::after { content: " · sem créditos"; }
 /* Passeio sem rota: a folha dele é o HTML do servidor, que traz a faixa de fotos. */
 body.pool-empty #tour-article :is(img[src*="/photos/"], img[src*="/clips/"]) { display: none; }
+
+/* ═══ v478 — janela dos parâmetros do Traçar ═════════════════════════════════
+   Não é um diálogo modal: nada fica escurecido, e o mapa e a barra do editor
+   seguem respondendo. Posição e altura vêm do placeParamsWindow (app.js). */
+.modal.modal-window {
+  background: transparent;
+  pointer-events: none;
+  z-index: var(--ui-layer-window);
+}
+.modal.modal-window > .modal-content { pointer-events: auto; }
+@media (min-width: 761px) {
+  .modal.modal-window > .modal-content { position: absolute; }
+  /* O título é a alça: preso no alto, arrasta a janela. */
+  .modal.modal-window header {
+    position: sticky;
+    background: var(--ui-surface-panel);
+    pointer-events: auto;
+    cursor: move;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .modal.modal-window > .modal-content > header + *:not(iframe) { padding-top: 6px; }
+}
+@media (min-width: 761px) and (pointer: fine) {
+  .modal.modal-window > .modal-content > .close-dot { position: sticky; float: left; margin: 8px 0 -21px 9px; }
+}
+@media (max-width: 760px) {
+  /* Folha baixa em cima da barra: desfazer, modo e números continuam à mão. O
+     perfil de elevação sai enquanto ela está aberta, pra sobrar mapa. */
+  #params-modal.modal-window { bottom: var(--trace-bar-top, 0px); }
+  #params-modal.modal-window .modal-content {
+    max-height: 38vh;
+    margin: 0 6px;
+    border-bottom: 1px solid var(--ui-border-default);
+    border-radius: 12px;
+    padding-bottom: 0;
+  }
+  body:has(#params-modal:not([hidden])) .trace-profile { display: none; }
+}
+/* Primeiro título logo depois do "Mostrar explicações": sem a linha e o vão que
+   separam as seções seguintes. */
+#params-modal .param-help-toggle + .ds-h3 { margin-top: 0; padding-top: 0; border-top: 0; }
+@media (max-width: 760px) {
+  #params-modal .params-body { padding-top: 42px; gap: 6px; }
+  #params-modal .params-body > .muted { margin-bottom: 0; }
+}

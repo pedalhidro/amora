@@ -158,6 +158,7 @@
   --ui-layer-poster-art: 650;
   --ui-layer-poster-ui: 700;
   --ui-layer-poster-panel: 1500;
+  --ui-layer-window: 4500;
   --ui-shadow-elevated: var(--ref-space-0) var(--ref-space-4) var(--ref-space-16) var(--ref-color-alpha-ink-14);
   --ui-font-display: var(--ref-font-display);
   --ui-font-text: var(--ref-font-text);

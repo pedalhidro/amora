@@ -1887,6 +1887,14 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
     do vocabulário): vale pra todos os trechos, inclusive geometria importada,
     pede confirmação acima de `REROUTE_CONFIRM_THRESHOLD` e entra no
     histórico.
+- **Parâmetros do Traçar = janela, não diálogo (v478).** `#params-modal` tem a
+  classe `.modal-window`: sem véu, sem `inert` no fundo, sem prender o Tab
+  (`isBlocking`), z `ui.layer.window` (abaixo dos modais). `placeParamsWindow` a
+  põe embaixo da barra do editor (desktop; arrasta pelo título) ou logo acima dela
+  (celular, `--trace-bar-top`; o perfil some enquanto ela está aberta). Com ela
+  aberta o editor está VIVO: handler de teclado ou de mapa não pode supor o
+  contrário. Sair do editor ou entrar no modo Ver a fecha. As janelas que ela abre
+  (fontes de dados, SUV) seguem modais.
 - **Menor energia pelo viário: vias que ficam de fora (v475).** Quatro opções no
   diálogo dos parâmetros (`#params-modal`, "Vias que a rota evita"; "Restaurar
   padrões" as desliga; ajuste técnico novo nesse diálogo entra em "Avançado"): sem vias rápidas (motorway/

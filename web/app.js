@@ -12227,9 +12227,10 @@ function routingModeLabel(mode) {
 }
 
 document.addEventListener('keydown', (e) => {
-  // Defer to whatever modal is open instead of acting on the drawing tool
-  // (Esc closes the top modal in the global handler at the end of the file).
-  if (!paramsModal.hidden) return;
+  // A janela dos parâmetros deixa o editor vivo: desfazer/refazer valem com ela
+  // aberta, menos com o cursor num campo (ali o Ctrl+Z é do texto). O Esc a
+  // fecha pelo handler global do fim do arquivo.
+  if (paramsModal.contains(e.target) && e.target.matches?.('input[type="number"], select')) return;
   const saveModalOpen = document.getElementById('save-modal') && !document.getElementById('save-modal').hidden;
   if (saveModalOpen) return; // Enter is the name input's; Esc is the global one
   if (!drawingMode) return;
@@ -12324,6 +12325,7 @@ function chaikinSmooth(points, iterations = 2) {
 
 function enterPreviewMode() {
   if (!drawingMode || previewMode) return;
+  paramsModal.hidden = true;
   previewMode = true;
   document.body.classList.add('trace-preview');   // oculta marcadores/rótulos (CSS)
   // Suaviza a linha exibida (Chaikin sobre o caminho montado).
@@ -12351,6 +12353,7 @@ function exitPreviewMode() {
 }
 
 function exitDrawingMode() {
+  paramsModal.hidden = true;   // a janela é do editor
   // Cancelar/Esc NÃO descartam o traçado: o rascunho fica no localStorage e
   // volta no próximo Traçar (o descarte explícito é o 🗑 da barra). Uma
   // gravação debounced ainda pendente precisa ser descarregada AGORA — senão
@@ -17550,10 +17553,61 @@ function updateCostReadout() {
   if (betaReadout)   betaReadout.textContent   = fmt4(c.beta / 1000);
 }
 
+// Os parâmetros abrem numa JANELA, não num diálogo modal (`.modal-window` no
+// index.html; ver isBlocking): o mapa e a barra do editor seguem vivos. No
+// desktop ela nasce embaixo da barra e se arrasta pelo título; no celular é uma
+// folha baixa logo acima da barra (`--trace-bar-top`).
+const paramsWindow = paramsModal.querySelector('.modal-content');
+const PARAMS_WINDOW_MARGIN = 10;
+const PARAMS_WINDOW_MIN_H = 260;
+let paramsWindowAt = null;   // {left, top} de quem arrastou; null = embaixo da barra
+function placeParamsWindow() {
+  if (paramsModal.hidden) return;
+  const m = PARAMS_WINDOW_MARGIN;
+  const bar = document.getElementById('trace-controls').getBoundingClientRect();
+  if (isMobileViewport()) {
+    paramsWindow.style.left = paramsWindow.style.top = paramsWindow.style.maxHeight = '';
+    paramsModal.style.setProperty('--trace-bar-top', `${Math.max(0, Math.round(window.innerHeight - bar.top + 6))}px`);
+    return;
+  }
+  const want = paramsWindowAt || { left: bar.left, top: bar.bottom + m };
+  const left = Math.max(m, Math.min(want.left, window.innerWidth - paramsWindow.offsetWidth - m));
+  const top = Math.max(m, Math.min(want.top, window.innerHeight - PARAMS_WINDOW_MIN_H - m));
+  paramsWindow.style.left = `${Math.round(left)}px`;
+  paramsWindow.style.top = `${Math.round(top)}px`;
+  paramsWindow.style.maxHeight = `${Math.round(window.innerHeight - top - m)}px`;
+}
 paramsBtn.addEventListener('click', () => {
+  if (!paramsModal.hidden) { paramsModal.hidden = true; return; }
   fillParamInputs();
   paramsModal.hidden = false;
+  placeParamsWindow();
 });
+window.addEventListener('resize', placeParamsWindow);
+// A barra cresce quando a rota ganha números e perfil: a janela acompanha.
+if (typeof ResizeObserver === 'function') {
+  new ResizeObserver(placeParamsWindow).observe(document.getElementById('trace-controls'));
+}
+(function setupParamsWindowDrag() {
+  const bar = paramsWindow.querySelector('header');
+  let drag = null;
+  bar.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || isMobileViewport()) return;
+    const r = paramsWindow.getBoundingClientRect();
+    drag = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top };
+    try { bar.setPointerCapture(e.pointerId); } catch (_) { /* ok */ }
+    e.preventDefault();
+  });
+  bar.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    paramsWindowAt = { left: e.clientX - drag.dx, top: e.clientY - drag.dy };
+    placeParamsWindow();
+  });
+  const end = (e) => { if (drag && e.pointerId === drag.id) drag = null; };
+  bar.addEventListener('pointerup', end);
+  bar.addEventListener('pointercancel', end);
+  bar.addEventListener('lostpointercapture', end);
+})();
 
 // Explicações dos parâmetros: o texto vivia só no `title` de cada linha
 // (tooltip de mouse — o iOS nunca mostra). Vira texto visível sob a linha,
@@ -21209,7 +21263,7 @@ let _syncModalBackdrop = null;   // setupModalA11y expõe o seu syncBackdrop aqu
   function onShown(modal) {
     if (openStack.includes(modal)) return;
     modal.setAttribute('role', 'dialog');
-    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-modal', String(isBlocking(modal)));
     const heading = modal.querySelector('.modal-content header h2, .modal-content h2, .modal-content h3, h2, h3');
     if (heading) {
       if (!heading.id) heading.id = (modal.id || 'modal') + '-title';
@@ -21225,7 +21279,8 @@ let _syncModalBackdrop = null;   // setupModalA11y expõe o seu syncBackdrop aqu
   // A folha do passeio ANCORADA (desktop, body.ride-docked) não é um diálogo
   // modal: fica ao lado do mapa, que segue vivo. Ela entra na pilha (Esc a
   // fecha, o foco vai pro título) mas não torna o fundo inerte nem prende o Tab.
-  const isBlocking = (m) =>
+  // O mesmo vale pras janelas (`.modal-window` — os parâmetros do Traçar).
+  const isBlocking = (m) => !m.classList.contains('modal-window') &&
     !(m.id === 'route-modal' && document.body.classList.contains('ride-docked'));
   function syncBackdrop() {
     const blocked = openStack.some(isBlocking);
