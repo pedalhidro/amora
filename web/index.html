@@ -775,15 +775,14 @@
       </div>
     </div>
 
-    <!-- Viário OSM: espessura da linha (engrenagem na camada) -->
-    <div id="viario-modal" class="modal" hidden>
+    <!-- Viário OSM: espessura da linha (Configurar, na linha da camada). Painel vivo. -->
+    <div id="viario-modal" class="modal modal-window" hidden>
       <div class="modal-content params-modal-content">
         <header>
           <h2>Viário OSM</h2>
           <button class="close" id="viario-close" type="button" aria-label="Fechar">&times;</button>
         </header>
         <div class="params-body">
-          <p class="muted">A largura é a da rua no chão: a linha engrossa quando você aproxima. De longe ela fica fina demais pra ver; a espessura mínima na tela segura a linha visível. Nos zooms 10 e 11 ela nunca fica abaixo de 0,2 px.</p>
           <label class="param-row">
             <span class="param-label">Largura no chão</span>
             <span class="param-input"><input type="range" id="viario-width" min="1" max="30" step="1"> <output id="viario-width-out"></output></span>
@@ -795,6 +794,10 @@
           <div class="params-actions">
             <button type="button" id="viario-reset" class="linkbtn">Restaurar padrões</button>
           </div>
+          <details class="params-explain">
+            <summary>De perto e de longe</summary>
+            <p class="muted">A largura é a da rua no chão: a linha engrossa quando você aproxima. De longe ela fica fina demais para ver; a espessura mínima na tela segura a linha visível. Nos zooms 10 e 11 ela nunca fica abaixo de 0,2 px.</p>
+          </details>
         </div>
       </div>
     </div>

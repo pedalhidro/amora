@@ -257,7 +257,7 @@
       "window": {
         "$value": 4500,
         "$type": "number",
-        "$description": "Painel que deixa o mapa vivo (Ajustes da rota, Câmera Topográfica), abaixo dos modais.",
+        "$description": "Painel que deixa o mapa vivo (Ajustes da rota, Câmera Topográfica, Viário OSM), abaixo dos modais.",
         "$extensions": {
           "info.pedalhidrografi": {
             "usage": [

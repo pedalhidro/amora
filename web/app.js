@@ -7323,6 +7323,7 @@ function applyAllSettings() {
   applyFovConeSettings();
   mosaicCtl.applySettings();
   viarioLayer.restyle();
+  syncPaneInputs();
   applyLiveLocation();   // liga/desliga transmissão + leitura de posições ao vivo
 }
 // Cone de visada: a opacidade pega efeito via CSS var (live), mas o
@@ -9930,10 +9931,13 @@ updateMenuBtnPressed();
 // O toggle das rotas agora mora no ícone ☰ da linha "Rotas do Censo Hidrográfico" no
 // painel de camadas (ver makeRow). A lógica fica aqui pra reaproveitar o
 // estado + a persistência da sidebar.
+// Aberta = À VISTA: no desktop a folha do passeio e os painéis vivos encaixam no
+// lugar dela, e a lista embaixo deles não conta.
 function routesSidebarOpen() {
+  const cl = document.body.classList;
   return isMobileViewport()
-    ? document.body.classList.contains('sidebar-open')
-    : !document.body.classList.contains('sidebar-hidden');
+    ? cl.contains('sidebar-open')
+    : !cl.contains('sidebar-hidden') && !cl.contains('ride-docked') && !cl.contains('pane-docked');
 }
 function openRoutesSidebar() {
   if (!routesSidebarOpen()) toggleRoutesSidebar();
@@ -9944,7 +9948,11 @@ function toggleRoutesSidebar() {
     if (willOpen) closeOtherMobileDialogs('sidebar');
     document.body.classList.toggle('sidebar-open');
   } else {
-    const nowHidden = !document.body.classList.contains('sidebar-hidden');
+    const nowHidden = routesSidebarOpen();
+    if (!nowHidden) {   // pediu a lista: quem está na frente dela sai
+      closePanes();
+      if (document.body.classList.contains('ride-docked')) closeRouteModal();
+    }
     document.body.classList.toggle('sidebar-hidden', nowHidden);
     try { localStorage.setItem(SIDEBAR_HIDDEN_KEY, nowHidden ? '1' : '0'); } catch {}
     // Trigger a Leaflet reflow so the map fills the new width cleanly.
@@ -10033,9 +10041,7 @@ fitTopbarActions();
 document.fonts?.ready.then(fitTopbarActions);
 
 function updateMenuBtnPressed() {
-  const visible = isMobileViewport()
-    ? document.body.classList.contains('sidebar-open')
-    : !document.body.classList.contains('sidebar-hidden');
+  const visible = routesSidebarOpen();
   for (const btn of document.querySelectorAll('#routes-panel-toggle, .layer-routes-btn, #rides-btn')) {
     btn.setAttribute('aria-pressed', String(visible));
   }
@@ -10731,8 +10737,8 @@ window.addEventListener('resize', () => {
 });
 
 // ─── Painéis vivos (.modal-window) ───────────────────────────────────────────
-// Folha que se ajusta OLHANDO o mapa (Ajustes da rota, Câmera Topográfica): não
-// é um diálogo modal (ver isBlocking) — nada escurece, e o mapa, a barra do
+// Folha que se ajusta OLHANDO o mapa (Ajustes da rota, Câmera Topográfica,
+// Viário OSM): não é um diálogo modal (ver isBlocking) — nada escurece, e o mapa, a barra do
 // editor e o painel de camadas seguem respondendo. Quem decide o lugar é o
 // tamanho da tela, em `data-pane` (o CSS só lê isso):
 //   dock  — tela larga: encaixado à direita, na vaga da folha do passeio (no
@@ -10753,6 +10759,7 @@ const openPanes = (layout) => [..._panes.keys()].filter((m) => !m.hidden && (!la
 // Quanto do mapa a vaga da direita cobre (folha do passeio ou painel): os
 // controles da direita, a barra do editor e os enquadres descontam isso.
 let _rightDockCover = 0;
+let _rightDocked = false;
 function syncRightDock() {
   const cl = document.body.classList;
   const pane = openPanes('dock').length > 0;
@@ -10763,6 +10770,10 @@ function syncRightDock() {
   document.body.style.setProperty('--dock-cover', `${_rightDockCover}px`);
   cl.toggle('pane-docked', pane);
   cl.toggle('pane-sheet', openPanes('sheet').length > 0);
+  if (docked !== _rightDocked) {   // a lista saiu de vista, ou voltou
+    _rightDocked = docked;
+    updateMenuBtnPressed();
+  }
 }
 
 function placePanes() {
@@ -10811,6 +10822,13 @@ function openPane(modal) {
     placePanes();
     keepTraceInView(before);
   }
+}
+// Outra coisa mudou estes ajustes com o painel aberto (uma cena, o chip "Camadas
+// da rota", uma importação): os campos acompanham. Senão o próximo toque num
+// deles gravaria de volta os valores velhos de todos.
+function syncPaneInputs() {
+  if (!document.getElementById('camera-topo-modal').hidden) fillCameraTopoInputs();
+  if (!document.getElementById('viario-modal').hidden) fillViarioInputs();
 }
 // Fecha os painéis encaixados e as folhas. Os soltos ficam: não disputam lugar.
 function closePanes() {
@@ -18436,7 +18454,8 @@ if (ctopoModal) {
   });
 }
 
-// ─── Modal do Viário OSM (engrenagem na camada) ──────────────────────────────
+// ─── Painel do Viário OSM (Configurar, na linha da camada) ───────────────────
+// Painel vivo: arrastar uma régua redesenha as ruas que estão à vista ao lado.
 const viarioModal = document.getElementById('viario-modal');
 const viarioWidth = document.getElementById('viario-width');
 const viarioMinPx = document.getElementById('viario-min-px');
@@ -18453,7 +18472,7 @@ function syncViarioOutputs() {
 }
 function openViarioModal() {
   fillViarioInputs();
-  viarioModal.hidden = false;
+  openPane(viarioModal);
 }
 if (viarioModal) {
   // `input` redesenha na hora (um desenho por quadro, sem baixar nada);
@@ -18471,7 +18490,6 @@ if (viarioModal) {
     el.addEventListener('change', saveSettings);
   }
   document.getElementById('viario-close')?.addEventListener('click', () => { viarioModal.hidden = true; });
-  viarioModal.addEventListener('click', (e) => { if (e.target === viarioModal) viarioModal.hidden = true; });
   document.getElementById('viario-reset')?.addEventListener('click', () => {
     Object.assign(settings.viario, SETTINGS_DEFAULTS.viario);
     saveSettings();
@@ -21886,6 +21904,7 @@ function applyWelcomeTopo(useRmsampa, pct = WELCOME_TOPO_PCT) {
       c.minElev = null; c.maxElev = null; c.maxSlope = null;
       saveSettings();
       refreshCameraTopo();
+      syncPaneInputs();
     }
   }
   setLayerOn(off, false);
@@ -21941,6 +21960,7 @@ function endScene({ restore = true, silent = false } = {}) {
     c.minElev = cam.minElev; c.maxElev = cam.maxElev; c.maxSlope = cam.maxSlope;
     saveSettings();
     refreshCameraTopo();
+    syncPaneInputs();
   }
   for (const [id, v] of Object.entries(pct || {})) setLayerPct(id, v);
   // Primeiro sai o que a cena ligou, depois volta o que estava.
@@ -22008,6 +22028,7 @@ function applyViewSettings(groups) {
   viarioLayer.restyle();
   refreshCameraTopo();
   mosaicCtl.applySettings();
+  syncPaneInputs();
 }
 
 // `view` vem do servidor (escrito sem senha): só entram camadas que existem e

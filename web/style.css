@@ -2070,7 +2070,7 @@ body.trace-preview .tp-label { display: none !important; }
   align-self: center;
   accent-color: var(--ui-accent-default);
 }
-.param-input output { min-width: 6ch; text-align: right; }
+.param-input output { min-width: 6ch; align-self: center; text-align: right; }
 @media (pointer: coarse) {
   .param-input input[type="range"] { min-height: var(--ui-target-min); }
 }
@@ -4625,8 +4625,8 @@ body.pool-empty .layer-row[data-pool] > label > span::after { content: " · sem 
 body.pool-empty #tour-article :is(img[src*="/photos/"], img[src*="/clips/"]) { display: none; }
 
 /* ═══ v480 — painéis vivos (.modal-window) ═══════════════════════════════════
-   Ajustes da rota e Câmera Topográfica. Não são diálogos modais: nada fica
-   escurecido, e o mapa segue respondendo. O app.js decide o lugar pelo tamanho
+   Ajustes da rota, Câmera Topográfica e Viário OSM. Não são diálogos modais:
+   nada fica escurecido, e o mapa segue respondendo. O app.js decide o lugar pelo tamanho
    da tela e o escreve em data-pane (placePanes); aqui só se lê isso. */
 .modal.modal-window {
   background: transparent;
@@ -4673,6 +4673,9 @@ body.pool-empty #tour-article :is(img[src*="/photos/"], img[src*="/clips/"]) { d
   padding: 64px 12px 12px;
 }
 .modal-window[data-pane="dock"] > .modal-content { width: min(420px, 46vw); max-height: none; }
+/* Duas réguas não precisam da altura toda: sem a lista embaixo, sobra mapa. */
+body.sidebar-hidden #viario-modal[data-pane="dock"] { align-items: flex-start; }
+body.sidebar-hidden #viario-modal[data-pane="dock"] > .modal-content { max-height: 100%; }
 .modal-window[data-pane="float"] > .modal-content { position: absolute; }
 .modal-window:not([data-pane="sheet"]) .modal-content > header {
   pointer-events: auto;
