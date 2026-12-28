@@ -22,15 +22,23 @@
 // Custo v2 por aresta: GraphEngine.stepCost (graph-engine.js, vendorado do
 // simujaules — a mesma fórmula do v2Edge do energy-worker e do v2EdgeCostFn do
 // app.js). Mensagens (todas com reqId, ecoado na resposta):
-//   {kind:'load', buf}                       → {kind:'loaded', N, E, ms}
-//   {kind:'route', from, to, bb, cost}       → {kind:'done', path, deck, J, nAllowed, ms}
+//   {kind:'load', buf, types}                → {kind:'loaded', N, E, types, ms}
+//        types (opcional) = geo/sampa-viario-vias.bin, o tipo de cada via; a
+//        resposta diz se ele serviu (tem que ser do MESMO bake do grafo).
+//   {kind:'route', from, to, bb, cost, avoid} → {kind:'done', path, deck, J, avoidedM, nAllowed, ms}
 //        path = Float64Array [lat,lng,…] com as pontas reais costuradas; deck =
 //        Uint8Array (1 = interior de tabuleiro); path null = sem caminho.
+//        avoid = soma dos tipos de via a deixar de fora (1 = via rápida, 2 =
+//        caminho a pé, 4 = portão ou via particular; ver lib/road-filter.js). Se não há caminho sem elas, uma
+//        2ª busca usa o MÍNIMO delas; avoidedM = quantos metros da rota.
 //   erro → {kind:'error', message}
 /* eslint-env worker */
 importScripts('./graph-engine.js');
 const stepCost = self.GraphEngine.stepCost;
 
+// 2ª busca com `avoid`: cada metro de via deixada de fora custa isto a mais (J)
+// — ~300× o plano. Só decide QUAL caminho; não entra na energia devolvida.
+const AVOID_J_PER_M = 5000;
 const BLOCK = 1024;          // nós por bloco do índice espacial
 let G = null;                // grafo decodificado
 
@@ -38,7 +46,9 @@ let G = null;                // grafo decodificado
 // mesmo formato do decodeViarioGraph antigo do app.js. Nós em µgrau (1e-6),
 // elevação em decímetros, flags bit0 = interior de tabuleiro, bit1 = aresta de
 // cadeia pro nó i+1 (comprimento em chain[i], dm).
-function decode(buf) {
+// `typesBuf` (opcional): tipo de cada via, no formato PHVC (ver "Tipo das vias
+// do grafo" no build-viario.py).
+function decode(buf, typesBuf) {
   const dv = new DataView(buf);
   if (buf.byteLength < 24 || dv.getUint32(0, true) !== 0x47564850) // 'PHVG' LE
     throw new Error('grafo: magic inválido');
@@ -88,6 +98,13 @@ function decode(buf) {
     blk[b * 4] = s; blk[b * 4 + 1] = n; blk[b * 4 + 2] = w; blk[b * 4 + 3] = ea;
   }
 
+  const types = decodeTypes(typesBuf, N, NESC, EX, flags);
+  // Tipo da aresta de cadeia i→i+1: bits 2–4 de flags[i]; das explícitas: xc.
+  if (types) {
+    for (let i = 0, k = 0; i < N; i++) if (flags[i] & 2) flags[i] |= types[k++] << 2;
+  }
+  const exC = types && types.subarray(types.length - EX);
+
   // CSR SÓ das arestas explícitas (as de cadeia são implícitas). A ordem de
   // preenchimento (k crescente, u→v e v→u) é a mesma do CSR completo antigo.
   const xptr = new Uint32Array(N + 1);
@@ -96,15 +113,38 @@ function decode(buf) {
   const XE = xptr[N];
   const xt = new Uint32Array(XE);
   const xd = new Uint16Array(XE);
+  const xc = types ? new Uint8Array(XE) : null;
   const cursor = xptr.slice(0, N);
   for (let k = 0; k < EX; k++) {
     const u = exU[k], v = exV[k], d = exD[k];
-    let c = cursor[u]++; xt[c] = v; xd[c] = d;
-    c = cursor[v]++; xt[c] = u; xd[c] = d;
+    let c = cursor[u]++; xt[c] = v; xd[c] = d; if (xc) xc[c] = exC[k];
+    c = cursor[v]++; xt[c] = u; xd[c] = d; if (xc) xc[c] = exC[k];
   }
   let nChain = 0;
   for (let i = 0; i + 1 < N; i++) if (flags[i] & 2) nChain++;
-  return { N, latU, lngU, elev, flags, chain, xptr, xt, xd, blk, nb, loc: null, E: 2 * nChain + XE };
+  return { N, latU, lngU, elev, flags, chain, xptr, xt, xd, xc, blk, nb, loc: null, E: 2 * nChain + XE };
+}
+
+// PHVC → Uint8Array com o tipo de cada aresta (cadeia, depois explícitas), ou
+// null quando não há arquivo ou ele não é deste grafo.
+function decodeTypes(buf, N, NESC, EX, flags) {
+  if (!buf || buf.byteLength < 20) return null;
+  const dv = new DataView(buf), b = new Uint8Array(buf);
+  if (dv.getUint32(0, true) !== 0x43564850 || dv.getUint32(4, true) !== 1   // 'PHVC' LE, v1
+    || dv.getUint32(8, true) !== N || dv.getUint32(12, true) !== NESC || dv.getUint32(16, true) !== EX) return null;
+  let nChain = 0;
+  for (let i = 0; i < N; i++) if (flags[i] & 2) nChain++;
+  const out = new Uint8Array(nChain + EX);
+  let at = 0;
+  for (let p = 20; p < b.length;) {
+    let x = 0, mul = 1, c;
+    do { c = b[p++]; x += (c & 127) * mul; mul *= 128; } while (c & 128);
+    const end = at + Math.floor(x / 8);
+    if (end > out.length) return null;
+    out.fill(x & 7, at, end);
+    at = end;
+  }
+  return at === out.length ? out : null;
 }
 
 // Min-heap binário (prioridade f64 + id int) com deleção preguiçosa — o MESMO
@@ -146,9 +186,18 @@ class MinHeap {
 }
 
 // Roteia origem→destino restrito à bbox (paridade com o grafo por-bbox do FGB).
-function route(g, from, to, bb, cost) {
+function route(g, from, to, bb, cost, avoid) {
   const t0 = performance.now();
-  const { N, latU, lngU, elev, flags, chain, xptr, xt, xd, blk, nb } = g;
+  const { N, latU, lngU, elev, flags, chain, xptr, xt, xd, xc, blk, nb } = g;
+  if (avoid && !xc) throw new Error('grafo sem o tipo das vias');
+  // Com `avoid`, as pontas grudam numa via permitida — nunca num nó que só tem
+  // via deixada de fora.
+  const usable = (i) => {
+    if ((flags[i] & 2) && !((flags[i] >> 2) & avoid)) return true;
+    if (i > 0 && (flags[i - 1] & 2) && !((flags[i - 1] >> 2) & avoid)) return true;
+    for (let k = xptr[i], end = xptr[i + 1]; k < end; k++) if (!(xc[k] & avoid)) return true;
+    return false;
+  };
   const s6 = Math.round(bb.south * 1e6), n6 = Math.round(bb.north * 1e6);
   const w6 = Math.round(bb.west * 1e6),  e6 = Math.round(bb.east * 1e6);
   const fLat = Math.round(from.lat * 1e6), fLng = Math.round(from.lng * 1e6);
@@ -169,6 +218,7 @@ function route(g, from, to, bb, cost) {
         if (la < s6 || la > n6 || lg < w6 || lg > e6) continue;
         if (nA === glob.length) { const gr = new Int32Array(glob.length * 2); gr.set(glob); glob = gr; }
         glob[nA] = i; loc[i] = ++nA;
+        if (avoid && !usable(i)) continue;
         let dl = la - fLat, dg = lg - fLng;
         let d = dl * dl + dg * dg;
         if (d < sD) { sD = d; s = i; }
@@ -179,41 +229,58 @@ function route(g, from, to, bb, cost) {
     }
     if (s < 0 || t < 0) return { path: null, nAllowed: nA, ms: performance.now() - t0 };
 
-    const dist = new Float32Array(nA).fill(Infinity);
+    const dist = new Float32Array(nA);
     const prev = new Int32Array(nA);
     const done = new Uint8Array(nA);
-    const heap = new MinHeap();
     const ls = loc[s] - 1, lt = loc[t] - 1;
-    dist[ls] = 0;
-    heap.push(0, s);
-    while (heap.size) {
-      const u = heap.pop();
-      const lu = loc[u] - 1;
-      if (done[lu]) continue;
-      done[lu] = 1;
-      if (u === t) break;
-      const du = dist[lu], hu = elev[u];
-      // Vizinhos na ordem do CSR antigo: cadeia pra trás, cadeia pra frente,
-      // explícitas.
-      if (u > 0 && (flags[u - 1] & 2)) {
-        const v = u - 1, lv = loc[v] - 1;
-        if (lv >= 0 && !done[lv]) {
-          const nd = du + stepCost(chain[v] * 0.1, (elev[v] - hu) * 0.1, cost);
+    // Dijkstra. `extra` = J a mais por metro de via deixada de fora; Infinity =
+    // ela não existe.
+    const search = (extra) => {
+      dist.fill(Infinity); done.fill(0);
+      const heap = new MinHeap();
+      dist[ls] = 0;
+      heap.push(0, s);
+      while (heap.size) {
+        const u = heap.pop();
+        const lu = loc[u] - 1;
+        if (done[lu]) continue;
+        done[lu] = 1;
+        if (u === t) break;
+        const du = dist[lu], hu = elev[u];
+        const relax = (v, dm, cls) => {
+          const lv = loc[v] - 1;
+          if (lv < 0 || done[lv]) return;
+          const out = cls & avoid;
+          if (out && extra === Infinity) return;
+          const nd = du + stepCost(dm * 0.1, (elev[v] - hu) * 0.1, cost) + (out ? extra * dm * 0.1 : 0);
           if (nd < dist[lv]) { dist[lv] = nd; prev[lv] = u; heap.push(nd, v); }
-        }
+        };
+        // Vizinhos na ordem do CSR antigo: cadeia pra trás, cadeia pra frente,
+        // explícitas.
+        if (u > 0 && (flags[u - 1] & 2)) relax(u - 1, chain[u - 1], flags[u - 1] >> 2);
+        if (u + 1 < N && (flags[u] & 2)) relax(u + 1, chain[u], flags[u] >> 2);
+        for (let k = xptr[u], end = xptr[u + 1]; k < end; k++) relax(xt[k], xd[k], xc ? xc[k] : 0);
       }
-      if (u + 1 < N && (flags[u] & 2)) {
-        const v = u + 1, lv = loc[v] - 1;
-        if (lv >= 0 && !done[lv]) {
-          const nd = du + stepCost(chain[u] * 0.1, (elev[v] - hu) * 0.1, cost);
-          if (nd < dist[lv]) { dist[lv] = nd; prev[lv] = u; heap.push(nd, v); }
-        }
-      }
-      for (let k = xptr[u], end = xptr[u + 1]; k < end; k++) {
-        const v = xt[k], lv = loc[v] - 1;
-        if (lv < 0 || done[lv]) continue;
-        const nd = du + stepCost(xd[k] * 0.1, (elev[v] - hu) * 0.1, cost);
-        if (nd < dist[lv]) { dist[lv] = nd; prev[lv] = u; heap.push(nd, v); }
+      return done[lt] === 1;
+    };
+    let avoidedM = 0;
+    let J = 0;
+    if (search(Infinity)) J = dist[lt];
+    else if (avoid && search(AVOID_J_PER_M)) {
+      // Metros e energia de verdade da rota, sem o acréscimo: cada passo do
+      // caminho é a aresta mais barata entre os dois nós.
+      for (let v = t; v !== s;) {
+        const u = prev[loc[v] - 1];
+        let best = Infinity, bestE = 0, bestM = 0;
+        const look = (dm, cls) => {
+          const e = stepCost(dm * 0.1, (elev[v] - elev[u]) * 0.1, cost), m = (cls & avoid) ? dm * 0.1 : 0;
+          if (e + m * AVOID_J_PER_M < best) { best = e + m * AVOID_J_PER_M; bestE = e; bestM = m; }
+        };
+        if (v === u - 1 && (flags[v] & 2)) look(chain[v], flags[v] >> 2);
+        if (v === u + 1 && (flags[u] & 2)) look(chain[u], flags[u] >> 2);
+        for (let k = xptr[u], end = xptr[u + 1]; k < end; k++) if (xt[k] === v) look(xd[k], xc[k]);
+        J += bestE; avoidedM += bestM;
+        v = u;
       }
     }
     if (!done[lt]) return { path: null, nAllowed: nA, ms: performance.now() - t0 };
@@ -232,7 +299,7 @@ function route(g, from, to, bb, cost) {
       j--;
     }
     path[(len + 1) * 2] = to.lat; path[(len + 1) * 2 + 1] = to.lng;
-    return { path, deck, J: dist[lt], nAllowed: nA, ms: performance.now() - t0 };
+    return { path, deck, J, avoidedM, nAllowed: nA, ms: performance.now() - t0 };
   } finally {
     for (let i = 0; i < nA; i++) loc[glob[i]] = 0;
   }
@@ -244,11 +311,11 @@ self.onmessage = (ev) => {
   try {
     if (m.kind === 'load') {
       const t0 = performance.now();
-      G = decode(m.buf);
-      self.postMessage({ kind: 'loaded', reqId, N: G.N, E: G.E, ms: performance.now() - t0 });
+      G = decode(m.buf, m.types);
+      self.postMessage({ kind: 'loaded', reqId, N: G.N, E: G.E, types: !!G.xc, ms: performance.now() - t0 });
     } else if (m.kind === 'route') {
       if (!G) throw new Error('grafo não carregado');
-      const r = route(G, m.from, m.to, m.bb, m.cost);
+      const r = route(G, m.from, m.to, m.bb, m.cost, m.avoid | 0);
       const transfer = r.path ? [r.path.buffer, r.deck.buffer] : [];
       self.postMessage({ kind: 'done', reqId, ...r }, transfer);
     }

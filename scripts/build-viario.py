@@ -109,11 +109,25 @@ inteiro). Credenciais R2_TELHAS_* e R2_FABDEM_ENDPOINT no `.env`:
         --content-encoding gzip --content-type application/octet-stream \\
         --cache-control "public,max-age=86400, no-transform" \\
         s3://telhas/viario/sampa-viario-graph.bin
+
+O bake também escreve `web/geo/sampa-viario-vias.bin` — o tipo de cada via do
+grafo (via rápida / caminho a pé / portão ou via particular), que as opções do
+"Menor energia pelo viário" usam. Ele só vale pro grafo de que saiu: suba o
+grafo e commite este arquivo JUNTOS. Só os tipos, pro grafo que já está
+publicado (pede osmium, numpy e scipy; menos de 2 min):
+
+    curl --compressed -o ignore/sampa-viario-graph.bin \\
+        https://telhas.pedalhidrografi.co/viario/sampa-viario-graph.bin
+    curl -L -o ignore/sao-paulo.osm.pbf \\
+        https://download.openstreetmap.fr/extracts/south-america/brazil/southeast/sao-paulo-latest.osm.pbf
+    python scripts/build-viario.py --graph-types ignore/sampa-viario-graph.bin \\
+        --types-pbf ignore/sao-paulo.osm.pbf
 """
 from __future__ import annotations
 import argparse
 import functools
 import gzip
+import json
 import math
 import os
 import re
@@ -250,7 +264,8 @@ CYCLEWAY_LANE_VALUES = ("lane", "track", "opposite_lane", "opposite_track",
 # Colunas do south-america-viario.fgb, com os nomes SANEADOS pelo GDAL (ver
 # OSMCONF). Um nome que não exista no OSMCONF derruba o ogr2ogr, e o build.
 VIARIO_COLUMNS = ("bridge", "tunnel", "layer", "highway", "bicycle",
-                  "cycleway", "cycleway_left", "cycleway_right", "cycleway_both")
+                  "cycleway", "cycleway_left", "cycleway_right", "cycleway_both",
+                  "access", "vehicle")
 
 # osmconf.ini mínimo pro driver OSM do GDAL. `attributes=` é a UNIÃO do que
 # todas as saídas precisam (highway fica implícito no pré-filtro, mas entra
@@ -273,7 +288,7 @@ other_tags=no
 
 [lines]
 osm_id=no
-attributes=highway,bridge,tunnel,layer,waterway,natural,name,bicycle,surface,cycleway,cycleway:left,cycleway:right,cycleway:both
+attributes=highway,bridge,tunnel,layer,waterway,natural,name,bicycle,surface,cycleway,cycleway:left,cycleway:right,cycleway:both,access,vehicle
 other_tags=no
 
 [multipolygons]
@@ -778,10 +793,11 @@ def _seg_len_m(a: tuple[float, float], b: tuple[float, float]) -> float:
     return math.hypot(d_lat, d_lng)
 
 
-def _iter_fgb_lines(fgb: Path, bbox: tuple[float, float, float, float]):
+def _iter_fgb_lines(fgb: Path, bbox: tuple[float, float, float, float],
+                    with_class: bool = False):
     """Itera (pts, bridge, tunnel) das linhas do FGB que tocam a bbox, via
-    bindings Python do GDAL (o índice espacial do FGB serve o filtro).
-    pts = [(lng, lat), …]. Substitui o antigo leitor sqlite3+WKB do gpkg."""
+    bindings Python do GDAL (o índice espacial do FGB serve o filtro); com
+    `with_class`, mais o _road_class da via (e o bit _STREET). pts = [(lng, lat), …]. Substitui o antigo leitor sqlite3+WKB do gpkg."""
     try:
         from osgeo import ogr
     except ImportError as e:
@@ -807,12 +823,20 @@ def _iter_fgb_lines(fgb: Path, bbox: tuple[float, float, float, float]):
     defn = lyr.GetLayerDefn()
     i_bridge = defn.GetFieldIndex("bridge")
     i_tunnel = defn.GetFieldIndex("tunnel")
+    index = {k: defn.GetFieldIndex(k) for k in ("highway", "bicycle", "access", "vehicle", *_CYCLEWAY_COLUMNS)}
+    if with_class and min(index["highway"], index["access"]) < 0:
+        raise RuntimeError(f"{fgb}: sem as colunas highway/access — não dá pra saber o tipo das vias")
     for feat in lyr:
         g = feat.GetGeometryRef()
         if g is None:
             continue
         bridge = feat.GetField(i_bridge) if i_bridge >= 0 else None
         tunnel = feat.GetField(i_tunnel) if i_tunnel >= 0 else None
+        cls = 0
+        if with_class:
+            cls = _road_class(lambda k: feat.GetField(index[k]) if index[k] >= 0 else None)
+            if feat.GetField(index["highway"]) not in _MINOR_WAYS:
+                cls |= _STREET
         t = g.GetGeometryType()
         flat = ogr.GT_Flatten(t)
         if flat == ogr.wkbLineString:
@@ -824,7 +848,10 @@ def _iter_fgb_lines(fgb: Path, bbox: tuple[float, float, float, float]):
         for part in parts:
             pts = [(p[0], p[1]) for p in part.GetPoints()]
             if len(pts) >= 2:
-                yield pts, bridge, tunnel
+                if with_class:
+                    yield pts, bridge, tunnel, cls
+                else:
+                    yield pts, bridge, tunnel
 
 
 def bake_graph(fgb: Path | str, out: Path, graph_bbox: tuple[float, float, float, float],
@@ -962,6 +989,258 @@ def bake_graph(fgb: Path | str, out: Path, graph_bbox: tuple[float, float, float
           f"VIARIO_GRAPH_URL em web/app.js)")
 
 
+# ─── Tipo das vias do grafo (geo/sampa-viario-vias.bin) ──────────────────────
+# O grafo (PHVG) não diz que via é cada aresta. Este arquivo pequeno, que vai no
+# repositório e no container, diz: é o que deixa o "Menor energia pelo viário"
+# passar sem as vias rápidas, os caminhos a pé ou os portões e ruas privadas. Sai do grafo PUBLICADO (não
+# de um bake paralelo), casando cada aresta pela coordenada das pontas com as
+# vias do FGB; assim dá pra fazer (ou refazer) os tipos sem re-assar o grafo.
+# Vale SÓ pro grafo de que saiu: o cabeçalho leva N/NESC/EX, e o worker ignora
+# um arquivo que não bate (o app cai pro FGB, mais lento). Re-assou o grafo →
+# refaça e commite este arquivo junto.
+#
+# Formato: magic 'PHVC', u32 version=1, u32 N, u32 NESC, u32 EX, e varints
+# LEB128, um por trecho de arestas seguidas do mesmo tipo: (quantas << 3) | tipo.
+# Ordem: as arestas de cadeia (nós com bit1, em ordem), depois as explícitas.
+# tipo: bit0 = via rápida, bit1 = caminho a pé, bit2 = via particular
+# ou fechada (as regras de _road_class) ou aresta que encosta num portão.
+OUT_GRAPH_TYPES = ROOT / "web" / "geo" / "sampa-viario-vias.bin"
+
+# As MESMAS regras do web/lib/road-filter.js (casos: test/road-filter-cases.json).
+_MAIN_ROAD = re.compile(r"^(motorway|trunk|primary)(_link)?$")
+_FOOT_WAYS = {"path", "footway", "steps", "bridleway", "corridor"}
+_CLOSED = {"private", "no", "permit", "residents"}
+_BIKE_OK = {"yes", "designated", "permissive"}
+# Portões (nós do OSM). Um sem tag de acesso conta como fechado.
+GATES = ("gate", "lift_gate", "swing_gate", "sliding_gate", "hampshire_gate", "wicket_gate")
+# Vias que um portão numa ESQUINA fecha; a rua de passagem segue aberta.
+_MINOR_WAYS = _FOOT_WAYS | {"service", "track", "driveway", "services"}
+_STREET = 8   # bit só do bake: a via não é _MINOR_WAYS
+_CYCLEWAY_COLUMNS = ("cycleway", "cycleway_left", "cycleway_right", "cycleway_both")
+
+
+def _road_class(tag) -> int:
+    """`tag(coluna)` → valor ou None. bit0 = via rápida sem cicloinfra, bit1 = a pé,
+    bit2 = particular ou fechada."""
+    def values(k: str) -> list[str]:
+        return [v.strip() for v in (tag(k) or "").split(";")]
+    hw = values("highway")
+    main = any(_MAIN_ROAD.match(v) for v in hw)
+    foot = any(v in _FOOT_WAYS for v in hw)
+    bike = values("bicycle")
+    c = 0
+    if not _BIKE_OK & set(bike) and _CLOSED & {*bike, *values("vehicle"), *values("access")}:
+        c |= 4
+    if not main and not foot:
+        return c
+    signed = "designated" in bike
+    if main and not signed and not any(v in CYCLEWAY_LANE_VALUES
+                                       for k in _CYCLEWAY_COLUMNS for v in values(k)):
+        c |= 1
+    if foot and (not signed or "steps" in hw):
+        c |= 2
+    return c
+
+
+def _closed_gates(pbf: Path, bbox: tuple[float, float, float, float]) -> list[tuple[float, float]]:
+    """(lng, lat) dos portões por onde a bicicleta não passa, na bbox."""
+    nodes = IGNORE / (pbf.stem + "-portoes.osm.pbf")
+    points = IGNORE / (pbf.stem + "-portoes.geojsonseq")
+    _run(["osmium", "tags-filter", pbf, "n/barrier=" + ",".join(GATES), "-R", "-o", nodes, "--overwrite"])
+    _run(["osmium", "export", nodes, "--geometry-types=point", "-f", "geojsonseq",
+          "-o", points, "--overwrite"])
+    out = []
+    for line in points.read_text(encoding="utf-8").split("\n"):
+        if not line.strip("\x1e "):
+            continue
+        feat = json.loads(line.lstrip("\x1e"))
+        lng, lat = feat["geometry"]["coordinates"]
+        if not (bbox[0] <= lng <= bbox[2] and bbox[1] <= lat <= bbox[3]):
+            continue
+        tags = feat["properties"]
+        if tags.get("bicycle") in _BIKE_OK:
+            continue
+        if tags.get("access") in ("yes", "public", "permissive") and tags.get("bicycle") not in _CLOSED:
+            continue
+        out.append((lng, lat))
+    return out
+
+
+def _read_graph_edges(path: Path):
+    """(cabeçalho, lat µ°, lng µ°, u, v, metros) do PHVG, na ordem do formato acima."""
+    import numpy as np
+    buf = path.read_bytes()
+    magic, version, n, nesc, ex, _ = struct.unpack_from("<4sIIIII", buf)
+    if magic != b"PHVG" or version != 1:
+        raise RuntimeError(f"{path.name}: não é um grafo PHVG v1")
+    off = 24
+
+    def sec(dt: str, count: int):
+        nonlocal off
+        off = (off + 3) & ~3
+        a = np.frombuffer(buf, dt, count, off)
+        off += a.nbytes
+        return a
+    d_lat, d_lng, _elev = sec("<i2", n), sec("<i2", n), sec("<i2", n)
+    flags, chain = sec("u1", n), sec("<u2", n)
+    esc, esc_lat, esc_lng = sec("<u4", nesc), sec("<i4", nesc), sec("<i4", nesc)
+    ex_u, ex_v, ex_dm = sec("<u4", ex), sec("<u4", ex), sec("<u2", ex)
+
+    def absolute(delta, at_esc):
+        # Soma corrida dos deltas; cada escape recomeça na coordenada absoluta dele.
+        d = delta.astype(np.int64)
+        d[esc] = 0
+        c = np.cumsum(d)
+        if not nesc:
+            return c
+        k = np.searchsorted(esc, np.arange(n), "right") - 1
+        return c + np.where(k >= 0, (at_esc.astype(np.int64) - c[esc])[np.maximum(k, 0)], 0)
+    ce = np.flatnonzero(flags & 2).astype(np.int64)
+    u = np.concatenate([ce, ex_u.astype(np.int64)])
+    v = np.concatenate([ce + 1, ex_v.astype(np.int64)])
+    m = np.concatenate([chain[ce], ex_dm]) * 0.1
+    return (n, nesc, ex), absolute(d_lat, esc_lat), absolute(d_lng, esc_lng), u, v, m
+
+
+def _coord_key(lat_us, lng_us):
+    return lat_us * 1_000_000_000 + lng_us + 500_000_000
+
+
+def bake_graph_types(fgb: Path | str, pbf: Path, graph: Path, out: Path,
+                     bbox: tuple[float, float, float, float]) -> None:
+    """`fgb` = as vias, com as VIARIO_COLUMNS; `pbf` = o extrato de onde saem os portões."""
+    try:
+        import numpy as np
+        from scipy.spatial import cKDTree
+    except ImportError as e:
+        raise RuntimeError("os tipos das vias pedem numpy e scipy (pip install numpy scipy)") from e
+    head, lat, lng, u, v, metres = _read_graph_edges(graph)
+    n = head[0]
+
+    # Cada via do FGB cortada como o bake_graph a cortou (mesmos subpontos).
+    ka, kb, kc = array("q"), array("q"), array("B")
+    for pts, bridge, tunnel, cls in _iter_fgb_lines(fgb, bbox, with_class=True):
+        step = DECK_MAX_SEG_M if (bridge and bridge != "no") or tunnel == "yes" else DENSIFY_M
+        keys = [_coord_key(round(pts[0][1] * 1e6), round(pts[0][0] * 1e6))]
+        for (lg0, la0), (lg1, la1) in zip(pts, pts[1:]):
+            nsub = max(1, math.ceil(_seg_len_m((lg0, la0), (lg1, la1)) / step))
+            for j in range(1, nsub):
+                t = j / nsub
+                keys.append(_coord_key(round((la0 + (la1 - la0) * t) * 1e6),
+                                       round((lg0 + (lg1 - lg0) * t) * 1e6)))
+            keys.append(_coord_key(round(la1 * 1e6), round(lg1 * 1e6)))
+        ka.extend(keys[:-1]); kb.extend(keys[1:]); kc.extend([cls] * (len(keys) - 1))
+    ka, kb, kc = (np.frombuffer(a, dt) for a, dt in ((ka, "i8"), (kb, "i8"), (kc, "u1")))
+
+    # 1) Casamento exato, pelas pontas. Duas vias sobre a mesma aresta: ela só
+    #    fica de fora se as duas ficam (&).
+    node_key = _coord_key(lat, lng)
+    order = np.argsort(node_key)
+    sorted_key = node_key[order]
+
+    def node_of(k):
+        p = np.minimum(np.searchsorted(sorted_key, k), n - 1)
+        return np.where(sorted_key[p] == k, order[p], -1)
+    a, b = node_of(ka), node_of(kb)
+    ok = (a >= 0) & (b >= 0) & (a != b)
+
+    def pair(x, y):
+        return np.minimum(x, y) * n + np.maximum(x, y)
+    uniq, inv = np.unique(pair(a[ok], b[ok]), return_inverse=True)
+    uniq_cls = np.full(len(uniq), 7 | _STREET, np.uint8)
+    np.bitwise_and.at(uniq_cls, inv, kc[ok])
+    want = pair(u, v)
+    p = np.minimum(np.searchsorted(uniq, want), len(uniq) - 1)
+    exact = uniq[p] == want
+    cls = np.where(exact, uniq_cls[p], _STREET).astype(np.uint8)
+
+    # 2) O que o OSM mexeu desde o bake do grafo: o tipo da via mais perto que
+    #    corre junto (≤ 8 m de lado, ~30° de rumo). Sem nenhuma: via comum.
+    m_deg = M_DEG / 1e6
+    cos_lat = math.cos(math.radians((bbox[1] + bbox[3]) / 2))
+
+    def xy(la, lg):
+        return np.c_[lg * m_deg * cos_lat, la * m_deg]
+    la_a, la_b = ka // 1_000_000_000, kb // 1_000_000_000
+    pa = xy(la_a, ka - la_a * 1_000_000_000 - 500_000_000)
+    pb = xy(la_b, kb - la_b * 1_000_000_000 - 500_000_000)
+    seg_len = np.hypot(*(pb - pa).T)
+    keep = seg_len > 0.2
+    mid, seg_len, seg_cls = ((pa + pb) / 2)[keep], seg_len[keep], kc[keep]
+    seg_dir = (pb - pa)[keep] / seg_len[:, None]
+    miss = np.flatnonzero(~exact)
+    ea, eb = xy(lat[u[miss]], lng[u[miss]]), xy(lat[v[miss]], lng[v[miss]])
+    e_len = np.maximum(np.hypot(*(eb - ea).T), 1e-6)
+    e_dir, e_mid = (eb - ea) / e_len[:, None], (ea + eb) / 2
+    _, near = cKDTree(mid).query(e_mid, k=8, distance_upper_bound=40, workers=-1)
+    best = np.full(len(miss), np.inf)
+    found = np.full(len(miss), _STREET, np.uint8)
+    for k in range(near.shape[1]):
+        j = near[:, k]
+        valid = j < len(mid)
+        j = np.where(valid, j, 0)
+        r, d = e_mid - mid[j], seg_dir[j]
+        along = np.abs((r * d).sum(1))
+        side = np.abs(r[:, 0] * d[:, 1] - r[:, 1] * d[:, 0])
+        hit = (valid & (side < 8) & (side < best) & (along <= (seg_len[j] + e_len) / 2)
+               & (np.abs((e_dir * d).sum(1)) > 0.85))
+        best[hit] = side[hit]
+        found[hit] = seg_cls[j][hit]
+    cls[miss] = found
+
+    # 3) Portões: fecham as arestas que encostam neles. Numa esquina com rua de
+    #    passagem, só as vias menores (o acesso que o portão guarda).
+    where = _closed_gates(pbf, bbox)
+    glng, glat = (np.array([g[k] for g in where]) for k in (0, 1))
+    at = node_of(_coord_key(np.round(glat * 1e6).astype(np.int64), np.round(glng * 1e6).astype(np.int64)))
+    is_gate = np.zeros(n, bool)
+    is_gate[at[at >= 0]] = True
+    street = (cls & _STREET) > 0
+    cls &= 7
+    degree = np.bincount(u, minlength=n) + np.bincount(v, minlength=n)
+    has_street = np.zeros(n, bool)
+    has_street[u[street]] = has_street[v[street]] = True
+    corner = is_gate & (degree >= 3) & has_street
+    cls[((is_gate & ~corner)[u]) | ((is_gate & ~corner)[v])] |= 4
+    cls[(corner[u] | corner[v]) & ~street] |= 4
+    #    Portão mais novo que o grafo: a aresta em cima da qual ele caiu.
+    g_xy = xy(glat[at < 0] * 1e6, glng[at < 0] * 1e6)
+    ea, eb = xy(lat[u], lng[u]), xy(lat[v], lng[v])
+    _, near = cKDTree((ea + eb) / 2).query(g_xy, k=10, distance_upper_bound=40, workers=-1)
+    gate_off, edge = np.full(len(g_xy), 0.5), np.full(len(g_xy), -1)
+    for k in range(near.shape[1]):
+        j = np.where(near[:, k] < len(u), near[:, k], 0)
+        d = eb[j] - ea[j]
+        t = np.clip(((g_xy - ea[j]) * d).sum(1) / np.maximum((d * d).sum(1), 1e-9), 0, 1)
+        off = np.hypot(*(g_xy - ea[j] - t[:, None] * d).T)
+        hit = (near[:, k] < len(u)) & (off < gate_off)
+        gate_off[hit], edge[hit] = off[hit], j[hit]
+    cls[edge[edge >= 0]] |= 4
+    print(f"→ portões fechados: {len(where)} — {int(is_gate.sum())} em nós do grafo ({int(corner.sum())} em "
+          f"esquina), {int((edge >= 0).sum())} mais novos que ele, o resto fora das vias")
+
+    km = metres / 1000
+    print(f"→ tipos das vias: {km[exact].sum() / km.sum():.1%} dos km casados pela coordenada, "
+          f"{km[miss][np.isfinite(best)].sum():.0f} km pela via vizinha, "
+          f"{km[miss][~np.isfinite(best)].sum():.0f} km sem par (contam como via comum)")
+    print(f"→ de {km.sum():.0f} km: {km[(cls & 1) > 0].sum():.0f} de vias rápidas, "
+          f"{km[(cls & 2) > 0].sum():.0f} de caminhos a pé, "
+          f"{km[(cls & 4) > 0].sum():.0f} de vias fechadas ou junto de portão")
+
+    starts = np.concatenate([[0], np.flatnonzero(np.diff(cls)) + 1])
+    runs = np.diff(np.concatenate([starts, [len(cls)]]))
+    body = bytearray()
+    for count, c in zip(runs.tolist(), cls[starts].tolist()):
+        x = (count << 3) | c
+        while x > 127:
+            body.append((x & 127) | 128)
+            x >>= 7
+        body.append(x)
+    out.write_bytes(b"PHVC" + struct.pack("<IIII", 1, *head) + bytes(body))
+    print(f"ok: {out.relative_to(ROOT) if out.is_relative_to(ROOT) else out} — "
+          f"{out.stat().st_size / 1e3:.0f} kB. Commite junto (vai no container).")
+
+
 def _print_upload_help(built: list[Path], notice: Path) -> None:
     fgbs = [p for p in built if p.suffix == ".fgb"]
     if fgbs:
@@ -1007,6 +1286,11 @@ def main() -> int:
                     help="depois dos FGBs, também cozinha o grafo binário (sampa-viario-graph.bin)")
     ap.add_argument("--graph-only", action="store_true",
                     help="só cozinha o grafo a partir do FGB de --out (que já deve existir)")
+    ap.add_argument("--graph-types", metavar="GRAFO", type=Path,
+                    help="SÓ refaz web/geo/sampa-viario-vias.bin (o tipo de cada via do grafo de SP) "
+                         "pra um grafo já assado; as vias e os portões vêm de --types-pbf")
+    ap.add_argument("--types-pbf", metavar="PBF", type=Path,
+                    help="extrato do OSM que cobre o grafo (ex.: o do estado de São Paulo)")
     ap.add_argument("--graph-out", type=Path, default=DEFAULT_GRAPH_OUT,
                     help=f"saída do grafo binário (default: {DEFAULT_GRAPH_OUT.relative_to(ROOT)})")
     ap.add_argument("--graph-bbox", metavar="W,S,E,N",
@@ -1037,6 +1321,19 @@ def main() -> int:
               "(brew install gdal / apt install gdal-bin).", file=sys.stderr)
         return 1
 
+    if args.graph_types:
+        if not args.types_pbf:
+            ap.error("--graph-types precisa do --types-pbf")
+        IGNORE.mkdir(exist_ok=True)
+        ways = IGNORE / "graph-types-viario.fgb"
+        try:
+            build_viario_fgb(args.types_pbf, ways)
+            bake_graph_types(ways, args.types_pbf, args.graph_types, OUT_GRAPH_TYPES, graph_bbox)
+        except (subprocess.CalledProcessError, RuntimeError, OSError) as e:
+            print(f"erro: {e}", file=sys.stderr)
+            return 1
+        return 0
+
     if args.graph_only:
         # `--graph-src` pode ser um /vsicurl/… (remoto): aí não há arquivo local
         # pra checar — o OGR resolve, e o índice do FGB baixa só a bbox.
@@ -1047,6 +1344,7 @@ def main() -> int:
             return 1
         try:
             bake_graph(graph_src, args.graph_out, graph_bbox, args.graph_sigma)
+            print(f"FALTA: refazer os tipos das vias deste grafo — --graph-types {args.graph_out} --types-pbf …")
         except (subprocess.CalledProcessError, RuntimeError) as e:
             print(f"erro: bake do grafo falhou: {e}", file=sys.stderr)
             return 1
@@ -1088,6 +1386,7 @@ def main() -> int:
         if args.graph:
             bake_graph(args.graph_src or args.dst, args.graph_out, graph_bbox,
                        args.graph_sigma)
+            bake_graph_types(args.graph_src or args.dst, pbf, args.graph_out, OUT_GRAPH_TYPES, graph_bbox)
     except (subprocess.CalledProcessError, RuntimeError) as e:
         print(f"erro: {e}", file=sys.stderr)
         return 1

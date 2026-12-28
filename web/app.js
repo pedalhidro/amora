@@ -35,6 +35,7 @@ import {
   paintField,
   roundRange,
 } from './lib/ctopo-field.js';
+import { ROAD_ALL, ROAD_CLOSED, ROAD_FAST, ROAD_FOOT, ROAD_TAG_COLUMNS, roadClass } from './lib/road-filter.js';
 import { icon as uiIcon } from './lib/icons.js';
 
 // ─── Créditos públicos da Abirutolândia ──────────────────────────────────────
@@ -11904,6 +11905,9 @@ function traceLegendHtml() {
     ['', 'Arraste um ponto', `Muda o caminho. ${tap} nele para dar nome ou remover.`],
     [uiIcon('undo') + uiIcon('redo'), 'Desfazer e refazer', ''],
     ['', 'Caminho', 'Como ligar os pontos: em linha reta, pelas ruas ou gastando menos energia. Vale para os próximos trechos; os que já existem ficam como estão.'],
+    ['', 'Sem vias rápidas', 'No Menor energia pelo viário: deixa de fora vias expressas, rodovias e avenidas principais, menos as que têm ciclovia ou ciclofaixa.'],
+    ['', 'Sem caminhos a pé', 'No Menor energia pelo viário: deixa de fora trilhas, calçadas e escadas, menos as sinalizadas para bicicleta.'],
+    ['', 'Sem portões e ruas privadas', 'No Menor energia pelo viário: não passa por portões, cancelas e ruas particulares ou fechadas, menos onde a bicicleta é aceita.'],
     [uiIcon('reroute'), 'Refazer tudo', 'Refaz a rota inteira do jeito escolhido em Caminho.'],
     [uiIcon('settings'), 'Você e sua bike', 'Seu peso, sua força, sua bike: muda a conta de energia.'],
     [uiIcon('trash'), 'Descartar', 'Apaga o traçado e o rascunho guardado.'],
@@ -12109,6 +12113,12 @@ let pointIdCounter = 0;
 // o próprio trecho é refeito: ponto novo, ponto arrastado/removido/inserido.
 // Trocar o seletor não toca no traçado.
 let routingMode = 'straight';
+// "Menor energia pelo viário": tipos de via que ficam de fora (soma dos ROAD_*
+// de lib/road-filter.js). Mora fora do `params` de
+// propósito: é escolha de caminho, não medida do corpo/da bike — não pode vir
+// junto num GPX nem sumir no "Restaurar padrões" dos Parâmetros.
+const TRACE_AVOID_KEY = 'phidro:traceAvoid';
+let traceAvoid = (parseInt(storage.get(TRACE_AVOID_KEY), 10) || 0) & ROAD_ALL;
 // Roteamento é POR SEGMENTO: cada um (o caminho que CHEGA em tp) leva o
 // próprio carimbo (tp._routeSeq) e um resultado só entra se o carimbo ainda é
 // o dele e as duas pontas não mudaram desde o pedido — ver refetchPath. Um
@@ -12149,8 +12159,29 @@ traceRoutingMode.addEventListener('change', () => {
   // de agora: arrastar B em A-B-C-D refaz A-B e B-C neste modo; C-D fica.
   syncLineageMeta();          // o desfazer não devolve o seletor antigo
   scheduleTraceDraftSave();   // persiste o modo selecionado
+  syncTraceAvoid();
   noteRoutingModeScope();
 });
+// As três opções do "Menor energia pelo viário" (só aparecem nesse modo).
+// Mudar uma refaz os trechos desse modo, como as outras fontes de dados do
+// roteamento (routingSettingsNow / segmentDependsOn); ↶ desfaz.
+const traceAvoidRow = document.getElementById('trace-avoid');
+const TRACE_AVOID_INPUTS = [
+  [document.getElementById('trace-avoid-fast'), ROAD_FAST],
+  [document.getElementById('trace-avoid-foot'), ROAD_FOOT],
+  [document.getElementById('trace-avoid-closed'), ROAD_CLOSED],
+];
+function syncTraceAvoid() {
+  traceAvoidRow.hidden = routingMode !== 'energy_road';
+  for (const [input, bit] of TRACE_AVOID_INPUTS) input.checked = !!(traceAvoid & bit);
+}
+for (const [input, bit] of TRACE_AVOID_INPUTS) {
+  input.addEventListener('change', () => {
+    traceAvoid = input.checked ? traceAvoid | bit : traceAvoid & ~bit;
+    storage.set(TRACE_AVOID_KEY, String(traceAvoid));
+    rerouteCurrentDraft();
+  });
+}
 // "Refazer tudo neste modo" (o 🔁 ao lado do seletor): o jeito EXPLÍCITO de
 // re-rotear o traçado inteiro no modo selecionado — o que trocar o seletor
 // fazia sozinho até a v443. Vale pra todos os trechos, inclusive os de
@@ -13900,7 +13931,7 @@ async function buildViarioSrc(SQL, bytes) {
   try {
     const ti = db.exec(`PRAGMA table_info("${tableName}")`);
     const allCols = ti.length ? ti[0].values.map((r) => r[1]) : [];
-    tagCols = ['bridge', 'tunnel', 'layer', 'name', 'other_tags'].filter((c) => allCols.includes(c));
+    tagCols = ['bridge', 'tunnel', 'layer', 'name', 'other_tags', ...ROAD_TAG_COLUMNS].filter((c) => allCols.includes(c));
   } catch { /* sem tags = sem achatamento */ }
   return { db, tableName, geomCol, isSrcWgs, toWgs, fromWgs, tagCols };
   } catch (e) {
@@ -13935,6 +13966,10 @@ const VIARIO_GRAPH_URL = 'https://telhas.pedalhidrografi.co/viario/sampa-viario-
 // sincronia). O cabeçalho do .bin não a traz, e ela é consultada ANTES de
 // baixar: trecho com ponta fora dela vai direto pro FGB, sem os ~34 MB.
 const VIARIO_GRAPH_BBOX = { west: -47.419098, south: -24.041109, east: -45.807267, north: -23.088709 };
+// Tipo de cada via do grafo (via rápida / caminho a pé), pras opções do modo.
+// Sai do MESMO bake e vai no deploy do app; o worker recusa um que não bata com
+// o grafo, e aí o roteamento com opção ligada usa o FGB (mais lento).
+const VIARIO_GRAPH_TYPES_URL = './geo/sampa-viario-vias.bin';
 const VIARIO_GRAPH_STALL_MS = 20 * 1000;       // sem NENHUM byte por 20 s → desiste
 const VIARIO_GRAPH_RETRY_MS = 60 * 1000;
 const VIARIO_GRAPH_MAX_BYTES = 256 * 1024 * 1024;   // cabeçalho absurdo = arquivo errado
@@ -14084,10 +14119,14 @@ function ensureViarioGraph() {
     return Promise.reject(new Error('grafo do viário indisponível — nova tentativa em instantes'));
   }
   const p = (async () => {
-    const buf = await downloadViarioGraph();
-    const info = await graphCall({ kind: 'load', buf }, [buf]);   // transfere: o main thread solta os 68 MB
+    const [buf, types] = await Promise.all([
+      downloadViarioGraph(),
+      fetch(VIARIO_GRAPH_TYPES_URL, { signal: AbortSignal.timeout?.(VIARIO_GRAPH_STALL_MS) })
+        .then((res) => (res.ok ? res.arrayBuffer() : null)).catch(() => null),
+    ]);
+    const info = await graphCall({ kind: 'load', buf, types }, types ? [buf, types] : [buf]);   // transfere: o main thread solta os 68 MB
     console.info(`[viario] grafo pré-cozido: ${info.N} nós · ${info.E} arestas dirigidas · ` +
-      `decode ${info.ms.toFixed(0)} ms no worker`);
+      `decode ${info.ms.toFixed(0)} ms no worker${info.types ? '' : ' · SEM o tipo das vias'}`);
     return info;
   })();
   _graphLoad = p;
@@ -14117,6 +14156,7 @@ async function bakedViarioRoute(fromLatLng, toLatLng, bb, signal) {
       to: { lat: toLatLng.lat, lng: toLatLng.lng },
       bb: { west: bb.west, south: bb.south, east: bb.east, north: bb.north },
       cost: readCost(params),
+      avoid: traceAvoid,
     });
     if (!r.path) {
       console.info(`[viario] grafo pré-cozido: ${r.nAllowed} nós na bbox · sem caminho`);
@@ -14131,6 +14171,7 @@ async function bakedViarioRoute(fromLatLng, toLatLng, bb, signal) {
     path.deckFlag = deckFlag;
     // Objetivo do roteador (J) — exibido na barra de métricas (ver energyRoute).
     path.routedEnergyJ = r.J;
+    path.avoidedM = r.avoidedM;
     console.info(`[viario] grafo pré-cozido: ${r.nAllowed} nós na bbox · rota ${n} pts em ` +
       `${r.ms.toFixed(0)} ms no worker (${(performance.now() - t0).toFixed(0)} ms ida e volta)`);
     return path;
@@ -14184,7 +14225,7 @@ function clearCustomNetwork() {
 }
 
 // Linhas de uma rede GeoJSON que tocam a bbox → mesmo formato de queryViarioLines
-// ({ lines:[[lng,lat],…], meta:[{deck,…}], hasTags }). GeoJSON é sempre WGS84.
+// ({ lines:[[lng,lat],…], meta:[{deck, cls,…}], hasTags }; cls = roadClass da via). GeoJSON é sempre WGS84.
 function queryGeojsonLines(bb, fc) {
   const lines = [], meta = [];
   let hasTags = false;
@@ -14194,9 +14235,10 @@ function queryGeojsonLines(bb, fc) {
     if (props.bridge != null || props.tunnel != null) hasTags = true;
     const bridge = props.bridge, tunnel = props.tunnel;
     const deck = (bridge && bridge !== 'no') || tunnel === 'yes';
+    const cls = roadClass((k) => props[k]);
     const m = deck
-      ? { deck: true, tunnel: tunnel === 'yes', layer: parseInt(props.layer, 10) || (tunnel === 'yes' ? -1 : 1) }
-      : { deck: false };
+      ? { deck: true, cls, tunnel: tunnel === 'yes', layer: parseInt(props.layer, 10) || (tunnel === 'yes' ? -1 : 1) }
+      : { deck: false, cls };
     const polys = g.type === 'LineString' ? [g.coordinates]
       : g.type === 'MultiLineString' ? g.coordinates : [];
     for (const coords of polys) {
@@ -14279,9 +14321,10 @@ async function queryGpkgLines(bb, src) {
     const bridge = get('bridge') || otv('bridge');
     const tunnel = get('tunnel') || otv('tunnel');
     const deck = (bridge && bridge !== 'no') || tunnel === 'yes';
-    if (!deck) return { deck: false };
+    const cls = roadClass((k) => get(k) || otv(k));
+    if (!deck) return { deck: false, cls };
     const layerRaw = get('layer') || otv('layer');
-    return { deck: true, tunnel: tunnel === 'yes', layer: parseInt(layerRaw, 10) || (tunnel === 'yes' ? -1 : 1) };
+    return { deck: true, cls, tunnel: tunnel === 'yes', layer: parseInt(layerRaw, 10) || (tunnel === 'yes' ? -1 : 1) };
   };
 
   // bbox em CRS de origem pro filtro R-tree (evita varrer o estado inteiro).
@@ -14418,7 +14461,7 @@ function markDecksByProximity(lines, meta, decks, bb) {
       if (best <= TOL2) { near++; matched = bestD; }
     }
     if (tot && near / tot >= 0.6 && matched) {
-      meta[li] = { deck: true, tunnel: matched.tunnel, layer: matched.layer };
+      meta[li] = { ...meta[li], deck: true, tunnel: matched.tunnel, layer: matched.layer };
       marked++;
     }
   }
@@ -14532,6 +14575,15 @@ class MinHeap {
 // amostrando a elevação do DEM por nó. Devolve a polilinha lat/lng da via, ou
 // null se não há caminho (cai pro fallback). `from`/`to` reais são costurados
 // nas pontas pra conectar com os marcadores.
+// Os portões só estão no grafo de SP (ver lib/road-filter.js): fora dele a opção
+// vale pela metade, e a pessoa precisa saber. Uma vez por visita.
+let _gatesUnknownTold = false;
+function noteGatesUnknown() {
+  if (_gatesUnknownTold) return;
+  _gatesUnknownTold = true;
+  showToast('Aqui o amora ainda não sabe onde há portões: confira a rota antes de sair.', 7000, 'problem');
+}
+const VIARIO_AVOID_J_PER_M = 5000;   // = AVOID_J_PER_M do lib/viario-graph-worker.js
 function viarioGraphRoute(lines, meta, fromLatLng, toLatLng, dem, bb, A) {
   const t0 = performance.now();
   const W = dem.W, H = dem.H, height = dem.height, mask = dem.mask;
@@ -14565,7 +14617,10 @@ function viarioGraphRoute(lines, meta, fromLatLng, toLatLng, dem, bb, A) {
     return id;
   }
 
-  const adj = [];                     // adj[u] = [v0, cost0, v1, cost1, …]
+  // adj[u] = [v0, custo0, fora0, v1, …]; `fora` = metros, se a via é de um tipo
+  // deixado de fora (traceAvoid), senão 0.
+  const adj = [];
+  const avoid = traceAvoid;
   const M_DEG = 111320;
   const cellM = A * M_DEG;            // ~tamanho da célula do DEM em metros
   // Custo v2 por aresta — mesma fórmula do grafo pré-cozido (v2EdgeCostFn, na
@@ -14585,6 +14640,7 @@ function viarioGraphRoute(lines, meta, fromLatLng, toLatLng, dem, bb, A) {
     // Os apoios ficam no solo (compartilham nó com a via de acesso); só o vão
     // intermediário é achatado.
     const isDeck = !!(meta && meta[li] && meta[li].deck);
+    const isOut = !!(meta && meta[li] && (meta[li].cls & avoid));
     let flat = null;
     const h0 = isDeck ? sampleElev(line[0][1], line[0][0]) : NaN;
     const h1 = isDeck ? sampleElev(line[line.length - 1][1], line[line.length - 1][0]) : NaN;
@@ -14645,8 +14701,9 @@ function viarioGraphRoute(lines, meta, fromLatLng, toLatLng, dem, bb, A) {
           fwd = 0; for (let sct = 0; sct < nsub; sct++) fwd += edgeCost(subD, phs[sct + 1] - phs[sct]);
           bwd = 0; for (let sct = nsub; sct > 0; sct--) bwd += edgeCost(subD, phs[sct - 1] - phs[sct]);
         }
-        (adj[pu] || (adj[pu] = [])).push(u, fwd);
-        (adj[u]  || (adj[u]  = [])).push(pu, bwd);
+        const outM = isOut ? dist : 0;
+        (adj[pu] || (adj[pu] = [])).push(u, fwd, outM);
+        (adj[u]  || (adj[u]  = [])).push(pu, bwd, outM);
       }
       pu = u; pi = i;
     }
@@ -14664,11 +14721,18 @@ function viarioGraphRoute(lines, meta, fromLatLng, toLatLng, dem, bb, A) {
   for (let i = 0; i < N; i++) if (Number.isFinite(nodeElev[i])) { allowed[i] = 1; nAllowed++; }
   if (!nAllowed) return null;
 
+  // Com tipos de via de fora, as pontas grudam só em nó com alguma via permitida.
+  const usable = (i) => {
+    if (!avoid) return true;
+    const a = adj[i];
+    if (a) for (let k = 2; k < a.length; k += 3) if (!a[k]) return true;
+    return false;
+  };
   // Snap origem/destino no nó ELEGÍVEL mais próximo (varredura linear — N pequeno).
   function nearest(lat, lng) {
     let best = -1, bestD = Infinity;
     for (let i = 0; i < N; i++) {
-      if (!allowed[i]) continue;
+      if (!allowed[i] || !usable(i)) continue;
       const dl = nodeLat[i] - lat, dg = nodeLng[i] - lng;
       const d = dl * dl + dg * dg;
       if (d < bestD) { bestD = d; best = i; }
@@ -14679,25 +14743,46 @@ function viarioGraphRoute(lines, meta, fromLatLng, toLatLng, dem, bb, A) {
   const t = nearest(toLatLng.lat, toLatLng.lng);
   if (s < 0 || t < 0) return null;
 
-  const distA = new Float64Array(N).fill(Infinity);
-  const prev  = new Int32Array(N).fill(-1);
+  const distA = new Float64Array(N);
+  const prev  = new Int32Array(N);
   const done  = new Uint8Array(N);
-  distA[s] = 0;
-  const heap = new MinHeap();
-  heap.push(0, s);
-  while (heap.size) {
-    const u = heap.pop();
-    if (done[u]) continue;
-    done[u] = 1;
-    if (u === t) break;
-    const a = adj[u];
-    if (!a) continue;
-    const du = distA[u];
-    for (let k = 0; k < a.length; k += 2) {
-      const v = a[k], w = a[k + 1];
-      if (done[v] || !allowed[v]) continue;
-      const nd = du + w;
-      if (nd < distA[v]) { distA[v] = nd; prev[v] = u; heap.push(nd, v); }
+  // `extra` = J a mais por metro de via deixada de fora; Infinity = ela não
+  // existe. Mesma ordem do lib/viario-graph-worker.js: primeiro sem elas; se não
+  // há caminho, com o mínimo delas.
+  const search = (extra) => {
+    distA.fill(Infinity); prev.fill(-1); done.fill(0);
+    distA[s] = 0;
+    const heap = new MinHeap();
+    heap.push(0, s);
+    while (heap.size) {
+      const u = heap.pop();
+      if (done[u]) continue;
+      done[u] = 1;
+      if (u === t) break;
+      const a = adj[u];
+      if (!a) continue;
+      const du = distA[u];
+      for (let k = 0; k < a.length; k += 3) {
+        const v = a[k], outM = a[k + 2];
+        if (done[v] || !allowed[v] || (outM && extra === Infinity)) continue;
+        const nd = du + a[k + 1] + (outM ? outM * extra : 0);
+        if (nd < distA[v]) { distA[v] = nd; prev[v] = u; heap.push(nd, v); }
+      }
+    }
+    return !!done[t];
+  };
+  let energyJ = 0, avoidedM = 0;
+  if (search(Infinity)) energyJ = distA[t];
+  else if (avoid && search(VIARIO_AVOID_J_PER_M)) {
+    // Energia e metros de verdade, sem o acréscimo que só escolhe o caminho.
+    for (let v = t; v !== s; v = prev[v]) {
+      const a = adj[prev[v]];
+      let best = Infinity, bestE = 0, bestM = 0;
+      for (let k = 0; k < a.length; k += 3) {
+        const c = a[k + 1] + a[k + 2] * VIARIO_AVOID_J_PER_M;
+        if (a[k] === v && c < best) { best = c; bestE = a[k + 1]; bestM = a[k + 2]; }
+      }
+      energyJ += bestE; avoidedM += bestM;
     }
   }
   if (!done[t]) {
@@ -14719,7 +14804,8 @@ function viarioGraphRoute(lines, meta, fromLatLng, toLatLng, dem, bb, A) {
   // pontos usando a elevação amostrada nos apoios.
   path.deckFlag = deckFlag;
   // Objetivo do roteador (J) — exibido na barra de métricas (ver energyRoute).
-  path.routedEnergyJ = distA[t];
+  path.routedEnergyJ = energyJ;
+  path.avoidedM = avoidedM;
   console.info(`[viario] grafo ${nAllowed}/${N} nós elegíveis · rota ${path.length} pts em ` +
     `${(performance.now() - t0).toFixed(0)} ms`);
   return path;
@@ -14749,7 +14835,12 @@ async function energyRoute(fromLatLng, toLatLng, mode = 'free', superseded = nul
   const poll = setInterval(() => { if (isStale()) ctrl.abort(); }, 200);
   _routingInflight++;
   try {
-    return await energyRouteInner(fromLatLng, toLatLng, mode, signal);
+    const path = await energyRouteInner(fromLatLng, toLatLng, mode, signal);
+    if (path && path.avoidedM > 0 && !isStale()) {
+      showToast(`Não há caminho só pelas ruas permitidas: ${Math.max(1, Math.round(path.avoidedM))} m deste trecho ` +
+        'passam por uma via que você deixou de fora.', 7000, 'problem');
+    }
+    return path;
   } catch (e) {
     if (signal.aborted || (e && e.name === 'AbortError')) return null;
     throw e;
@@ -14912,8 +15003,12 @@ async function energyRouteInner(fromLatLng, toLatLng, mode, signal) {
   let roadLines = null, roadMeta = null;
   if (mode === 'road') {
     try {
+      if (traceAvoid & ROAD_CLOSED) noteGatesUnknown();
       const { lines, meta } = await queryViarioLines(bb, null, { signal });
-      roadLines = lines; roadMeta = meta;
+      // O grid raster (e a água, que as vias atravessam) só vê as permitidas.
+      const keep = (_, i) => !(meta[i].cls & traceAvoid);
+      roadLines = traceAvoid ? lines.filter(keep) : lines;
+      roadMeta = traceAvoid ? meta.filter(keep) : meta;
       if (params.useViarioGpkg !== false) {
         const path = viarioGraphRoute(lines, meta, fromLatLng, toLatLng, dem, bb, A);
         if (path && path.length) return path;
@@ -14931,7 +15026,7 @@ async function energyRouteInner(fromLatLng, toLatLng, mode, signal) {
   let networkMask = null;
   if (mode === 'road' && roadLines) {
     if (!roadLines.length) {
-      showToast('Sem ruas mapeadas aqui. Traçando pelo relevo.', 4000);
+      showToast(traceAvoid ? 'Sem ruas permitidas aqui. Traçando pelo relevo.' : 'Sem ruas mapeadas aqui. Traçando pelo relevo.', 4000);
     } else {
       networkMask = rasterizeRoads(roadLines, bb, dem.H, dem.W, A);
     }
@@ -17172,12 +17267,8 @@ function renderTraceProfile(prof) {
     _profile = null;
   }
   _profileGeo = null;
-  if (!_profile) {
-    traceProfile.hidden = true;
-    hideProfileCursor();
-    return;
-  }
-  traceProfile.hidden = false;
+  syncProfileCollapsed();
+  if (!_profile) return;
   drawTraceProfile();
   setProfileTip(null);
 }
@@ -17282,6 +17373,28 @@ function scrubProfile(clientX, follow) {
   // segue andando).
   if (follow && !map.getBounds().pad(-0.08).contains(ll)) map.panTo(ll, { animate: false });
 }
+// Recolher o perfil: o botão no fim da linha dos números. A escolha fica
+// guardada; recolhido, o perfil segue calculado (volta na hora).
+const PROFILE_COLLAPSED_KEY = 'phidro:traceProfileCollapsed';
+let _profileCollapsed = storage.get(PROFILE_COLLAPSED_KEY) === '1';
+const profileToggle = document.getElementById('trace-profile-btn');
+function syncProfileCollapsed() {
+  profileToggle.hidden = !_profile;
+  traceProfile.hidden = !_profile || _profileCollapsed;
+  const label = _profileCollapsed ? 'Mostrar o perfil de elevação' : 'Recolher o perfil de elevação';
+  profileToggle.innerHTML = uiIcon(_profileCollapsed ? 'chevron-up' : 'chevron-down');
+  profileToggle.title = label;
+  profileToggle.setAttribute('aria-label', label);
+  profileToggle.setAttribute('aria-expanded', String(!_profileCollapsed));
+  if (traceProfile.hidden) hideProfileCursor();
+}
+profileToggle.addEventListener('click', () => {
+  _profileCollapsed = !_profileCollapsed;
+  storage.set(PROFILE_COLLAPSED_KEY, _profileCollapsed ? '1' : '0');
+  syncProfileCollapsed();
+  drawTraceProfile();
+  setProfileTip(null);
+});
 let _profilePointer = null;
 profileCanvas.addEventListener('pointerdown', (e) => {
   if (e.button != null && e.button > 0) return;
@@ -17573,6 +17686,7 @@ function routingSettingsNow() {
     grid: params.nDirs | 0,
     water: `${params.useWaterMask !== false}|${params.usePortals !== false}`,
     viario: params.useViarioGpkg !== false,
+    avoid: traceAvoid,
     network: _customNetwork,
   };
 }
@@ -17604,7 +17718,7 @@ function segmentDependsOn(i, changed) {
   const terrainInputs = ['dem', 'customDem', 'grid', 'water'].some((k) => changed.has(k));
   if (mode === 'energy') return terrainInputs ? mode : null;
   if (mode === 'energy_road') {
-    if (changed.has('viario') || changed.has('network')) return mode;
+    if (changed.has('viario') || changed.has('avoid') || changed.has('network')) return mode;
     if (!terrainInputs) return null;
     return (!!_customNetwork || params.useViarioGpkg === false ||
       !viarioGraphCovers(prev.marker.getLatLng(), tp.marker.getLatLng())) ? mode : null;
@@ -18160,6 +18274,7 @@ function updateTraceControls() {
   if (traceReverse) traceReverse.disabled = trackpoints.length < 2;
   const reroute = document.getElementById('trace-reroute');
   if (reroute) reroute.disabled = trackpoints.length < 2;
+  syncTraceAvoid();
 }
 
 // ─── Rascunho persistente do traçado (localStorage) ─────────────────────────

@@ -1474,7 +1474,7 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
     chip — `renderTraceHero`; o resto abre em `#trace-info` no modo `detail`),
     `#trace-status` (linha de estado: os avisos `working` do `showToast` vão
     pra ela enquanto `body.drawing`) e `#trace-profile` (perfil de elevação em
-    canvas, colorido pela inclinação com `tokens.map.profile.*`; arrastar nele
+    canvas, recolhível pelo `#trace-profile-btn` — `phidro:traceProfileCollapsed`, colorido pela inclinação com `tokens.map.profile.*`; arrastar nele
     move um marcador no mapa — `scrubProfile`; o mapa só acompanha o marcador
     no arraste, nunca no passar do mouse). `simulateRide` devolve
     `profile: {s, h}` pra isso. A legenda (`traceLegendHtml`) usa os ícones da
@@ -1881,6 +1881,29 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
     do vocabulário): vale pra todos os trechos, inclusive geometria importada,
     pede confirmação acima de `REROUTE_CONFIRM_THRESHOLD` e entra no
     histórico.
+- **Menor energia pelo viário: vias que ficam de fora (v475).** Três opções na
+  barra do Traçar (`#trace-avoid`, só nesse modo): sem vias rápidas (motorway/
+  trunk/primary sem cicloinfra — a regra do Simujaules), sem caminhos a pé
+  (path/footway/steps…, menos `bicycle=designated`) e sem portões e ruas
+  privadas. A soma dos tipos é `traceAvoid` (`phidro:traceAvoid`, fora do
+  `params` de propósito). Regras:
+  - **A regra mora em DOIS lugares** — `web/lib/road-filter.js` e
+    `_road_class` do `build-viario.py` —, com os mesmos casos
+    (`test/road-filter-cases.json`, que o `npm test` roda nos dois).
+  - O grafo de SP não diz o tipo das vias: quem diz é
+    `web/geo/sampa-viario-vias.bin` (commitado, vai no container), que só vale
+    pro grafo de que saiu. **Re-assou o grafo → refaça este arquivo e publique os
+    dois juntos** (`build-viario.py --graph-types`, ver o cabeçalho do script);
+    um que não bate é recusado pelo worker e o trecho cai pro FGB. Refazer só ele
+    atualiza os tipos com o OSM de hoje.
+  - **Portões são NÓS do OSM**: só esse arquivo os conhece (toda aresta que
+    encosta num portão é fechada; numa esquina, só as vias menores). Fora do
+    grafo a opção avisa (`noteGatesUnknown`), e o acesso particular só vale
+    depois que o `south-america-viario.fgb` for refeito com `access`/`vehicle`
+    (já estão em `VIARIO_COLUMNS`).
+  - Sem caminho só pelas permitidas, uma 2ª busca usa o MÍNIMO das outras
+    (`AVOID_J_PER_M` no worker = `VIARIO_AVOID_J_PER_M` no app.js) e um aviso diz
+    quantos metros (`path.avoidedM`).
 - **Editor de traçado (Traçar).** Roteamento POR SEGMENTO: cada trecho tem
   seu carimbo (`tp._routeSeq`) e um resultado só entra se o carimbo, o
   vizinho anterior e as duas pontas ainda batem; `pendingRouteSeq` virou a
@@ -2377,10 +2400,11 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   `python3 scripts/check-nojs.py http://127.0.0.1:<porta>` com o backend local
   no ar (ver "Conteúdo sem JavaScript").
 - `npm test` (tokens, cores, ícones, `safeUrl`, modos por trecho do Traçar,
-  facetas da galeria, campos do relevo da Câmera Topográfica) se mexeu em
+  facetas da galeria, campos do relevo da Câmera Topográfica, vias do "pelo
+  viário") se mexeu em
   `web/style.css`, `web/index.html`, `web/app.js`, `web/sw.js`,
   `web/lib/utils.js`, `web/lib/media-query.js`, `web/lib/ctopo-field.js`,
-  `web/memoria.html` ou `design/`.
+  `web/lib/road-filter.js`, `scripts/build-viario.py`, `web/memoria.html` ou `design/`.
 - Ontology / shapes / data: parse with `rdflib` after editing `*.ttl`.
 
 ## Build & deploy

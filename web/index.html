@@ -214,9 +214,15 @@
         <button type="button" id="trace-save" class="trace-save" title="Salvar GPX" aria-label="Salvar GPX"><svg class="icon" data-icon="save" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h10l4 4v10a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2"/><path d="M10 14a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M14 4l0 4l-6 0l0 -4"/></svg> <span class="tb-label">Salvar</span></button>
         <button type="button" id="trace-view" class="trace-view" title="Ver — oculta os pontos e suaviza o traçado" aria-label="Ver"><svg class="icon" data-icon="view" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6"/></svg> <span class="tb-label">Ver</span></button>
         <span class="trace-break" aria-hidden="true"></span>
+        <div class="trace-avoid" id="trace-avoid" role="group" aria-label="Vias que ficam de fora" hidden>
+          <label title="Deixa de fora vias expressas, rodovias e avenidas principais, menos as que têm ciclovia ou ciclofaixa"><input type="checkbox" id="trace-avoid-fast"> Sem vias rápidas</label>
+          <label title="Deixa de fora trilhas, calçadas e escadas, menos as sinalizadas para bicicleta"><input type="checkbox" id="trace-avoid-foot"> Sem caminhos a pé</label>
+          <label title="Não passa por portões, cancelas e ruas particulares ou fechadas, menos onde a bicicleta é aceita"><input type="checkbox" id="trace-avoid-closed"> Sem portões e ruas privadas</label>
+        </div>
         <div class="trace-readout">
           <button type="button" class="trace-metrics" id="trace-metrics" aria-expanded="false" aria-controls="trace-info" title="Ver os números desta rota">Toque no mapa para começar</button>
           <span class="trace-status" id="trace-status" role="status" aria-live="polite" hidden></span>
+          <button type="button" class="trace-profile-btn" id="trace-profile-btn" aria-expanded="true" aria-controls="trace-profile" hidden></button>
         </div>
         <div class="trace-profile" id="trace-profile" hidden></div>
       </div>

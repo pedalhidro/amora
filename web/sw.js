@@ -25,7 +25,7 @@
 // origin) e v371/v372 saíram na `deploy` (busca de endereços, ⇄ inverter).
 // v373 fica acima de tudo que já circulou, que é o que importa: se a VERSION
 // não crescer, o service worker serve cache velho.
-const VERSION = 'phidro-v474';
+const VERSION = 'phidro-v475';
 const STATIC_CACHE = `${VERSION}-static`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
 const DATA_CACHE = 'phidro-data-v1';
@@ -73,6 +73,7 @@ const SHELL_ASSETS = [
   './lib/utils.js',                 // import do app.js
   './lib/tokens.js',                // import do app.js (gerado de design/tokens)
   './lib/icons.js',                 // import do app.js (gerado de design/icons)
+  './lib/road-filter.js',           // import do app.js (vias que o "pelo viário" deixa de fora)
   './lib/ctopo-field.js',           // import do app.js (relevo da Câmera Topográfica, colorido no aparelho)
   './lib/poster.js',                // import() do app.js (🎨 Arte de anúncio) — versão casada com o app.js
   './lib/mosaic.js',                // import() do app.js (camada "Mosaico de fotos") — versão casada com o app.js
@@ -126,6 +127,7 @@ const PAGE_ASSETS = [
   './lib/tom-select.min.css',
   './lib/energy-worker.js',
   './lib/graph-engine.js',          // importScripts()'d pelo energy-worker e pelo viario-graph-worker
+  './geo/sampa-viario-vias.bin',    // tipo de cada via do grafo (opções do "pelo viário"; 180 kB)
   './lib/viario-graph-worker.js',   // decode + Dijkstra do grafo do viário (Traçar "pelo viário")
   './lib/gallery-worker.js',        // galeria: catálogo → records fora da thread da página (importScripts n3 + media-query)
   './fonts/chunkfive-400.woff2',    // fonte da arte de anúncio (lib/poster.js); Fredoka e Open Sans já vêm no shell
