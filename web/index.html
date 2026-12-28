@@ -207,7 +207,7 @@
           </select>
         </label>
         <button type="button" id="trace-reroute" disabled title="Refazer tudo neste modo — roteia de novo todos os trechos do traçado no modo selecionado" aria-label="Refazer tudo neste modo"><svg class="icon" data-icon="reroute" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v-3a3 3 0 0 1 3 -3h13m-3 -3l3 3l-3 3"/><path d="M20 12v3a3 3 0 0 1 -3 3h-13m3 3l-3 -3l3 -3"/></svg></button>
-        <button type="button" id="params-btn" class="params-btn" title="Parâmetros da simulação" aria-label="Parâmetros"><svg class="icon" data-icon="settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065"/><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/></svg></button>
+        <button type="button" id="params-btn" class="params-btn" title="Ajustes da rota: caminho, você e sua bike" aria-label="Ajustes da rota"><svg class="icon" data-icon="settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065"/><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/></svg></button>
         <button type="button" id="trace-trash" disabled title="Descartar o traçado (apaga o rascunho guardado)" aria-label="Descartar o traçado"><svg class="icon" data-icon="trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg></button>
         <button type="button" id="trace-reverse" disabled title="Inverter o sentido da rota (chegada vira partida)" aria-label="Inverter sentido"><svg class="icon" data-icon="swap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10h14l-4 -4"/><path d="M17 14h-14l4 4"/></svg> <span class="tb-label">Inverter</span></button>
         <button type="button" id="trace-load" class="trace-load" title="Carregar rota — do servidor ou de um arquivo .gpx" aria-label="Carregar rota"><svg class="icon" data-icon="folder-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19l2.757 -7.351a1 1 0 0 1 .936 -.649h12.307a1 1 0 0 1 .986 1.164l-.996 5.211a2 2 0 0 1 -1.964 1.625h-14.026a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2h4l3 3h7a2 2 0 0 1 2 2v2"/></svg> <span class="tb-label">Carregar</span></button>
@@ -285,7 +285,7 @@
             <li><strong>Desfazer</strong> e <strong>Refazer</strong> também atendem por ⌘/Ctrl+Z e ⌘/Ctrl+Shift+Z. <strong>Fechar</strong> (ou Esc) guarda o traçado neste aparelho, e ele volta no próximo Traçar. Para jogar fora de verdade, use a <strong><svg class="icon" data-icon="trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg> lixeira</strong>.</li>
             <li><strong>Salvar</strong> pede um nome, grava a rota no amora e entrega o <strong>link</strong> e o <strong>QR</strong> para compartilhar; salvar de novo com o mesmo nome atualiza a rota. <strong>Baixar GPX</strong> gera o arquivo para o GPS ou o celular. <strong><svg class="icon" data-icon="folder-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19l2.757 -7.351a1 1 0 0 1 .936 -.649h12.307a1 1 0 0 1 .986 1.164l-.996 5.211a2 2 0 0 1 -1.964 1.625h-14.026a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2h4l3 3h7a2 2 0 0 1 2 2v2"/></svg> Carregar</strong> abre uma rota salva ou um arquivo <code>.gpx</code>.</li>
             <li>Toque num ponto para dar um nome a ele e marcar como <strong>ponto de interesse</strong>: ele aparece como pino no GPS.</li>
-            <li>Em <strong><svg class="icon" data-icon="settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065"/><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/></svg> Você e sua bike</strong> você ajusta o peso e o ritmo, e os números da rota mudam na hora.</li>
+            <li>Em <strong><svg class="icon" data-icon="settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065"/><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/></svg> Ajustes da rota</strong> você escolhe as vias que a rota evita e ajusta o peso e a força: os números mudam na hora, e um botão refaz o caminho com os valores novos.</li>
             <li>O <strong>ⓘ</strong> da barra explica cada botão.</li>
           </ul>
 
@@ -487,39 +487,51 @@
       </div>
     </div>
 
-    <!-- Simulation parameters modal -->
+    <!-- Ajustes da rota (engrenagem do Traçar): painel vivo, o mapa segue ao lado -->
     <div id="params-modal" class="modal modal-window" hidden>
       <div class="modal-content params-modal-content">
         <header>
-          <h2>Você e sua bike</h2>
+          <h2>Ajustes da rota</h2>
           <button class="close" id="params-close" type="button" aria-label="Fechar">&times;</button>
         </header>
         <div class="params-body">
-          <h3 class="ds-h3">Vias que a rota evita</h3>
-          <p class="muted">No Menor energia pelo viário. Sem outro caminho, a rota usa o mínimo delas e avisa.</p>
-          <div class="param-checks">
-            <label class="param-check" title="Deixa de fora vias expressas, rodovias e avenidas principais, menos as que têm ciclovia ou ciclofaixa."><input type="checkbox" id="trace-avoid-fast"> Vias rápidas</label>
-            <label class="param-check" title="Deixa de fora trilhas, calçadas e escadas, menos as sinalizadas para bicicleta."><input type="checkbox" id="trace-avoid-foot"> Caminhos a pé</label>
-            <label class="param-check" title="Não passa por portões, cancelas e ruas particulares ou fechadas, menos onde a bicicleta é aceita. Por enquanto, só na Grande São Paulo."><input type="checkbox" id="trace-avoid-closed"> Portões e ruas privadas</label>
-            <label class="param-check" title="Respeita a mão das ruas. Ciclovias e ciclofaixas de mão dupla ou no contrafluxo seguem liberadas nos dois sentidos. Por enquanto, só na Grande São Paulo."><input type="checkbox" id="trace-avoid-oneway"> Contramão</label>
-          </div>
+          <section class="pane-section">
+            <h3 class="ds-h3">Caminho</h3>
+            <!-- Espelho do seletor da barra (#trace-routing-mode): as opções são
+                 copiadas dele pelo app.js. -->
+            <label class="param-row">
+              <span class="param-label">Ligar os pontos por</span>
+              <span class="param-input"><select id="param-path-mode"></select></span>
+            </label>
+            <label class="param-row" title="Ligado: escolher outro jeito (reta, OSM, menor energia…) refaz a rota inteira. Desligado: a escolha vale só para os próximos trechos. Desfazer traz a rota de volta.">
+              <span class="param-label">Refazer a rota inteira ao mudar</span>
+              <span class="param-input"><input type="checkbox" id="trace-auto-reroute"></span>
+            </label>
+            <h4 class="pane-sub">Vias que a rota evita</h4>
+            <p class="muted">No Menor energia pelo viário. Sem outro caminho, a rota usa o mínimo delas e avisa.</p>
+            <div class="param-checks">
+              <label class="param-check" title="Deixa de fora vias expressas, rodovias e avenidas principais, menos as que têm ciclovia ou ciclofaixa."><input type="checkbox" id="trace-avoid-fast"> Vias rápidas</label>
+              <label class="param-check" title="Deixa de fora trilhas, calçadas e escadas, menos as sinalizadas para bicicleta."><input type="checkbox" id="trace-avoid-foot"> Caminhos a pé</label>
+              <label class="param-check" title="Não passa por portões, cancelas e ruas particulares ou fechadas, menos onde a bicicleta é aceita. Por enquanto, só na Grande São Paulo."><input type="checkbox" id="trace-avoid-closed"> Portões e ruas privadas</label>
+              <label class="param-check" title="Respeita a mão das ruas. Ciclovias e ciclofaixas de mão dupla ou no contrafluxo seguem liberadas nos dois sentidos. Por enquanto, só na Grande São Paulo."><input type="checkbox" id="trace-avoid-oneway"> Contramão</label>
+            </div>
+          </section>
 
-          <label class="param-row" title="Ligado: escolher outro jeito em Caminho (reta, OSM, menor energia…) refaz a rota inteira. Desligado: a escolha vale só para os próximos trechos. Desfazer traz a rota de volta.">
-            <span class="param-label">Refazer a rota inteira ao mudar o Caminho</span>
-            <span class="param-input"><input type="checkbox" id="trace-auto-reroute"></span>
-          </label>
-          <label class="param-row">
-            <span class="param-label">Peso total (você + bike)</span>
-            <span class="param-input"><input type="number" id="param-mass" step="0.5" min="20" max="200"> kg</span>
-          </label>
-          <div class="param-row" title="Quanto você pedala em cada terreno: subida é acima de +1% de inclinação, descida é abaixo de −1%, plano é o resto (o limite muda em Avançado, em Limiar de plano).">
-            <span class="param-label">Potência (W)</span>
-            <span class="param-trio">
-              <label>subida <input type="number" id="param-power-ascent" step="5" min="0" max="600"></label>
-              <label>plano <input type="number" id="param-power-flat" step="5" min="0" max="600"></label>
-              <label>descida <input type="number" id="param-power-descent" step="5" min="0" max="600"></label>
-            </span>
-          </div>
+          <section class="pane-section">
+            <h3 class="ds-h3">Você e sua bike</h3>
+            <label class="param-row">
+              <span class="param-label">Peso total (você + bike)</span>
+              <span class="param-input"><input type="number" id="param-mass" step="0.5" min="20" max="200"> kg</span>
+            </label>
+            <div class="param-row" title="Quanto você pedala em cada terreno: subida é acima de +1% de inclinação, descida é abaixo de −1%, plano é o resto (o limite muda em Avançado, em Limiar de plano).">
+              <span class="param-label">Potência (W)</span>
+              <span class="param-trio">
+                <label>subida <input type="number" id="param-power-ascent" step="5" min="0" max="600"></label>
+                <label>plano <input type="number" id="param-power-flat" step="5" min="0" max="600"></label>
+                <label>descida <input type="number" id="param-power-descent" step="5" min="0" max="600"></label>
+              </span>
+            </div>
+          </section>
 
           <details class="params-advanced">
             <summary>Avançado</summary>
@@ -573,7 +585,52 @@
               <span class="param-input"><span id="param-beta-readout" class="param-readout">—</span> kJ/m</span>
             </div>
             <h3 class="ds-h3">Elevação e roteamento por energia</h3>
-            <button type="button" id="open-datasources" class="ds-open-btn" title="Escolher as fontes de elevação (FABDEM / DEM de SP / DEM custom) e de viário (OpenStreetMap do mundo todo / rede custom)">Fontes de dados: DEM e rede viária…</button>
+            <details class="params-sub" id="datasources-section">
+              <summary>Fontes de dados: DEM e rede viária</summary>
+              <p class="muted">Fontes de elevação e de viário pro perfil e pro roteamento por energia. Um <strong>DEM custom</strong> ou uma <strong>rede viária custom</strong> carregados abaixo têm <strong>prioridade</strong> sobre o FABDEM/DEM de SP e o viário do OpenStreetMap onde cobrirem.</p>
+
+              <h4 class="ds-h3">Elevação (DEM)</h4>
+              <label class="param-row" title="DEM global FABDEM (Range fetch de tiles 1°×1°). Fallback quando o DEM de SP/custom não cobre.">
+                <span class="param-label">Usar FABDEM para elevação</span>
+                <span class="param-input"><input type="checkbox" id="param-use-fabdem"></span>
+              </label>
+              <label class="param-row" title="DEM local de São Paulo (~5 m, COG). Tem prioridade sobre o FABDEM dentro da RMSP; fora dela cai pro FABDEM/Open-Meteo.">
+                <span class="param-label">Usar DEM de SP (sampa_geral, ~5 m)</span>
+                <span class="param-input"><input type="checkbox" id="param-use-sampa-dem"></span>
+              </label>
+              <div class="ds-custom">
+                <div class="ds-custom-head">
+                  <span class="param-label">DEM custom</span>
+                  <span id="custom-dem-status" class="ds-status muted">nenhum</span>
+                </div>
+                <div class="ds-custom-actions">
+                  <input type="file" id="custom-dem-file" accept=".tif,.tiff,image/tiff" hidden />
+                  <button type="button" id="custom-dem-load">Carregar DEM…</button>
+                  <button type="button" id="custom-dem-clear" class="linkbtn" hidden>Limpar</button>
+                </div>
+                <p class="muted ds-hint">GeoTIFF em EPSG:4326 (graus). Tem prioridade sobre o DEM de SP e o FABDEM onde cobrir; fora da extensão cai pras fontes acima. Fica só em memória (some ao recarregar).</p>
+              </div>
+
+              <h4 class="ds-h3">Rede viária (Menor energia pelo viário)</h4>
+              <!-- id "…viario-gpkg" é histórico (era o gpkg de SP) — renomear
+                   órfanaria a preferência salva dos usuários. -->
+              <label class="param-row" title="Ligado: roteia no grafo vetorial — grafo pré-cozido do viário de SP (elevações já amostradas no preparo, sem DEM por rota) e, como fallback, os FlatGeobuf do viário do mundo todo (busca só os bytes da bbox, por range request). Desligado: roteia na MESMA rede rasterizada numa grade de ~30 m (traçado serrilhado).">
+                <span class="param-label">Viário vetorial (senão grade)</span>
+                <span class="param-input"><input type="checkbox" id="param-use-viario-gpkg"></span>
+              </label>
+              <div class="ds-custom">
+                <div class="ds-custom-head">
+                  <span class="param-label">Rede viária custom</span>
+                  <span id="custom-net-status" class="ds-status muted">nenhuma</span>
+                </div>
+                <div class="ds-custom-actions">
+                  <input type="file" id="custom-net-file" accept=".fgb,.gpkg,.geojson,.json,application/geo+json" hidden />
+                  <button type="button" id="custom-net-load">Carregar rede…</button>
+                  <button type="button" id="custom-net-clear" class="linkbtn" hidden>Limpar</button>
+                </div>
+                <p class="muted ds-hint">FlatGeobuf (linhas), GeoPackage (camada LINESTRING) ou GeoJSON de linhas, em WGS84. Tem prioridade sobre o viário do OpenStreetMap. Tags <code>bridge</code>/<code>tunnel</code>/<code>layer</code> (se houver) achatam o tabuleiro; sem elas, os tabuleiros são casados por proximidade com as pontes do viário. Fica só em memória (some ao recarregar).</p>
+              </div>
+            </details>
             <p class="muted">O custo de roteamento usa o modelo de energia <strong>v2</strong> derivado dos parâmetros físicos acima (massa, Crr, CdA, ρ, eficiência da transmissão e a velocidade de plano vinda da potência) — os antigos α/β/η foram removidos.</p>
             <label class="param-row" title="Quanto expandir a bbox dos dois endpoints antes de pedir o DEM">
               <span class="param-label">Margem da busca</span>
@@ -612,7 +669,50 @@
               <span class="param-label">Mostrar comparação com SUV</span>
               <span class="param-input"><input type="checkbox" id="param-suv-compare-enabled"></span>
             </label>
-            <button type="button" id="open-suv-compare" class="ds-open-btn" title="Ajustar a massa/Crr/CdA/eficiência do SUV e o fator metabólico da bike usados na comparação">Parâmetros do SUV…</button>
+            <details class="params-sub" id="suv-section">
+              <summary>Parâmetros do SUV</summary>
+              <p class="muted">Energia do SUV pelo mesmo modelo v2 da bike, na mesma rota e segmento a segmento, com a física do carro abaixo e um perfil de potência de 3 níveis próprio (subida/plano/descida). Arrasto aerodinâmico é cobrado em 100% da distância, inclusive subindo (o SUV mantém a velocidade do seu perfil de potência; a bike desacelera o bastante numa subida pra zerar o arrasto). O <strong>fator metabólico</strong> escala a energia mecânica da bike pra energia de comida consumida (eficiência humana ~25% → ~4×), pra comparar "energia de entrada" dos dois lados.</p>
+              <label class="param-row">
+                <span class="param-label">Massa do SUV</span>
+                <span class="param-input"><input type="number" id="param-car-mass" step="50" min="500" max="10000"> kg</span>
+              </label>
+              <label class="param-row">
+                <span class="param-label">Coef. de rolamento (Crr)</span>
+                <span class="param-input"><input type="number" id="param-car-crr" step="0.001" min="0.001" max="0.05"></span>
+              </label>
+              <label class="param-row">
+                <span class="param-label">Área de arrasto (CdA)</span>
+                <span class="param-input"><input type="number" id="param-car-cda" step="0.05" min="0.1" max="3"> m²</span>
+              </label>
+              <label class="param-row" title="Eficiência do motor a combustão (energia mecânica ÷ isto = energia de combustível).">
+                <span class="param-label">Eficiência do motor</span>
+                <span class="param-input"><input type="number" id="param-car-keff" step="1" min="1" max="100"> %</span>
+              </label>
+              <label class="param-row" title="Fração da energia gravitacional recuperada na descida — 0 pra um motor a combustão comum (padrão); &gt;0 simularia um híbrido/elétrico regenerativo.">
+                <span class="param-label">Recuperação na descida (ε)</span>
+                <span class="param-input"><input type="number" id="param-car-epsilon" step="1" min="0" max="100"> %</span>
+              </label>
+              <label class="param-row" title="Grade acima da qual um segmento conta como subida/descida pro perfil de potência do SUV (abaixo disso, plano).">
+                <span class="param-label">Limiar de plano do SUV (±)</span>
+                <span class="param-input"><input type="number" id="param-car-slope-threshold" step="0.1" min="0" max="20"> %</span>
+              </label>
+              <label class="param-row" title="Potência usada pra achar a velocidade de equilíbrio do SUV em segmentos de subida (acima do limiar).">
+                <span class="param-label">Potência em subida</span>
+                <span class="param-input"><input type="number" id="param-car-power-ascent" step="500" min="0" max="500000"> W</span>
+              </label>
+              <label class="param-row" title="Potência usada pra achar a velocidade de equilíbrio do SUV em segmentos de plano (dentro do limiar).">
+                <span class="param-label">Potência em plano</span>
+                <span class="param-input"><input type="number" id="param-car-power-flat" step="500" min="0" max="500000"> W</span>
+              </label>
+              <label class="param-row" title="Potência usada pra achar a velocidade de equilíbrio do SUV em segmentos de descida (abaixo do limiar). Pode ser NEGATIVA — freio ativo, o SUV não deixa a gravidade acelerá-lo livre.">
+                <span class="param-label">Potência em descida</span>
+                <span class="param-input"><input type="number" id="param-car-power-descent" step="500" min="-500000" max="500000"> W</span>
+              </label>
+              <label class="param-row" title="Multiplica a energia mecânica da bike pra estimar a energia metabólica (comida) consumida — eficiência humana ~25% → fator ~4.">
+                <span class="param-label">Fator metabólico da bike</span>
+                <span class="param-input"><input type="number" id="param-bike-metabolic-factor" step="0.1" min="1" max="10"></span>
+              </label>
+            </details>
             <div class="params-actions">
               <input type="file" id="params-import" accept="application/ld+json,application/json,.json,.jsonld" hidden />
               <button type="button" id="params-load">Carregar de arquivo…</button>
@@ -623,129 +723,26 @@
           <div class="params-actions">
             <button type="button" id="params-reset" class="linkbtn">Restaurar padrões</button>
           </div>
-        </div>
-      </div>
-    </div>
 
-    <!-- Fontes de dados: DEM (elevação) + rede viária (roteamento). Aberto pelo
-         botão na seção "Elevação & roteamento por energia" dos Parâmetros. -->
-    <div id="datasources-modal" class="modal" hidden>
-      <div class="modal-content params-modal-content">
-        <header>
-          <h2>Fontes de dados: DEM e rede viária</h2>
-          <button class="close" id="datasources-close" type="button" aria-label="Fechar">&times;</button>
-        </header>
-        <div class="params-body">
-          <p class="muted">Fontes de elevação e de viário pro perfil e pro roteamento por energia. Um <strong>DEM custom</strong> ou uma <strong>rede viária custom</strong> carregados abaixo têm <strong>prioridade</strong> sobre o FABDEM/DEM de SP e o viário do OpenStreetMap onde cobrirem.</p>
-
-          <h3 class="ds-h3">Elevação (DEM)</h3>
-          <label class="param-row" title="DEM global FABDEM (Range fetch de tiles 1°×1°). Fallback quando o DEM de SP/custom não cobre.">
-            <span class="param-label">Usar FABDEM para elevação</span>
-            <span class="param-input"><input type="checkbox" id="param-use-fabdem"></span>
-          </label>
-          <label class="param-row" title="DEM local de São Paulo (~5 m, COG). Tem prioridade sobre o FABDEM dentro da RMSP; fora dela cai pro FABDEM/Open-Meteo.">
-            <span class="param-label">Usar DEM de SP (sampa_geral, ~5 m)</span>
-            <span class="param-input"><input type="checkbox" id="param-use-sampa-dem"></span>
-          </label>
-          <div class="ds-custom">
-            <div class="ds-custom-head">
-              <span class="param-label">DEM custom</span>
-              <span id="custom-dem-status" class="ds-status muted">nenhum</span>
-            </div>
-            <div class="ds-custom-actions">
-              <input type="file" id="custom-dem-file" accept=".tif,.tiff,image/tiff" hidden />
-              <button type="button" id="custom-dem-load">Carregar DEM…</button>
-              <button type="button" id="custom-dem-clear" class="linkbtn" hidden>Limpar</button>
-            </div>
-            <p class="muted ds-hint">GeoTIFF em EPSG:4326 (graus). Tem prioridade sobre o DEM de SP e o FABDEM onde cobrir; fora da extensão cai pras fontes acima. Fica só em memória (some ao recarregar).</p>
+          <!-- Peso, força e bike mudam a conta na hora, mas não o caminho: ele só
+               é refeito quando a pessoa pede (ver staleCostSegments no app.js). -->
+          <div id="route-stale" class="route-stale" role="status" hidden>
+            <span>O caminho ainda é o dos valores de antes.</span>
+            <button type="button" id="route-stale-redo">Refazer com estes valores</button>
           </div>
-
-          <h3 class="ds-h3">Rede viária (Menor energia pelo viário)</h3>
-          <!-- id "…viario-gpkg" é histórico (era o gpkg de SP) — renomear
-               órfanaria a preferência salva dos usuários. -->
-          <label class="param-row" title="Ligado: roteia no grafo vetorial — grafo pré-cozido do viário de SP (elevações já amostradas no preparo, sem DEM por rota) e, como fallback, os FlatGeobuf do viário do mundo todo (busca só os bytes da bbox, por range request). Desligado: roteia na MESMA rede rasterizada numa grade de ~30 m (traçado serrilhado).">
-            <span class="param-label">Viário vetorial (senão grade)</span>
-            <span class="param-input"><input type="checkbox" id="param-use-viario-gpkg"></span>
-          </label>
-          <div class="ds-custom">
-            <div class="ds-custom-head">
-              <span class="param-label">Rede viária custom</span>
-              <span id="custom-net-status" class="ds-status muted">nenhuma</span>
-            </div>
-            <div class="ds-custom-actions">
-              <input type="file" id="custom-net-file" accept=".fgb,.gpkg,.geojson,.json,application/geo+json" hidden />
-              <button type="button" id="custom-net-load">Carregar rede…</button>
-              <button type="button" id="custom-net-clear" class="linkbtn" hidden>Limpar</button>
-            </div>
-            <p class="muted ds-hint">FlatGeobuf (linhas), GeoPackage (camada LINESTRING) ou GeoJSON de linhas, em WGS84. Tem prioridade sobre o viário do OpenStreetMap. Tags <code>bridge</code>/<code>tunnel</code>/<code>layer</code> (se houver) achatam o tabuleiro; sem elas, os tabuleiros são casados por proximidade com as pontes do viário. Fica só em memória (some ao recarregar).</p>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Comparação com carro (SUV): física do carro + fator metabólico da bike.
-         Aberto pelo botão na seção "Comparação com carro (SUV)" dos Parâmetros. -->
-    <div id="suv-compare-modal" class="modal" hidden>
-      <div class="modal-content params-modal-content">
-        <header>
-          <h2>Comparação com carro (SUV)</h2>
-          <button class="close" id="suv-compare-close" type="button" aria-label="Fechar">&times;</button>
-        </header>
-        <div class="params-body">
-          <p class="muted">Energia do SUV pelo mesmo modelo v2 da bike, na mesma rota e segmento a segmento, com a física do carro abaixo e um perfil de potência de 3 níveis próprio (subida/plano/descida). Arrasto aerodinâmico é cobrado em 100% da distância, inclusive subindo (o SUV mantém a velocidade do seu perfil de potência; a bike desacelera o bastante numa subida pra zerar o arrasto). O <strong>fator metabólico</strong> escala a energia mecânica da bike pra energia de comida consumida (eficiência humana ~25% → ~4×), pra comparar "energia de entrada" dos dois lados.</p>
-          <label class="param-row">
-            <span class="param-label">Massa do SUV</span>
-            <span class="param-input"><input type="number" id="param-car-mass" step="50" min="500" max="10000"> kg</span>
-          </label>
-          <label class="param-row">
-            <span class="param-label">Coef. de rolamento (Crr)</span>
-            <span class="param-input"><input type="number" id="param-car-crr" step="0.001" min="0.001" max="0.05"></span>
-          </label>
-          <label class="param-row">
-            <span class="param-label">Área de arrasto (CdA)</span>
-            <span class="param-input"><input type="number" id="param-car-cda" step="0.05" min="0.1" max="3"> m²</span>
-          </label>
-          <label class="param-row" title="Eficiência do motor a combustão (energia mecânica ÷ isto = energia de combustível).">
-            <span class="param-label">Eficiência do motor</span>
-            <span class="param-input"><input type="number" id="param-car-keff" step="1" min="1" max="100"> %</span>
-          </label>
-          <label class="param-row" title="Fração da energia gravitacional recuperada na descida — 0 pra um motor a combustão comum (padrão); &gt;0 simularia um híbrido/elétrico regenerativo.">
-            <span class="param-label">Recuperação na descida (ε)</span>
-            <span class="param-input"><input type="number" id="param-car-epsilon" step="1" min="0" max="100"> %</span>
-          </label>
-          <label class="param-row" title="Grade acima da qual um segmento conta como subida/descida pro perfil de potência do SUV (abaixo disso, plano).">
-            <span class="param-label">Limiar de plano do SUV (±)</span>
-            <span class="param-input"><input type="number" id="param-car-slope-threshold" step="0.1" min="0" max="20"> %</span>
-          </label>
-          <label class="param-row" title="Potência usada pra achar a velocidade de equilíbrio do SUV em segmentos de subida (acima do limiar).">
-            <span class="param-label">Potência em subida</span>
-            <span class="param-input"><input type="number" id="param-car-power-ascent" step="500" min="0" max="500000"> W</span>
-          </label>
-          <label class="param-row" title="Potência usada pra achar a velocidade de equilíbrio do SUV em segmentos de plano (dentro do limiar).">
-            <span class="param-label">Potência em plano</span>
-            <span class="param-input"><input type="number" id="param-car-power-flat" step="500" min="0" max="500000"> W</span>
-          </label>
-          <label class="param-row" title="Potência usada pra achar a velocidade de equilíbrio do SUV em segmentos de descida (abaixo do limiar). Pode ser NEGATIVA — freio ativo, o SUV não deixa a gravidade acelerá-lo livre.">
-            <span class="param-label">Potência em descida</span>
-            <span class="param-input"><input type="number" id="param-car-power-descent" step="500" min="-500000" max="500000"> W</span>
-          </label>
-          <label class="param-row" title="Multiplica a energia mecânica da bike pra estimar a energia metabólica (comida) consumida — eficiência humana ~25% → fator ~4.">
-            <span class="param-label">Fator metabólico da bike</span>
-            <span class="param-input"><input type="number" id="param-bike-metabolic-factor" step="0.1" min="1" max="10"></span>
-          </label>
         </div>
       </div>
     </div>
 
     <!-- Câmera Topográfica: parâmetros do relevo (engrenagem na camada) -->
-    <div id="camera-topo-modal" class="modal" hidden>
+    <div id="camera-topo-modal" class="modal modal-window" hidden>
       <div class="modal-content params-modal-content">
         <header>
           <h2>Câmera Topográfica</h2>
           <button class="close" id="ctopo-close" type="button" aria-label="Fechar">&times;</button>
         </header>
         <div class="params-body">
-          <p class="muted">Relevo do FABDEM: elevação na paleta cmocean.phase multiplicada pela declividade. Os dados vêm de <code>cameratopo.pedalhidrografi.co</code> e a cor é aplicada aqui no aparelho: mudar um valor repinta na hora, sem baixar nada de novo. Campo em branco = automático: a faixa acompanha a área do mapa que está na tela (o número em cinza é o que vale agora). "Fixar os valores desta área" preenche os campos e a faixa para de acompanhar o mapa.</p>
+          <p class="muted">Campo em branco segue a área que está na tela.</p>
           <label class="param-row" title="Elevação mapeada pro início da paleta (em branco = pela área visível)">
             <span class="param-label">Elevação mín.</span>
             <span class="param-input"><input type="number" id="ctopo-min-elev" step="10" placeholder="auto"> m</span>
@@ -770,6 +767,10 @@
             <button type="button" id="ctopo-estimate">Fixar os valores desta área</button>
             <button type="button" id="ctopo-reset" class="linkbtn">Restaurar padrões</button>
           </div>
+          <details class="params-explain">
+            <summary>De onde vem este relevo</summary>
+            <p class="muted">Relevo do FABDEM: elevação na paleta cmocean.phase multiplicada pela declividade. Os dados vêm de <code>cameratopo.pedalhidrografi.co</code> e a cor é aplicada aqui no aparelho: mudar um valor repinta na hora, sem baixar nada de novo. "Fixar os valores desta área" preenche os campos, e a faixa para de acompanhar o mapa.</p>
+          </details>
         </div>
       </div>
     </div>

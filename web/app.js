@@ -2430,7 +2430,7 @@ function refreshCameraTopo() {
   estimateCameraTopoAuto();
   syncCameraTopoPlaceholders();
 }
-// Nos campos em branco do modal, o número que o automático está usando agora.
+// Nos campos em branco do painel, o número que o automático está usando agora.
 function syncCameraTopoPlaceholders() {
   const r = cameraTopoOn ? cameraTopoRange() : {};
   const set = (id, v) => {
@@ -7185,6 +7185,7 @@ async function openPosterEditor(opts = {}) {
         if (drawingMode) exitDrawingMode();   // o rascunho fica guardado (e vira opção de rota)
         closePhotoPreview();
         if (!routeModal.hidden) closeRouteModal();
+        closePanes();
         closeOtherMobileDialogs('poster');
       },
       afterClose: () => { syncSheetsInert(); fitTopbarActions(); },
@@ -9856,6 +9857,7 @@ function closeOtherMobileDialogs(except) {
     if (pm && !pm.hidden) closePhotoPreview();
   }
   if (!isMobileViewport()) return;
+  if (except !== 'pane') closePanes();
   if (except !== 'sidebar' && document.body.classList.contains('sidebar-open')) {
     document.body.classList.remove('sidebar-open');
     if (typeof updateMenuBtnPressed === 'function') updateMenuBtnPressed();
@@ -10713,19 +10715,13 @@ function formatNumbersHtml(entry, sep = '<br>') {
 
 // No desktop a folha do passeio não cobre o mapa: fica ancorada à direita (no
 // lugar da lista) e o mapa segue vivo ao lado — a rota fica à vista enquanto se
-// lê. As medidas espelham o CSS de `body.ride-docked #route-modal`.
+// lê. As medidas espelham o CSS de `body.ride-docked #route-modal`. A vaga é a
+// mesma dos painéis vivos (abaixo): `--dock-cover` diz quanto do mapa ela cobre.
 const RIDE_DOCK_WIDTH = 420;
 const RIDE_DOCK_MARGIN = 12;
 function dockRideSheet() {
-  const docked = !isMobileViewport();
-  document.body.classList.toggle('ride-docked', docked);
-  // Os controles da direita do mapa (camadas) saem de baixo da folha.
-  let covered = 0;
-  if (docked) {
-    const mapRect = map.getContainer().getBoundingClientRect();
-    covered = Math.max(0, mapRect.right - (window.innerWidth - RIDE_DOCK_MARGIN - RIDE_DOCK_WIDTH));
-  }
-  document.body.style.setProperty('--ride-dock-cover', `${Math.round(covered)}px`);
+  document.body.classList.toggle('ride-docked', !isMobileViewport());
+  syncRightDock();
 }
 window.addEventListener('resize', () => {
   if (!routeModal || routeModal.hidden) return;
@@ -10733,6 +10729,198 @@ window.addEventListener('resize', () => {
   dockRideSheet();
   if (was !== document.body.classList.contains('ride-docked')) _syncModalBackdrop?.();
 });
+
+// ─── Painéis vivos (.modal-window) ───────────────────────────────────────────
+// Folha que se ajusta OLHANDO o mapa (Ajustes da rota, Câmera Topográfica): não
+// é um diálogo modal (ver isBlocking) — nada escurece, e o mapa, a barra do
+// editor e o painel de camadas seguem respondendo. Quem decide o lugar é o
+// tamanho da tela, em `data-pane` (o CSS só lê isso):
+//   dock  — tela larga: encaixado à direita, na vaga da folha do passeio (no
+//           lugar da lista);
+//   float — tela larga, depois de soltar (arrastar pelo título ou "Soltar");
+//   sheet — tela estreita: folha baixa no pé, em cima da barra do editor ou da
+//           navegação (`--pane-bottom`). Puxar a alça pra cima, ou "Ver mais",
+//           abre mais (`.is-tall`).
+// Painel novo: classe `modal-window` no HTML, setupPane(modal) e abrir com
+// openPane(modal). Fechar é `modal.hidden = true`, por qualquer caminho.
+const PANE_DOCK_MQ = '(min-width: 1000px), (min-width: 761px) and (max-height: 560px)';
+const PANE_FLOAT_MARGIN = 10;
+const PANE_FLOAT_MIN_H = 260;
+const _panes = new Map();   // modal → { box, button, at: null | {left, top} }
+const paneDockWidth = () => Math.min(RIDE_DOCK_WIDTH, Math.round(window.innerWidth * 0.46));   // = CSS
+const openPanes = (layout) => [..._panes.keys()].filter((m) => !m.hidden && (!layout || m.dataset.pane === layout));
+
+// Quanto do mapa a vaga da direita cobre (folha do passeio ou painel): os
+// controles da direita, a barra do editor e os enquadres descontam isso.
+let _rightDockCover = 0;
+function syncRightDock() {
+  const cl = document.body.classList;
+  const pane = openPanes('dock').length > 0;
+  const docked = pane || cl.contains('ride-docked');
+  const width = pane ? paneDockWidth() : RIDE_DOCK_WIDTH;
+  const mapRight = map.getContainer().getBoundingClientRect().right;
+  _rightDockCover = docked ? Math.max(0, Math.round(mapRight - (window.innerWidth - RIDE_DOCK_MARGIN - width))) : 0;
+  document.body.style.setProperty('--dock-cover', `${_rightDockCover}px`);
+  cl.toggle('pane-docked', pane);
+  cl.toggle('pane-sheet', openPanes('sheet').length > 0);
+}
+
+function placePanes() {
+  const docks = window.matchMedia(PANE_DOCK_MQ).matches;
+  const phone = isMobileViewport();
+  const bar = document.getElementById('trace-controls');
+  for (const [modal, pane] of _panes) {
+    const { box, button } = pane;
+    modal.dataset.pane = !docks ? 'sheet' : pane.at ? 'float' : 'dock';
+    button.textContent = !docks ? (modal.classList.contains('is-tall') ? 'Ver menos' : 'Ver mais') : pane.at ? 'Encaixar' : 'Soltar';
+    if (modal.hidden) continue;
+    // A folha para no fim do mapa (no celular a navegação fica embaixo dele) ou,
+    // no celular, em cima da barra do editor. (Na Arte de anúncio o contêiner do
+    // mapa é a arte, em escala: ali o fim é o da janela.)
+    const floor = phone && !bar.hidden ? bar.getBoundingClientRect().top - 6
+      : document.body.classList.contains('poster-mode') ? window.innerHeight
+        : map.getContainer().getBoundingClientRect().bottom;
+    modal.style.setProperty('--pane-bottom', `${Math.max(0, Math.round(window.innerHeight - floor))}px`);
+    // "Ver mais" só quando há mais.
+    button.hidden = !docks && !modal.classList.contains('is-tall') && box.scrollHeight <= box.clientHeight + 4;
+    if (modal.dataset.pane !== 'float') {
+      box.style.left = box.style.top = box.style.maxHeight = '';
+      continue;
+    }
+    const m = PANE_FLOAT_MARGIN;
+    const left = Math.max(m, Math.min(pane.at.left, window.innerWidth - box.offsetWidth - m));
+    const top = Math.max(m, Math.min(pane.at.top, window.innerHeight - PANE_FLOAT_MIN_H - m));
+    box.style.left = `${Math.round(left)}px`;
+    box.style.top = `${Math.round(top)}px`;
+    box.style.maxHeight = `${Math.round(window.innerHeight - top - m)}px`;
+  }
+  syncRightDock();
+}
+
+function openPane(modal) {
+  if (modal.hidden) {
+    // No celular, uma folha por vez. (Na Arte de anúncio o painel de camadas é
+    // parte do editor, não uma folha: fica.)
+    if (!document.body.classList.contains('poster-mode')) closeOtherMobileDialogs('pane');
+    closePanes();                      // a vaga (ou o pé) é de um painel só
+    closeActionMenu();
+    const before = traceFreeBox();
+    modal.classList.remove('is-tall');
+    modal.querySelector('.modal-content').scrollTop = 0;
+    modal.hidden = false;
+    placePanes();
+    keepTraceInView(before);
+  }
+}
+// Fecha os painéis encaixados e as folhas. Os soltos ficam: não disputam lugar.
+function closePanes() {
+  for (const m of openPanes()) if (m.dataset.pane !== 'float') m.hidden = true;
+  if (_panes.size) placePanes();
+}
+function setPaneTall(modal, tall) {
+  modal.classList.toggle('is-tall', tall);
+  placePanes();
+}
+
+// Retângulo do mapa (px do contêiner) que os painéis e, no celular, a barra do
+// editor deixam livre.
+function traceFreeBox() {
+  const c = map.getContainer().getBoundingClientRect();
+  const free = { left: 0, top: 0, right: c.width, bottom: c.height };
+  const bar = document.getElementById('trace-controls');
+  if (isMobileViewport() && !bar.hidden) free.bottom = Math.min(free.bottom, bar.getBoundingClientRect().top - c.top);
+  if (openPanes('dock').length) free.right = Math.min(free.right, c.width - _rightDockCover);
+  for (const m of openPanes('sheet')) {
+    // offsetHeight, não o retângulo da folha: ela ainda está subindo (animação).
+    free.bottom = Math.min(free.bottom, m.getBoundingClientRect().bottom - m.querySelector('.modal-content').offsetHeight - c.top);
+    // Com a folha tomando o pé, a barra do editor no alto (tablet) conta também.
+    if (!isMobileViewport() && !bar.hidden) free.top = bar.getBoundingClientRect().bottom - c.top;
+  }
+  return free;
+}
+// O painel cobriu parte de um traçado que estava INTEIRO à vista: o mapa anda o
+// mínimo pra ele voltar a caber (ou afasta, se não cabe). Quem estava com o mapa
+// aproximado num pedaço não é tirado dali.
+function keepTraceInView(before) {
+  if (!drawingMode || trackpoints.length < 1) return;
+  const lls = trackpoints.length > 1 ? assembleLatLngs() : [trackpoints[0].marker.getLatLng()];
+  const pts = L.bounds(lls.map((ll) => map.latLngToContainerPoint(ll)));
+  const inside = (b, pad) => pts.min.x >= b.left + pad && pts.max.x <= b.right - pad &&
+    pts.min.y >= b.top + pad && pts.max.y <= b.bottom - pad;
+  const free = traceFreeBox();
+  if (!inside(before, 0) || inside(free, 12)) return;
+  const PAD = 14;   // curta: afastar um nível por poucos px encolheria a rota à metade
+  const size = pts.getSize();
+  if (size.x > free.right - free.left - 2 * PAD || size.y > free.bottom - free.top - 2 * PAD) {
+    map.fitBounds(L.latLngBounds(lls), { ...paneFitOptions(PAD), maxZoom: map.getZoom() });
+    return;
+  }
+  const shift = (lo, hi, a, b) => (lo < a + PAD ? lo - a - PAD : hi > b - PAD ? hi - b + PAD : 0);
+  const by = L.point(shift(pts.min.x, pts.max.x, free.left, free.right), shift(pts.min.y, pts.max.y, free.top, free.bottom));
+  map.panTo(map.containerPointToLatLng(map.getSize().divideBy(2).add(by)));
+}
+// Margens de um enquadre: com painel aberto, desconta o que ele cobre.
+function paneFitOptions(pad = 40) {
+  if (!openPanes('dock').length && !openPanes('sheet').length) return { padding: [pad, pad] };
+  const { x, y } = map.getSize();
+  const free = traceFreeBox();
+  return {
+    paddingTopLeft: [pad, free.top + pad],
+    paddingBottomRight: [Math.min(x - free.right + pad, x - 160), Math.min(y - free.bottom + pad, y - 120)],
+  };
+}
+
+function setupPane(modal) {
+  const box = modal.querySelector('.modal-content');
+  const header = box.querySelector('header');
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'pane-toggle';
+  header.append(button);
+  const pane = { box, button, at: null };
+  _panes.set(modal, pane);
+  button.addEventListener('click', () => {
+    if (modal.dataset.pane === 'sheet') { setPaneTall(modal, !modal.classList.contains('is-tall')); return; }
+    if (pane.at) {
+      pane.at = null;
+      for (const m of openPanes('dock')) if (m !== modal) m.hidden = true;   // a vaga é de um só
+    } else {
+      const r = box.getBoundingClientRect();
+      pane.at = { left: r.left - 40, top: r.top + 24 };
+    }
+    placePanes();
+  });
+  // Fechar (✕, Esc, sair do editor…) é `hidden`: a vaga se desfaz aqui.
+  new MutationObserver(placePanes).observe(modal, { attributes: true, attributeFilter: ['hidden'] });
+  box.addEventListener('toggle', placePanes, true);   // um <details> aberto muda o "Ver mais"
+  // Arrastar pelo título solta o painel. Um clique (< 5 px) não solta.
+  let drag = null;
+  header.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || modal.dataset.pane === 'sheet' || e.target.closest('button')) return;
+    const r = box.getBoundingClientRect();
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top };
+    try { header.setPointerCapture(e.pointerId); } catch (_) { /* ok */ }
+    e.preventDefault();
+  });
+  header.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!pane.at && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5) return;
+    pane.at = { left: e.clientX - drag.dx, top: e.clientY - drag.dy };
+    placePanes();
+  });
+  const end = (e) => { if (drag && e.pointerId === drag.id) drag = null; };
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) header.addEventListener(type, end);
+}
+document.querySelectorAll('.modal-window').forEach(setupPane);
+placePanes();
+window.addEventListener('resize', placePanes);
+// A barra cresce quando a rota ganha números e perfil, e o mapa muda de largura
+// com a lista de passeios: os painéis acompanham.
+if (typeof ResizeObserver === 'function') {
+  const ro = new ResizeObserver(placePanes);
+  ro.observe(document.getElementById('trace-controls'));
+  ro.observe(map.getContainer());
+}
 
 // ─── Menu de ações (⋯) ───────────────────────────────────────────────────────
 // Um menu pequeno ancorado num botão: as ações secundárias de um item (passeio,
@@ -10826,10 +11014,8 @@ function routeFitOptions() {
     // Folha do passeio ancorada à direita (dockRideSheet): reserva a faixa
     // que ela cobre do mapa pra rota inteira caber no que sobra.
     if (!document.body.classList.contains('ride-docked')) return { padding: [40, 40] };
-    const mapRect = map.getContainer().getBoundingClientRect();
-    const dockLeft = window.innerWidth - RIDE_DOCK_MARGIN - RIDE_DOCK_WIDTH;
-    const covered = Math.max(0, mapRect.right - dockLeft);
-    return { paddingTopLeft: [40, 40], paddingBottomRight: [Math.min(covered + 40, mapRect.width - 160), 40] };
+    const mapWidth = map.getSize().x;
+    return { paddingTopLeft: [40, 40], paddingBottomRight: [Math.min(_rightDockCover + 40, mapWidth - 160), 40] };
   }
   const mapRect = map.getContainer().getBoundingClientRect();
   const content = routeModal?.querySelector('.modal-content');
@@ -11723,6 +11909,7 @@ function openRouteModal(id) {
   // No mobile a sidebar (z 5500) fica ACIMA do modal de rota (z 5000); sem
   // fechá-la, tocar numa rota "abria" o modal atrás dela (parecia não abrir).
   if (typeof closeOtherMobileDialogs === 'function') closeOtherMobileDialogs('route');
+  closePanes();           // a vaga da direita passa a ser da folha do passeio
   clearRouteRowHover();   // tooltip do hover (z 6500) não pode boiar sobre o modal
   dockRideSheet();        // antes do enquadre: o fit desconta a folha ancorada
   focusRoute(id);
@@ -11814,6 +12001,7 @@ function closeRouteModal() {
   closeActionMenu();
   clearRideFocus();
   document.body.classList.remove('ride-docked');
+  syncRightDock();
   routeModalSummary.innerHTML = '';
   routeModalHero.innerHTML = '';
   document.getElementById('route-modal-photos').innerHTML = '';
@@ -11907,7 +12095,7 @@ function traceLegendHtml() {
     [uiIcon('undo') + uiIcon('redo'), 'Desfazer e refazer', ''],
     ['', 'Caminho', 'Como ligar os pontos: em linha reta, pelas ruas ou gastando menos energia. Vale para os próximos trechos; os que já existem ficam como estão, a não ser que você ligue "Refazer a rota inteira" na engrenagem.'],
     [uiIcon('reroute'), 'Refazer tudo', 'Refaz a rota inteira do jeito escolhido em Caminho.'],
-    [uiIcon('settings'), 'Você e sua bike', 'Seu peso, sua força, sua bike: muda a conta de energia. É aqui também que se escolhem as vias que a rota evita e se a rota é refeita ao mudar o Caminho.'],
+    [uiIcon('settings'), 'Ajustes da rota', 'As vias que a rota evita, se ela é refeita ao mudar o Caminho, e o seu peso, a sua força e a sua bike, que mudam a conta de energia.'],
     [uiIcon('trash'), 'Descartar', 'Apaga o traçado e o rascunho guardado.'],
     [uiIcon('swap'), 'Inverter', 'A chegada vira a partida.'],
     [uiIcon('folder-open'), 'Carregar', 'Abre uma rota salva ou um arquivo GPX.'],
@@ -11942,6 +12130,7 @@ function refreshTraceInfoDetail() {
   if (adv && wasOpen) adv.open = true;
 }
 function openTraceInfo(mode = 'legend') {
+  if (isMobileViewport()) closePanes();   // a folha cobriria os números
   _traceInfoMode = mode;
   traceInfo.innerHTML = mode === 'detail' ? traceDetailHtml() : traceLegendHtml();
   traceInfo.setAttribute('aria-label', mode === 'detail' ? 'Os números desta rota' : 'Como usar o editor');
@@ -12155,6 +12344,7 @@ traceRoutingMode.addEventListener('change', () => {
   // pessoa ter como saber qual). Vale pro que for criado ou mexido a partir
   // de agora: arrastar B em A-B-C-D refaz A-B e B-C neste modo; C-D fica.
   // Quem prefere o traçado inteiro no modo novo liga traceAutoReroute.
+  syncPathMode();
   syncLineageMeta();          // o desfazer não devolve o seletor antigo
   scheduleTraceDraftSave();   // persiste o modo selecionado
   if (traceAutoReroute) rerouteAllInSelectedMode();
@@ -12227,10 +12417,10 @@ function routingModeLabel(mode) {
 }
 
 document.addEventListener('keydown', (e) => {
-  // A janela dos parâmetros deixa o editor vivo: desfazer/refazer valem com ela
-  // aberta, menos com o cursor num campo (ali o Ctrl+Z é do texto). O Esc a
-  // fecha pelo handler global do fim do arquivo.
-  if (paramsModal.contains(e.target) && e.target.matches?.('input[type="number"], select')) return;
+  // Os painéis vivos deixam o editor vivo: desfazer/refazer valem com eles
+  // abertos, menos com o cursor num campo (ali o Ctrl+Z é do texto). O Esc
+  // fecha o painel, pelo handler global do fim do arquivo.
+  if (e.target.matches?.('.modal-window input[type="number"], .modal-window select')) return;
   const saveModalOpen = document.getElementById('save-modal') && !document.getElementById('save-modal').hidden;
   if (saveModalOpen) return; // Enter is the name input's; Esc is the global one
   if (!drawingMode) return;
@@ -12960,6 +13150,7 @@ async function refetchPath(target, mode) {
     tp.pathFromPrev = straightSegment(prev.marker.getLatLng(), tp.marker.getLatLng());
     return true;
   }
+  const costKey = routingCostKey();   // os valores do PEDIDO: podem mudar no meio do voo
   const epoch = pendingRouteSeq;
   const seq = ++_segRouteSeq;
   tp._routeSeq = seq;
@@ -12999,6 +13190,7 @@ async function refetchPath(target, mode) {
   // persistido, na rota salva / link (`sm`, ver shareSegments) e no GPX
   // exportado (userWaypoints) — reabrir devolve o modo de cada trecho.
   if (ok) path.mode = mode;
+  if (ok && (mode === 'energy' || mode === 'energy_road')) path.costKey = costKey;
   let committed = false;
   if (fresh) {
     tp._routePending = null;
@@ -13037,6 +13229,7 @@ function patchPendingHistory(from, to, mode, path) {
       s.deckFlag = path.deckFlag || null;
       s.routedEnergyJ = Number.isFinite(path.routedEnergyJ) ? path.routedEnergyJ : null;
       s.mode = mode;
+      s.costKey = path.costKey || null;
       s.pending = null;
     }
   }
@@ -17090,6 +17283,7 @@ function fmtDistCompact(meters) {
 const GASOLINE_KJ_PER_LITER = 32000;
 
 function updateMetrics() {
+  syncStaleCost();
   const sim = simulateRide(params);
   const fmt = (n, d = 1) => n.toFixed(d).replace('.', ',');
 
@@ -17553,61 +17747,64 @@ function updateCostReadout() {
   if (betaReadout)   betaReadout.textContent   = fmt4(c.beta / 1000);
 }
 
-// Os parâmetros abrem numa JANELA, não num diálogo modal (`.modal-window` no
-// index.html; ver isBlocking): o mapa e a barra do editor seguem vivos. No
-// desktop ela nasce embaixo da barra e se arrasta pelo título; no celular é uma
-// folha baixa logo acima da barra (`--trace-bar-top`).
-const paramsWindow = paramsModal.querySelector('.modal-content');
-const PARAMS_WINDOW_MARGIN = 10;
-const PARAMS_WINDOW_MIN_H = 260;
-let paramsWindowAt = null;   // {left, top} de quem arrastou; null = embaixo da barra
-function placeParamsWindow() {
-  if (paramsModal.hidden) return;
-  const m = PARAMS_WINDOW_MARGIN;
-  const bar = document.getElementById('trace-controls').getBoundingClientRect();
-  if (isMobileViewport()) {
-    paramsWindow.style.left = paramsWindow.style.top = paramsWindow.style.maxHeight = '';
-    paramsModal.style.setProperty('--trace-bar-top', `${Math.max(0, Math.round(window.innerHeight - bar.top + 6))}px`);
-    return;
-  }
-  const want = paramsWindowAt || { left: bar.left, top: bar.bottom + m };
-  const left = Math.max(m, Math.min(want.left, window.innerWidth - paramsWindow.offsetWidth - m));
-  const top = Math.max(m, Math.min(want.top, window.innerHeight - PARAMS_WINDOW_MIN_H - m));
-  paramsWindow.style.left = `${Math.round(left)}px`;
-  paramsWindow.style.top = `${Math.round(top)}px`;
-  paramsWindow.style.maxHeight = `${Math.round(window.innerHeight - top - m)}px`;
-}
+// "Ajustes da rota" é um painel vivo (ver "Painéis vivos"): encaixado à direita
+// em tela larga, folha baixa em cima da barra no celular.
 paramsBtn.addEventListener('click', () => {
   if (!paramsModal.hidden) { paramsModal.hidden = true; return; }
+  if (isMobileViewport()) closeTraceInfo();
   fillParamInputs();
-  paramsModal.hidden = false;
-  placeParamsWindow();
+  fillDataSourceInputs();
+  openPane(paramsModal);
 });
-window.addEventListener('resize', placeParamsWindow);
-// A barra cresce quando a rota ganha números e perfil: a janela acompanha.
-if (typeof ResizeObserver === 'function') {
-  new ResizeObserver(placeParamsWindow).observe(document.getElementById('trace-controls'));
+
+// ── "Refazer com estes valores" ──
+// Peso, força e bike mudam a conta na hora, mas o CAMINHO dos trechos de menor
+// energia foi escolhido com os valores de quando foram roteados. Refazer a cada
+// tecla seria caro e mexeria na rota sem ninguém pedir: um aviso no pé do painel
+// oferece. `path.costKey` guarda com que preços o trecho foi roteado.
+const routeStale = document.getElementById('route-stale');
+// Só as RAZÕES entre os preços (e o limiar de subida) escolhem o caminho: os três
+// multiplicados pelo mesmo número dão a mesma rota.
+function routingCostKey() {
+  const c = readCost(params);
+  return [c.aAero / c.aRoll, c.beta / c.aRoll, c.climbThr].map((x) => x.toPrecision(3)).join('|');
 }
-(function setupParamsWindowDrag() {
-  const bar = paramsWindow.querySelector('header');
-  let drag = null;
-  bar.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || isMobileViewport()) return;
-    const r = paramsWindow.getBoundingClientRect();
-    drag = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top };
-    try { bar.setPointerCapture(e.pointerId); } catch (_) { /* ok */ }
-    e.preventDefault();
+// Trecho sem carimbo (rota salva, link, GPX) não diz com que valores foi feito:
+// conta como feito com os de agora, e só uma mudança daqui pra frente o acusa.
+function staleCostSegments() {
+  if (!drawingMode) return [];
+  const now = routingCostKey();
+  return trackpoints.filter((tp) => {
+    const path = tp.pathFromPrev;
+    if (!path || tp._routePending || !(path.mode === 'energy' || path.mode === 'energy_road')) return false;
+    if (!path.costKey) path.costKey = now;
+    return path.costKey !== now;
   });
-  bar.addEventListener('pointermove', (e) => {
-    if (!drag || e.pointerId !== drag.id) return;
-    paramsWindowAt = { left: e.clientX - drag.dx, top: e.clientY - drag.dy };
-    placeParamsWindow();
-  });
-  const end = (e) => { if (drag && e.pointerId === drag.id) drag = null; };
-  bar.addEventListener('pointerup', end);
-  bar.addEventListener('pointercancel', end);
-  bar.addEventListener('lostpointercapture', end);
-})();
+}
+function syncStaleCost() { routeStale.hidden = staleCostSegments().length === 0; }
+document.getElementById('route-stale-redo').addEventListener('click', async () => {
+  const tps = staleCostSegments();
+  if (!tps.length || previewMode) return;
+  if (tps.length > REROUTE_CONFIRM_THRESHOLD && !await confirmSheet({
+    title: `Refazer ${tps.length} trechos com estes valores?`,
+    text: 'Pode demorar bastante. Dá para desfazer depois.',
+    confirmLabel: 'Refazer',
+  })) return;
+  showToast(`Refazendo ${tps.length} trecho${tps.length === 1 ? '' : 's'} com estes valores… (↶ desfaz)`, 3000);
+  const batch = routeSegmentsBatch(tps, (tp) => tp.pathFromPrev?.mode);
+  syncStaleCost();   // em andamento: o aviso sai
+  await batch;
+  syncStaleCost();   // trecho que falhou ficou com o caminho antigo: o aviso volta
+});
+
+// Seletor de Caminho do painel: espelho do da barra, que é quem manda.
+const pathModeSelect = document.getElementById('param-path-mode');
+for (const o of traceRoutingMode.options) pathModeSelect.add(new Option(o.textContent.trim(), o.value));
+pathModeSelect.addEventListener('change', () => {
+  traceRoutingMode.value = pathModeSelect.value;
+  traceRoutingMode.dispatchEvent(new Event('change'));
+});
+function syncPathMode() { pathModeSelect.value = traceRoutingMode.value; }
 
 // Explicações dos parâmetros: o texto vivia só no `title` de cada linha
 // (tooltip de mouse — o iOS nunca mostra). Vira texto visível sob a linha,
@@ -17615,7 +17812,7 @@ if (typeof ResizeObserver === 'function') {
 function setupParamHelp(modal) {
   const body = modal?.querySelector('.params-body');
   if (!body) return;
-  const rows = [...body.querySelectorAll('.param-row[title], .param-check[title], .ds-open-btn[title]')];
+  const rows = [...body.querySelectorAll('.param-row[title], .param-check[title]')];
   if (!rows.length) return;
   for (const row of rows) {
     const help = document.createElement('small');
@@ -17636,11 +17833,11 @@ function setupParamHelp(modal) {
   });
   body.prepend(toggle);
 }
-for (const id of ['params-modal', 'datasources-modal', 'suv-compare-modal', 'camera-topo-modal']) {
+for (const id of ['params-modal', 'camera-topo-modal']) {
   setupParamHelp(document.getElementById(id));
 }
 paramsClose.addEventListener('click', () => (paramsModal.hidden = true));
-paramsModal.addEventListener('click', (e) => {
+paramsModal.addEventListener('click', (e) => {   // a bolinha de fechar clica no próprio modal
   if (e.target === paramsModal) paramsModal.hidden = true;
 });
 paramsReset.addEventListener('click', () => {
@@ -17737,18 +17934,16 @@ function fillParamInputs() {
   PARAM_CHECKBOXES.usePortals.checked      = params.usePortals !== false;
   PARAM_CHECKBOXES.suvCompareEnabled.checked = params.suvCompareEnabled !== false;
   syncTraceAvoid();
+  syncPathMode();
   updateCostReadout();
 }
 
-// ─── Modal "Fontes de dados" (DEM + rede viária) ─────────────────────────────
-// Aberto pelo botão na seção de elevação dos Parâmetros. Hospeda os 3 toggles de
+// ─── "Fontes de dados" (DEM + rede viária) ───────────────────────────────────
+// Seção do Avançado dos Ajustes da rota. Hospeda os 3 toggles de
 // fonte (FABDEM / DEM de SP / FGB do viário — mesmos IDs, já ligados via
 // PARAM_CHECKBOXES) + carregar/limpar DEM custom e rede viária custom. Os
 // arquivos custom ficam só em memória (efêmeros) e têm prioridade sobre os
 // built-ins na amostragem de elevação e no roteamento por energia.
-const dsModal        = document.getElementById('datasources-modal');
-const dsOpenBtn      = document.getElementById('open-datasources');
-const dsCloseBtn     = document.getElementById('datasources-close');
 const customDemFile  = document.getElementById('custom-dem-file');
 const customDemLoad  = document.getElementById('custom-dem-load');
 const customDemClear = document.getElementById('custom-dem-clear');
@@ -17871,11 +18066,7 @@ function recomputeAfterDemChange() {
   scheduleElevationFetch();
   rerouteCurrentDraft();
 }
-if (dsModal && dsOpenBtn) {
-  dsOpenBtn.addEventListener('click', () => { fillDataSourceInputs(); dsModal.hidden = false; });
-  dsCloseBtn?.addEventListener('click', () => { dsModal.hidden = true; });
-  dsModal.addEventListener('click', (e) => { if (e.target === dsModal) dsModal.hidden = true; });
-
+{
   customDemLoad?.addEventListener('click', () => customDemFile?.click());
   customDemFile?.addEventListener('change', async () => {
     const file = customDemFile.files && customDemFile.files[0];
@@ -17930,22 +18121,8 @@ if (dsModal && dsOpenBtn) {
   });
 }
 
-// ─── Modal "Comparação com carro (SUV)" ──────────────────────────────────────
-// Aberto pelo botão na seção "Comparação com carro (SUV)" dos Parâmetros. Os
-// campos são os mesmos PARAM_INPUTS/PARAM_CHECKBOXES do modal principal — só
-// hospedados aqui pra não lotar o modal de Parâmetros — então persistem e
-// recalculam a métrica pela MESMA fiação genérica (loops acima), sem código
-// extra de leitura/escrita.
-const suvCompareModal    = document.getElementById('suv-compare-modal');
-const suvCompareOpenBtn  = document.getElementById('open-suv-compare');
-const suvCompareCloseBtn = document.getElementById('suv-compare-close');
-if (suvCompareModal && suvCompareOpenBtn) {
-  suvCompareOpenBtn.addEventListener('click', () => { fillParamInputs(); suvCompareModal.hidden = false; });
-  suvCompareCloseBtn?.addEventListener('click', () => { suvCompareModal.hidden = true; });
-  suvCompareModal.addEventListener('click', (e) => { if (e.target === suvCompareModal) suvCompareModal.hidden = true; });
-}
-
-// ─── Modal da Câmera Topográfica (engrenagem na camada) ──────────────────────
+// ─── Painel da Câmera Topográfica (Configurar, na linha da camada) ───────────
+// Painel vivo: mudar um valor repinta o relevo que está à vista ao lado.
 const ctopoModal    = document.getElementById('camera-topo-modal');
 const ctopoMinElev  = document.getElementById('ctopo-min-elev');
 const ctopoMaxElev  = document.getElementById('ctopo-max-elev');
@@ -17963,8 +18140,9 @@ function fillCameraTopoInputs() {
   syncCameraTopoPlaceholders();
 }
 function openCameraTopoModal() {
+  if (!ctopoModal.hidden) return;   // já aberto: não troca o que está sendo digitado
   fillCameraTopoInputs();
-  ctopoModal.hidden = false;
+  openPane(ctopoModal);
 }
 function closeCameraTopoModal() { ctopoModal.hidden = true; }
 
@@ -18247,6 +18425,8 @@ function snapshot() {
     // Modo de roteamento que produziu a geometria deste segmento
     // (proveniência; ver refetchPath) — sobrevive a undo/rascunho/GPX.
     mode: t.pathFromPrev?.mode || null,
+    // Preços com que foi roteado (ver staleCostSegments).
+    costKey: t.pathFromPrev?.costKey || null,
     // Segmento ainda na reta provisória, esperando o roteamento neste modo
     // (restaurar um estado assim re-pede — ver sweepPendingRoutes).
     pending: t._routePending || null,
@@ -18310,6 +18490,7 @@ function reverseTraceDirection() {
     const path = src.map((p) => [p[0], p[1]]).reverse();
     if (src.deckFlag) path.deckFlag = [...src.deckFlag].reverse();
     if (src.mode) path.mode = src.mode;   // o trecho segue lembrando o modo
+    if (src.costKey) path.costKey = src.costKey;
     // routedEnergyJ NÃO é copiado de propósito: o custo v2 é assimétrico
     // (subida ≠ descida), então o objetivo do sentido inverso é outro número
     // que só um re-roteamento produziria.
@@ -18348,6 +18529,7 @@ function restoreSnapshot(snap) {
       if (s.deckFlag && !path.deckFlag && s.deckFlag.length === path.length) path.deckFlag = s.deckFlag;
       if (Number.isFinite(s.routedEnergyJ) && !Number.isFinite(path.routedEnergyJ)) path.routedEnergyJ = s.routedEnergyJ;
       if (s.mode && !path.mode) path.mode = s.mode;
+      if (s.costKey && !path.costKey) path.costKey = s.costKey;
     }
     tp.pathFromPrev = k > 0
       ? (path || straightPath(trackpoints[k - 1].marker.getLatLng(), tp.marker.getLatLng()))
@@ -18381,6 +18563,7 @@ function updateTraceControls() {
   if (traceReverse) traceReverse.disabled = trackpoints.length < 2;
   const reroute = document.getElementById('trace-reroute');
   if (reroute) reroute.disabled = trackpoints.length < 2;
+  syncPathMode();   // carregar uma rota ou desfazer muda o seletor da barra
 }
 
 // ─── Rascunho persistente do traçado (localStorage) ─────────────────────────
@@ -18592,7 +18775,7 @@ function restoreTraceDraft() {
   currentSavedRouteId = draft.sid || null;
   pushHistory();   // baseline do undo: [vazio, rascunho] — desfazer limpa a tela
   const bounds = L.latLngBounds(trackpoints.map((t) => t.marker.getLatLng()));
-  if (bounds.isValid()) map.fitBounds(bounds, { padding: [40, 40] });
+  if (bounds.isValid()) map.fitBounds(bounds, paneFitOptions());
   showToast(dense
     ? `Rascunho restaurado · ${draft.wp.length} pontos viraram ${trackpoints.length} editáveis (o traçado completo continua)`
     : `Rascunho restaurado · ${trackpoints.length} pontos`);
@@ -18684,7 +18867,7 @@ function restorePrevDraft() {
     else localStorage.removeItem(TRACE_DRAFT_PREV_KEY);
   } catch (_) { /* segue */ }
   const bounds = L.latLngBounds(trackpoints.map((t) => t.marker.getLatLng()));
-  if (bounds.isValid()) map.fitBounds(bounds, { padding: [40, 40] });
+  if (bounds.isValid()) map.fitBounds(bounds, paneFitOptions());
   showToast(`Rascunho anterior restaurado · ${trackpoints.length} pontos${cur ? ' (o que estava aberto ficou guardado no lugar dele)' : ''}`);
 }
 
@@ -19073,7 +19256,7 @@ async function applyShareState(state) {
   updateTraceControls();
 
   const bounds = L.latLngBounds(trackpoints.map((t) => t.marker.getLatLng()));
-  if (bounds.isValid()) map.fitBounds(bounds, { padding: [40, 40] });
+  if (bounds.isValid()) map.fitBounds(bounds, paneFitOptions());
 
   // Todos os waypoints podem ter sido pulados por coords inválidas (lat/lng
   // não-numérico) — sem trackpoints não há o que desfazer/compartilhar.
@@ -20856,7 +21039,7 @@ async function editEntryInDrawingTool(entry) {
   updateTraceControls();
 
   const bounds = L.latLngBounds(trackpoints.map((t) => t.marker.getLatLng()));
-  if (bounds.isValid()) map.fitBounds(bounds, { padding: [40, 40] });
+  if (bounds.isValid()) map.fitBounds(bounds, paneFitOptions());
 
   // Pre-fill the save name with the route's display label.
   defaultSaveName = (
@@ -21094,7 +21277,7 @@ async function loadGpxIntoEditor(gpxText, fileName = '') {
   updateTraceControls();
 
   const bounds = L.latLngBounds(trackpoints.map((t) => t.marker.getLatLng()));
-  if (bounds.isValid()) map.fitBounds(bounds, { padding: [40, 40] });
+  if (bounds.isValid()) map.fitBounds(bounds, paneFitOptions());
 
   // Re-route em segundo plano só os segmentos SEM geometria salva (GPX de
   // terceiros / antigos). Segmentos com path restaurado ficam intactos — não
@@ -21141,12 +21324,14 @@ let _syncModalBackdrop = null;   // setupModalA11y expõe o seu syncBackdrop aqu
   const HANDLE_ZONE_PX = 44;
   const SHEET_CLOSE_DY = 96;
   let drag = null;
+  // Painel vivo em folha (também entre 761 e 999 px, onde as outras não são).
+  const paneOf = (sheet) => (sheet?.parentElement?.dataset.pane === 'sheet' ? sheet.parentElement : null);
   const sheetOf = (t) => t?.closest?.('.modal > .modal-content:not(.maximized), #sidebar, .layer-panel');
   document.addEventListener('touchstart', (e) => {
     drag = null;
-    if (e.touches.length !== 1 || !isMobileViewport()) return;
+    if (e.touches.length !== 1) return;
     const sheet = sheetOf(e.target);
-    if (!sheet || sheet.scrollTop > 0) return;
+    if (!sheet || sheet.scrollTop > 0 || !(isMobileViewport() || paneOf(sheet))) return;
     const y = e.touches[0].clientY;
     if (y - sheet.getBoundingClientRect().top > HANDLE_ZONE_PX) return;
     if (e.target.closest('button, a, input, select, textarea, summary, [role="button"]')) return;
@@ -21158,6 +21343,7 @@ let _syncModalBackdrop = null;   // setupModalA11y expõe o seu syncBackdrop aqu
     if (!drag) return;
     if (e.touches.length !== 1) { settle(false); return; }
     drag.dy = e.touches[0].clientY - drag.y0;
+    if (drag.dy < 0 && paneOf(drag.sheet) && e.cancelable) e.preventDefault();
     if (drag.dy <= 0) { if (drag.moved) drag.sheet.style.transform = 'translateY(0px)'; return; }
     if (e.cancelable) e.preventDefault();
     drag.moved = true;
@@ -21187,6 +21373,9 @@ let _syncModalBackdrop = null;   // setupModalA11y expõe o seu syncBackdrop aqu
   const onEnd = () => {
     if (!drag) return;
     const dt = Math.max(1, performance.now() - drag.t0);
+    const pane = paneOf(drag.sheet);
+    if (pane && drag.dy < -36) { settle(false); setPaneTall(pane, true); return; }
+    if (pane?.classList.contains('is-tall') && drag.dy > 36 && drag.dy < 240) { settle(false); setPaneTall(pane, false); return; }
     settle(drag.dy > SHEET_CLOSE_DY || (drag.dy > 36 && drag.dy / dt > 0.6));
   };
   document.addEventListener('touchend', onEnd, { passive: true, capture: true });
@@ -21279,7 +21468,7 @@ let _syncModalBackdrop = null;   // setupModalA11y expõe o seu syncBackdrop aqu
   // A folha do passeio ANCORADA (desktop, body.ride-docked) não é um diálogo
   // modal: fica ao lado do mapa, que segue vivo. Ela entra na pilha (Esc a
   // fecha, o foco vai pro título) mas não torna o fundo inerte nem prende o Tab.
-  // O mesmo vale pras janelas (`.modal-window` — os parâmetros do Traçar).
+  // O mesmo vale pros painéis vivos (`.modal-window`).
   const isBlocking = (m) => !m.classList.contains('modal-window') &&
     !(m.id === 'route-modal' && document.body.classList.contains('ride-docked'));
   function syncBackdrop() {

@@ -8,8 +8,8 @@ para a realidade de São Paulo.
 O código vive em `web/app.js`: `carEnergyJ()` (integração por segmento),
 `powerForCar()` / `speedForCar()` (perfil de potência do SUV) e a seção de
 exibição em `updateMetrics()`. Os parâmetros ficam em `DEFAULT_PARAMS` (chaves
-`car*`) e são **editáveis** pelo usuário no modal *Parâmetros → Comparação com
-carro (SUV) → Parâmetros do SUV…*. Este doc registra os **defaults** e o porquê
+`car*`) e são **editáveis** pelo usuário na engrenagem do Traçar, em *Ajustes da
+rota → Avançado → Parâmetros do SUV*. Este doc registra os **defaults** e o porquê
 deles; qualquer usuário pode ajustá-los.
 
 ## 1. O modelo
