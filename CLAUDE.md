@@ -1794,6 +1794,12 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   seguem a ordem da grade NA TELA. No toque a grade abre a foto no
   `pointerup` e o click que vem depois cairia no lightbox (fechava a foto,
   ou clicava num link do painel): `_lbOpenedAt` engole esse click fantasma.
+- **Lista grande nunca vira argumentos: `for…of` + `push(x)`, não `push(...lista)`
+  (v488).** O Safari aceita 65.536 argumentos por chamada (o Chrome, ~125 mil) e o
+  `images-geo.ttl` já tem 76 mil triples: estourar caía no `catch` do
+  `loadAllGraphs` e o mapa ficava sem foto nenhuma, calado. O `npm test` recusa
+  `quads.push(...)`. Pra imitar o teto do Safari no Chromium:
+  `--js-flags=--stack-size=500`.
 - **Tiles da galeria (`imagens.html`) usam o `thumb.jpg`**; o `large.jpg`
   (2400 px) só com tile grande (`wantLargeTiles`) e só nos poucos que PARARAM
   na tela (`LARGE_MAX_TILES`: 11 no toque, 48 no desktop — desde a v441 o

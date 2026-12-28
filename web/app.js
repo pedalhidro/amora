@@ -5382,8 +5382,11 @@ async function loadAllGraphs() {
       try {
         parts.push(`# ─── ${u} ───\n${t}`);
         const q = await parseTtlToQuads(t);
-        allQuads.push(...q);
-        if (/\/data\/(tours|identities)\.ttl$/.test(u)) tourQuads.push(...q);
+        // Um por um, nunca push(...q): cada item vira um ARGUMENTO, e o catálogo já
+        // passa do teto do Safari (65.536; o do Chrome fica perto de 125 mil). Estourar
+        // caía no catch abaixo e o mapa ficava sem foto nenhuma, calado.
+        const isTour = /\/data\/(tours|identities)\.ttl$/.test(u);
+        for (const quad of q) { allQuads.push(quad); if (isTour) tourQuads.push(quad); }
       } catch (e) { console.warn(`[manifest] ${u}: ${e.message}`); }
     }
     return {

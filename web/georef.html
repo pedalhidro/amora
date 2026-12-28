@@ -132,7 +132,9 @@ async function carrega() {
   await Promise.all(['tours.ttl', 'images.ttl', 'identities.ttl'].map(async (f) => {
     const res = await fetch(`./data/${f}`, { cache: 'no-cache' });
     if (!res.ok) throw new Error(`${f}: HTTP ${res.status}`);
-    quads.push(...new N3.Parser({ baseIRI: new URL(`./data/${f}`, document.baseURI).href }).parse(await res.text()));
+    // Um por um: o catálogo de mídia passa de 100 mil triples, e um push(...tudo)
+    // estoura a pilha ("Maximum call stack size exceeded").
+    for (const q of new N3.Parser({ baseIRI: new URL(`./data/${f}`, document.baseURI).href }).parse(await res.text())) quads.push(q);
   }));
   store = MQ.makeStore(quads);
   model = MQ.buildMediaRecords(store);
