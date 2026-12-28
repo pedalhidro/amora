@@ -1885,15 +1885,15 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
     do vocabulário): vale pra todos os trechos, inclusive geometria importada,
     pede confirmação acima de `REROUTE_CONFIRM_THRESHOLD` e entra no
     histórico.
-- **Menor energia pelo viário: vias que ficam de fora (v475).** Três opções no
+- **Menor energia pelo viário: vias que ficam de fora (v475).** Quatro opções no
   diálogo dos parâmetros (`#params-modal`, "Vias que a rota evita"; "Restaurar
   padrões" as desliga): sem vias rápidas (motorway/
   trunk/primary sem cicloinfra — a regra do Simujaules), sem caminhos a pé
-  (path/footway/steps…, menos `bicycle=designated`) e sem portões e ruas
-  privadas. A soma dos tipos é `traceAvoid` (`phidro:traceAvoid`, fora do
+  (path/footway/steps…, menos `bicycle=designated`), sem portões e ruas
+  privadas e sem contramão (v476). A soma dos tipos é `traceAvoid` (`phidro:traceAvoid`, fora do
   `params` de propósito). Regras:
   - **A regra mora em DOIS lugares** — `web/lib/road-filter.js` e
-    `_road_class` do `build-viario.py` —, com os mesmos casos
+    `_road_class` / `_road_oneway` do `build-viario.py` —, com os mesmos casos
     (`test/road-filter-cases.json`, que o `npm test` roda nos dois).
   - O grafo de SP não diz o tipo das vias: quem diz é
     `web/geo/sampa-viario-vias.bin` (commitado, vai no container), que só vale
@@ -1903,9 +1903,17 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
     atualiza os tipos com o OSM de hoje.
   - **Portões são NÓS do OSM**: só esse arquivo os conhece (toda aresta que
     encosta num portão é fechada; numa esquina, só as vias menores). Fora do
-    grafo a opção avisa (`noteGatesUnknown`), e o acesso particular só vale
+    grafo a opção avisa (`noteAvoidUnknown`), e o acesso particular só vale
     depois que o `south-america-viario.fgb` for refeito com `access`/`vehicle`
     (já estão em `VIARIO_COLUMNS`).
+  - **A contramão depende do SENTIDO**, não é tipo de via: vem de `roadOneway`
+    (1/-1/0, na ordem em que a via está desenhada), não de `roadClass`. No arquivo
+    dos tipos são os bits 3 e 4 de cada aresta (PHVC v2); no worker, uma entrada do
+    `xc` por sentido. "Inverter" com a opção ligada roteia de novo os trechos do
+    "pelo viário". Os FGB publicados ainda não têm a coluna `oneway` (já está em
+    `VIARIO_COLUMNS`: entra no próximo build mensal do mundo e quando o viário da
+    América do Sul for refeito); até lá `noteAvoidUnknown` avisa, e some sozinho
+    quando a coluna aparecer.
   - Sem caminho só pelas permitidas, uma 2ª busca usa o MÍNIMO das outras
     (`AVOID_J_PER_M` no worker = `VIARIO_AVOID_J_PER_M` no app.js) e um aviso diz
     quantos metros (`path.avoidedM`).

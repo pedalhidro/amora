@@ -99,7 +99,9 @@ function decode(buf, typesBuf) {
   }
 
   const types = decodeTypes(typesBuf, N, NESC, EX, flags);
-  // Tipo da aresta de cadeia i→i+1: bits 2–4 de flags[i]; das explícitas: xc.
+  // Da aresta de cadeia i→i+1, em flags[i]: bits 2–4 = tipo; bit 5 = i→i+1 é
+  // contramão; bit 6 = i+1→i é. Das explícitas, em xc (uma entrada por SENTIDO):
+  // bits 0–2 = tipo, bit 3 = este sentido é contramão.
   if (types) {
     for (let i = 0, k = 0; i < N; i++) if (flags[i] & 2) flags[i] |= types[k++] << 2;
   }
@@ -117,20 +119,21 @@ function decode(buf, typesBuf) {
   const cursor = xptr.slice(0, N);
   for (let k = 0; k < EX; k++) {
     const u = exU[k], v = exV[k], d = exD[k];
-    let c = cursor[u]++; xt[c] = v; xd[c] = d; if (xc) xc[c] = exC[k];
-    c = cursor[v]++; xt[c] = u; xd[c] = d; if (xc) xc[c] = exC[k];
+    let c = cursor[u]++; xt[c] = v; xd[c] = d; if (xc) xc[c] = exC[k] & 15;
+    c = cursor[v]++; xt[c] = u; xd[c] = d; if (xc) xc[c] = (exC[k] & 7) | ((exC[k] & 16) >> 1);
   }
   let nChain = 0;
   for (let i = 0; i + 1 < N; i++) if (flags[i] & 2) nChain++;
   return { N, latU, lngU, elev, flags, chain, xptr, xt, xd, xc, blk, nb, loc: null, E: 2 * nChain + XE };
 }
 
-// PHVC → Uint8Array com o tipo de cada aresta (cadeia, depois explícitas), ou
+// PHVC → Uint8Array por aresta (cadeia, depois explícitas): bits 0–2 = tipo, bit 3
+// = u→v é contramão, bit 4 = v→u é. Ou
 // null quando não há arquivo ou ele não é deste grafo.
 function decodeTypes(buf, N, NESC, EX, flags) {
   if (!buf || buf.byteLength < 20) return null;
   const dv = new DataView(buf), b = new Uint8Array(buf);
-  if (dv.getUint32(0, true) !== 0x43564850 || dv.getUint32(4, true) !== 1   // 'PHVC' LE, v1
+  if (dv.getUint32(0, true) !== 0x43564850 || dv.getUint32(4, true) !== 2   // 'PHVC' LE, v2
     || dv.getUint32(8, true) !== N || dv.getUint32(12, true) !== NESC || dv.getUint32(16, true) !== EX) return null;
   let nChain = 0;
   for (let i = 0; i < N; i++) if (flags[i] & 2) nChain++;
@@ -139,9 +142,9 @@ function decodeTypes(buf, N, NESC, EX, flags) {
   for (let p = 20; p < b.length;) {
     let x = 0, mul = 1, c;
     do { c = b[p++]; x += (c & 127) * mul; mul *= 128; } while (c & 128);
-    const end = at + Math.floor(x / 8);
+    const end = at + Math.floor(x / 32);
     if (end > out.length) return null;
-    out.fill(x & 7, at, end);
+    out.fill(x & 31, at, end);
     at = end;
   }
   return at === out.length ? out : null;
@@ -192,12 +195,16 @@ function route(g, from, to, bb, cost, avoid) {
   if (avoid && !xc) throw new Error('grafo sem o tipo das vias');
   // Com `avoid`, as pontas grudam numa via permitida — nunca num nó que só tem
   // via deixada de fora.
+  const byType = avoid & 7;
   const usable = (i) => {
-    if ((flags[i] & 2) && !((flags[i] >> 2) & avoid)) return true;
-    if (i > 0 && (flags[i - 1] & 2) && !((flags[i - 1] >> 2) & avoid)) return true;
-    for (let k = xptr[i], end = xptr[i + 1]; k < end; k++) if (!(xc[k] & avoid)) return true;
+    if ((flags[i] & 2) && !((flags[i] >> 2) & byType)) return true;
+    if (i > 0 && (flags[i - 1] & 2) && !((flags[i - 1] >> 2) & byType)) return true;
+    for (let k = xptr[i], end = xptr[i + 1]; k < end; k++) if (!(xc[k] & byType)) return true;
     return false;
   };
+  // Aresta de cadeia i→i+1 percorrida pra frente / pra trás, no formato do xc.
+  const ahead = (i) => ((flags[i] >> 2) & 7) | ((flags[i] & 32) >> 2);
+  const back = (i) => ((flags[i] >> 2) & 7) | ((flags[i] & 64) >> 3);
   const s6 = Math.round(bb.south * 1e6), n6 = Math.round(bb.north * 1e6);
   const w6 = Math.round(bb.west * 1e6),  e6 = Math.round(bb.east * 1e6);
   const fLat = Math.round(from.lat * 1e6), fLng = Math.round(from.lng * 1e6);
@@ -218,7 +225,7 @@ function route(g, from, to, bb, cost, avoid) {
         if (la < s6 || la > n6 || lg < w6 || lg > e6) continue;
         if (nA === glob.length) { const gr = new Int32Array(glob.length * 2); gr.set(glob); glob = gr; }
         glob[nA] = i; loc[i] = ++nA;
-        if (avoid && !usable(i)) continue;
+        if (byType && !usable(i)) continue;
         let dl = la - fLat, dg = lg - fLng;
         let d = dl * dl + dg * dg;
         if (d < sD) { sD = d; s = i; }
@@ -257,8 +264,8 @@ function route(g, from, to, bb, cost, avoid) {
         };
         // Vizinhos na ordem do CSR antigo: cadeia pra trás, cadeia pra frente,
         // explícitas.
-        if (u > 0 && (flags[u - 1] & 2)) relax(u - 1, chain[u - 1], flags[u - 1] >> 2);
-        if (u + 1 < N && (flags[u] & 2)) relax(u + 1, chain[u], flags[u] >> 2);
+        if (u > 0 && (flags[u - 1] & 2)) relax(u - 1, chain[u - 1], back(u - 1));
+        if (u + 1 < N && (flags[u] & 2)) relax(u + 1, chain[u], ahead(u));
         for (let k = xptr[u], end = xptr[u + 1]; k < end; k++) relax(xt[k], xd[k], xc ? xc[k] : 0);
       }
       return done[lt] === 1;
@@ -276,8 +283,8 @@ function route(g, from, to, bb, cost, avoid) {
           const e = stepCost(dm * 0.1, (elev[v] - elev[u]) * 0.1, cost), m = (cls & avoid) ? dm * 0.1 : 0;
           if (e + m * AVOID_J_PER_M < best) { best = e + m * AVOID_J_PER_M; bestE = e; bestM = m; }
         };
-        if (v === u - 1 && (flags[v] & 2)) look(chain[v], flags[v] >> 2);
-        if (v === u + 1 && (flags[u] & 2)) look(chain[u], flags[u] >> 2);
+        if (v === u - 1 && (flags[v] & 2)) look(chain[v], back(v));
+        if (v === u + 1 && (flags[u] & 2)) look(chain[u], ahead(u));
         for (let k = xptr[u], end = xptr[u + 1]; k < end; k++) if (xt[k] === v) look(xd[k], xc[k]);
         J += bestE; avoidedM += bestM;
         v = u;

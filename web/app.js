@@ -35,7 +35,7 @@ import {
   paintField,
   roundRange,
 } from './lib/ctopo-field.js';
-import { ROAD_ALL, ROAD_CLOSED, ROAD_FAST, ROAD_FOOT, ROAD_TAG_COLUMNS, roadClass } from './lib/road-filter.js';
+import { ROAD_ALL, ROAD_CLOSED, ROAD_FAST, ROAD_FOOT, ROAD_ONEWAY, ROAD_TAG_COLUMNS, roadClass, roadOneway } from './lib/road-filter.js';
 import { icon as uiIcon } from './lib/icons.js';
 import { cloudFiles, featureKey } from './lib/cloud-files.js';
 
@@ -12158,13 +12158,14 @@ traceRoutingMode.addEventListener('change', () => {
   scheduleTraceDraftSave();   // persiste o modo selecionado
   noteRoutingModeScope();
 });
-// As três opções do "Menor energia pelo viário", no diálogo dos parâmetros
+// As opções do "Menor energia pelo viário", no diálogo dos parâmetros
 // (#params-modal). Mudar uma refaz os trechos desse modo, como as outras fontes de dados do
 // roteamento (routingSettingsNow / segmentDependsOn); ↶ desfaz.
 const TRACE_AVOID_INPUTS = [
   [document.getElementById('trace-avoid-fast'), ROAD_FAST],
   [document.getElementById('trace-avoid-foot'), ROAD_FOOT],
   [document.getElementById('trace-avoid-closed'), ROAD_CLOSED],
+  [document.getElementById('trace-avoid-oneway'), ROAD_ONEWAY],
 ];
 function syncTraceAvoid() {
   for (const [input, bit] of TRACE_AVOID_INPUTS) input.checked = !!(traceAvoid & bit);
@@ -14255,17 +14256,19 @@ function clearCustomNetwork() {
 // ({ lines:[[lng,lat],…], meta:[{deck, cls,…}], hasTags }; cls = roadClass da via). GeoJSON é sempre WGS84.
 function queryGeojsonLines(bb, fc) {
   const lines = [], meta = [];
-  let hasTags = false;
+  let hasTags = false, hasOneway = false;
   for (const f of (fc.features || [])) {
     const g = f && f.geometry; if (!g) continue;
     const props = f.properties || {};
     if (props.bridge != null || props.tunnel != null) hasTags = true;
     const bridge = props.bridge, tunnel = props.tunnel;
     const deck = (bridge && bridge !== 'no') || tunnel === 'yes';
-    const cls = roadClass((k) => props[k]);
+    if (props.oneway != null) hasOneway = true;
+    const tag = (k) => props[k];
+    const cls = roadClass(tag), oneway = roadOneway(tag);
     const m = deck
-      ? { deck: true, cls, tunnel: tunnel === 'yes', layer: parseInt(props.layer, 10) || (tunnel === 'yes' ? -1 : 1) }
-      : { deck: false, cls };
+      ? { deck: true, cls, oneway, tunnel: tunnel === 'yes', layer: parseInt(props.layer, 10) || (tunnel === 'yes' ? -1 : 1) }
+      : { deck: false, cls, oneway };
     const polys = g.type === 'LineString' ? [g.coordinates]
       : g.type === 'MultiLineString' ? g.coordinates : [];
     for (const coords of polys) {
@@ -14281,7 +14284,7 @@ function queryGeojsonLines(bb, fc) {
       meta.push(m);
     }
   }
-  return { lines, meta, hasTags };
+  return { lines, meta, hasTags, hasOneway };
 }
 
 // Despacha a consulta da rede custom (gpkg → pipeline sql.js; geojson/fgb → varre).
@@ -14348,10 +14351,11 @@ async function queryGpkgLines(bb, src) {
     const bridge = get('bridge') || otv('bridge');
     const tunnel = get('tunnel') || otv('tunnel');
     const deck = (bridge && bridge !== 'no') || tunnel === 'yes';
-    const cls = roadClass((k) => get(k) || otv(k));
-    if (!deck) return { deck: false, cls };
+    const tag = (k) => get(k) || otv(k);
+    const cls = roadClass(tag), oneway = roadOneway(tag);
+    if (!deck) return { deck: false, cls, oneway };
     const layerRaw = get('layer') || otv('layer');
-    return { deck: true, cls, tunnel: tunnel === 'yes', layer: parseInt(layerRaw, 10) || (tunnel === 'yes' ? -1 : 1) };
+    return { deck: true, cls, oneway, tunnel: tunnel === 'yes', layer: parseInt(layerRaw, 10) || (tunnel === 'yes' ? -1 : 1) };
   };
 
   // bbox em CRS de origem pro filtro R-tree (evita varrer o estado inteiro).
@@ -14602,13 +14606,17 @@ class MinHeap {
 // amostrando a elevação do DEM por nó. Devolve a polilinha lat/lng da via, ou
 // null se não há caminho (cai pro fallback). `from`/`to` reais são costurados
 // nas pontas pra conectar com os marcadores.
-// Os portões só estão no grafo de SP (ver lib/road-filter.js): fora dele a opção
-// vale pela metade, e a pessoa precisa saber. Uma vez por visita.
-let _gatesUnknownTold = false;
-function noteGatesUnknown() {
-  if (_gatesUnknownTold) return;
-  _gatesUnknownTold = true;
-  showToast('Aqui o amora ainda não sabe onde há portões: confira a rota antes de sair.', 7000, 'problem');
+// Os portões só estão no grafo de SP (ver lib/road-filter.js), e a mão das ruas só
+// nos arquivos feitos com a coluna `oneway`: sem eles a opção não vale (ou vale
+// pela metade), e a pessoa precisa saber. Uma vez por visita.
+const _avoidUnknownTold = new Set();
+function noteAvoidUnknown(hasOneway) {
+  const missing = [];
+  if (traceAvoid & ROAD_CLOSED) missing.push('onde há portões');
+  if ((traceAvoid & ROAD_ONEWAY) && !hasOneway) missing.push('a mão das ruas');
+  if (missing.every((m) => _avoidUnknownTold.has(m))) return;
+  missing.forEach((m) => _avoidUnknownTold.add(m));
+  showToast(`Aqui o amora ainda não sabe ${missing.join(' nem ')}: confira a rota antes de sair.`, 7000, 'problem');
 }
 const VIARIO_AVOID_J_PER_M = 5000;   // = AVOID_J_PER_M do lib/viario-graph-worker.js
 function viarioGraphRoute(lines, meta, fromLatLng, toLatLng, dem, bb, A) {
@@ -14645,8 +14653,9 @@ function viarioGraphRoute(lines, meta, fromLatLng, toLatLng, dem, bb, A) {
   }
 
   // adj[u] = [v0, custo0, fora0, v1, …]; `fora` = metros, se a via é de um tipo
-  // deixado de fora (traceAvoid), senão 0.
+  // deixado de fora (traceAvoid) ou se este sentido é contramão, senão 0.
   const adj = [];
+  const usable = [];                  // nó com alguma via de tipo permitido
   const avoid = traceAvoid;
   const M_DEG = 111320;
   const cellM = A * M_DEG;            // ~tamanho da célula do DEM em metros
@@ -14668,6 +14677,7 @@ function viarioGraphRoute(lines, meta, fromLatLng, toLatLng, dem, bb, A) {
     // intermediário é achatado.
     const isDeck = !!(meta && meta[li] && meta[li].deck);
     const isOut = !!(meta && meta[li] && (meta[li].cls & avoid));
+    const oneway = (avoid & ROAD_ONEWAY) && meta && meta[li] ? meta[li].oneway : 0;
     let flat = null;
     const h0 = isDeck ? sampleElev(line[0][1], line[0][0]) : NaN;
     const h1 = isDeck ? sampleElev(line[line.length - 1][1], line[line.length - 1][0]) : NaN;
@@ -14728,9 +14738,9 @@ function viarioGraphRoute(lines, meta, fromLatLng, toLatLng, dem, bb, A) {
           fwd = 0; for (let sct = 0; sct < nsub; sct++) fwd += edgeCost(subD, phs[sct + 1] - phs[sct]);
           bwd = 0; for (let sct = nsub; sct > 0; sct--) bwd += edgeCost(subD, phs[sct - 1] - phs[sct]);
         }
-        const outM = isOut ? dist : 0;
-        (adj[pu] || (adj[pu] = [])).push(u, fwd, outM);
-        (adj[u]  || (adj[u]  = [])).push(pu, bwd, outM);
+        (adj[pu] || (adj[pu] = [])).push(u, fwd, isOut || oneway < 0 ? dist : 0);
+        (adj[u]  || (adj[u]  = [])).push(pu, bwd, isOut || oneway > 0 ? dist : 0);
+        if (!isOut) usable[pu] = usable[u] = true;
       }
       pu = u; pi = i;
     }
@@ -14749,17 +14759,11 @@ function viarioGraphRoute(lines, meta, fromLatLng, toLatLng, dem, bb, A) {
   if (!nAllowed) return null;
 
   // Com tipos de via de fora, as pontas grudam só em nó com alguma via permitida.
-  const usable = (i) => {
-    if (!avoid) return true;
-    const a = adj[i];
-    if (a) for (let k = 2; k < a.length; k += 3) if (!a[k]) return true;
-    return false;
-  };
   // Snap origem/destino no nó ELEGÍVEL mais próximo (varredura linear — N pequeno).
   function nearest(lat, lng) {
     let best = -1, bestD = Infinity;
     for (let i = 0; i < N; i++) {
-      if (!allowed[i] || !usable(i)) continue;
+      if (!allowed[i] || (avoid && !usable[i])) continue;
       const dl = nodeLat[i] - lat, dg = nodeLng[i] - lng;
       const d = dl * dl + dg * dg;
       if (d < bestD) { bestD = d; best = i; }
@@ -14865,7 +14869,8 @@ async function energyRoute(fromLatLng, toLatLng, mode = 'free', superseded = nul
     const path = await energyRouteInner(fromLatLng, toLatLng, mode, signal);
     if (path && path.avoidedM > 0 && !isStale()) {
       showToast(`Não há caminho só pelas ruas permitidas: ${Math.max(1, Math.round(path.avoidedM))} m deste trecho ` +
-        'passam por uma via que você deixou de fora.', 7000, 'problem');
+        `passam ${traceAvoid === ROAD_ONEWAY ? 'na contramão' : 'por uma via que você deixou de fora' +
+          (traceAvoid & ROAD_ONEWAY ? ' ou na contramão' : '')}.`, 7000, 'problem');
     }
     return path;
   } catch (e) {
@@ -15029,8 +15034,8 @@ async function energyRouteInner(fromLatLng, toLatLng, mode, signal) {
   let roadLines = null, roadMeta = null;
   if (mode === 'road') {
     try {
-      if (traceAvoid & ROAD_CLOSED) noteGatesUnknown();
-      const { lines, meta } = await queryViarioLines(bb, null, { signal });
+      const { lines, meta, hasOneway } = await queryViarioLines(bb, null, { signal });
+      if (lines.length) noteAvoidUnknown(hasOneway);
       // O grid raster (e a água, que as vias atravessam) só vê as permitidas.
       const keep = (_, i) => !(meta[i].cls & traceAvoid);
       roadLines = traceAvoid ? lines.filter(keep) : lines;
@@ -18245,7 +18250,12 @@ function reverseTraceDirection() {
   trackpoints = reversed;
   redrawAndMetrics();
   updateTraceControls();
-  pushHistory();
+  // O caminho virado do avesso estaria na contramão: com "Sem contramão", os
+  // trechos do "pelo viário" são roteados de novo (o batch entra no histórico).
+  const byRoad = (traceAvoid & ROAD_ONEWAY)
+    ? trackpoints.slice(1).filter((tp) => tp.pathFromPrev?.mode === 'energy_road') : [];
+  if (byRoad.length) routeSegmentsBatch(byRoad, () => 'energy_road');
+  else pushHistory();
 }
 
 function restoreSnapshot(snap) {

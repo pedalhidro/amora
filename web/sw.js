@@ -128,7 +128,7 @@ const PAGE_ASSETS = [
   './lib/tom-select.min.css',
   './lib/energy-worker.js',
   './lib/graph-engine.js',          // importScripts()'d pelo energy-worker e pelo viario-graph-worker
-  './geo/sampa-viario-vias.bin',    // tipo de cada via do grafo (opções do "pelo viário"; 180 kB)
+  './geo/sampa-viario-vias.bin',    // tipo de cada via do grafo (opções do "pelo viário"; 513 kB)
   './lib/viario-graph-worker.js',   // decode + Dijkstra do grafo do viário (Traçar "pelo viário")
   './lib/gallery-worker.js',        // galeria: catálogo → records fora da thread da página (importScripts n3 + media-query)
   './fonts/chunkfive-400.woff2',    // fonte da arte de anúncio (lib/poster.js); Fredoka e Open Sans já vêm no shell
