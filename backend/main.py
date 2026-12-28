@@ -2381,20 +2381,42 @@ def _render_terms_markdown():
     return "\n".join(out)
 
 
-# Base do estilo escuro das páginas geradas (/terms, /serie/<es>); cada página
-# acrescenta a largura do .wrap, a margem do footer e as próprias regras.
+# Base das páginas geradas (/terms, /serie/<es>, /camadas, /rotas e a ficha de
+# /route/<slug>): as letras e as cores do amora, dos mesmos arquivos que as
+# páginas do site usam. Cada página acrescenta a largura do .wrap e as próprias
+# regras.
 _DOC_PAGE_CSS = """\
-:root{color-scheme:dark}
-body{margin:0;background:#12141a;color:#e6e8ee;font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:0 1rem 4rem}
+body{margin:0;background:var(--bg);color:var(--text);font-size:var(--ui-text-body);line-height:1.6;padding:0 1rem 3rem;overflow-wrap:anywhere}
 .wrap{margin:0 auto}
-header{padding:2rem 0 1rem;border-bottom:1px solid #2a2e39}
-h1{margin:0 0 .3rem;font-size:1.6rem}
-code{background:#1c2029;padding:.08em .35em;border-radius:4px;color:#cfe3ff;font-size:.92em}
-a{color:#7fb2ff}
-p{margin:.35rem 0 .5rem;color:#c2c6d2}
-.lede{color:#c2c6d2}
-.ttl-link{margin-top:.8rem;font-size:.9rem}
-footer{color:#7d8296;font-size:.82rem}"""
+nav{padding:1rem 0 0;font-size:var(--ui-text-label)}
+header{padding:0 0 1rem;border-bottom:1px solid var(--border)}
+h1{margin:1.2rem 0 .3rem;font-size:var(--ui-text-hero)}
+h2{margin:2rem 0 .4rem;font-size:var(--ui-text-lead)}
+code{background:var(--surface);padding:.08em .35em;border-radius:4px}
+a{color:var(--accent)}
+a:hover{color:var(--accent-hover)}
+p{margin:.35rem 0 .5rem}
+.lede{color:var(--muted)}
+footer{margin-top:2.5rem;padding-top:1rem;border-top:1px solid var(--border);color:var(--muted);font-size:var(--ui-text-small)}"""
+_DOC_PAGE_LINKS = """\
+<link rel="stylesheet" href="/fonts/fonts.css">
+<link rel="stylesheet" href="/lib/tokens.css">
+<link rel="stylesheet" href="/lib/page.css">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">"""
+_DOC_PAGE_NAV = '<nav><a href="/">← amora, o mapa do Pedal Hidrográfico</a></nav>'
+_DOC_PAGE_FOOTER = """\
+<footer><a href="/">Mapa</a> · <a href="/memoria">Memória Hidrográfica</a> ·
+<a href="/rotas">Rotas</a> · <a href="/camadas">Camadas</a> ·
+<a href="/llms.txt">llms.txt</a> · <a href="https://pedalhidrografi.co/">Pedal Hidrográfico</a></footer>"""
+
+
+def _date_short_pt(v):
+    """"6 set 2026", do dia gravado (o literal já está no horário de São
+    Paulo) — a mesma forma curta do fmtDateShort do site."""
+    m = re.match(r"(\d{4})-(\d{2})-(\d{2})", str(v or ""))
+    if not m or not 1 <= int(m[2]) <= 12:
+        return ""
+    return f"{int(m[3])} {_MONTHS_PT[int(m[2]) - 1][:3]} {m[1]}"
 
 
 def _render_terms_html():
@@ -2431,31 +2453,34 @@ def _render_terms_html():
     return f"""<!doctype html><html lang="pt"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{esc(title)}</title>
+{_DOC_PAGE_LINKS}
 <style>
 {_DOC_PAGE_CSS}
 .wrap{{max-width:820px}}
-footer{{margin-top:3rem}}
-h2{{margin:2.4rem 0 .6rem;font-size:1.15rem;color:#9fd3c7;border-bottom:1px solid #2a2e39;padding-bottom:.3rem}}
-h3{{margin:0 0 .35rem;font-size:1rem;font-weight:600}}
-.term{{padding:.9rem 0;border-bottom:1px solid #21252f;scroll-margin-top:1rem}}
+h3{{margin:0 0 .35rem;font-size:var(--ui-text-body)}}
+h3 code{{font-size:inherit;font-weight:600}}
+.term{{padding:.9rem 0;border-bottom:1px solid var(--border);scroll-margin-top:1rem}}
+.term:target{{background:var(--panel);box-shadow:-4px 0 0 var(--accent)}}
 .meta{{display:flex;flex-direction:column;gap:.15rem;margin-top:.3rem}}
-.row{{display:flex;gap:.5rem;font-size:.86rem}}
-.k{{color:#7d8296;min-width:9.5rem;flex:0 0 auto}}
-.v{{color:#d7dbe6;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}}
-.dep{{color:#f2a5a5;font-size:.72rem;border:1px solid #6a3a3a;border-radius:4px;padding:.05em .4em;vertical-align:middle}}
+.row{{display:flex;flex-wrap:wrap;gap:0 .5rem;font-size:var(--ui-text-label)}}
+.k{{color:var(--muted);min-width:9.5rem;flex:0 0 auto}}
+.v{{font-family:var(--ui-font-data);font-size:var(--ui-text-small);flex:1 1 14rem;min-width:0}}
+.dep{{color:var(--err);font:600 var(--ui-text-small) var(--ui-font-text);border:1px solid currentColor;border-radius:4px;padding:.05em .4em;vertical-align:middle}}
 </style></head><body><div class="wrap">
+{_DOC_PAGE_NAV}
 <header>
 <h1>{esc(title)}</h1>
 <p class="lede">{esc(desc)}</p>
 <p class="lede"><code>@prefix ph: &lt;https://id.pedalhidrografi.co/terms#&gt;</code>{f" · versão {esc(ver)}" if ver else ""}</p>
-<p class="ttl-link"><a href="/terms?format=ttl">↓ ontology.ttl (Turtle)</a></p>
+<p><a href="/terms?format=ttl">Baixar em Turtle (ontology.ttl)</a></p>
 </header>
 <h2>Classes</h2>
 {class_html}
 <h2>Propriedades</h2>
 {prop_html}
-<footer>Pedal Hidrográfico · vocabulário servido de <code>ontology.ttl</code>.
-Reusa PROV-O, schema.org, Dublin Core, NFO, EXIF, GeoSPARQL.</footer>
+<p class="lede">Vocabulário servido de <code>ontology.ttl</code>.
+Reusa PROV-O, schema.org, Dublin Core, NFO, EXIF, GeoSPARQL.</p>
+{_DOC_PAGE_FOOTER}
 </div></body></html>"""
 
 
@@ -2663,7 +2688,7 @@ def _render_series_markdown(g, series_iri, es, editions):
 def _render_series_html(g, series_iri, es, editions):
     """Página humana de uma série de eventos — lista as edições (mais recente
     primeiro), cada uma linkando pro passeio que a realizou. Mesmo estilo
-    escuro de _render_terms_html; best-effort (nunca falha o request)."""
+    de _render_terms_html; best-effort (nunca falha o request)."""
     from rdflib import Namespace
     DCT = Namespace("http://purl.org/dc/terms/")
 
@@ -2677,35 +2702,38 @@ def _render_series_html(g, series_iri, es, editions):
 
     def row_html(seq_n, seg, tour_title, tour_date, tour_slug):
         label = tour_title or "(passeio sem título)"
-        date_s = str(tour_date)[:10] if tour_date else ""
+        date_s = _date_short_pt(tour_date)
         link = f"/passeio/{esc(tour_slug or seg)}"
         return (
-            f'<div class="row"><span class="k"><a href="{esc(link)}">'
-            f'{esc(es)} {seq_n}</a></span>'
-            f'<span class="v">{esc(label)}{f" · {esc(date_s)}" if date_s else ""}</span></div>')
+            f'<a class="row" href="{esc(link)}"><span class="k">{esc(es)} {seq_n}</span> '
+            f'<span class="v">{esc(label)}</span> '
+            f'<span class="d">{esc(date_s)}</span></a>\n')
 
     rows_html = "".join(row_html(*r) for r in rows) or '<p class="lede">Sem edições.</p>'
 
     return f"""<!doctype html><html lang="pt"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{esc(title)} — série</title>
+{_DOC_PAGE_LINKS}
 <style>
 {_DOC_PAGE_CSS}
-.wrap{{max-width:640px}}
-footer{{margin-top:2rem}}
-a{{text-decoration:none}}
-a:hover{{text-decoration:underline}}
-.row{{display:flex;gap:.8rem;padding:.55rem 0;border-bottom:1px solid #21252f;font-size:.92rem}}
-.k{{min-width:5.5rem;flex:0 0 auto;font-weight:600}}
-.v{{color:#d7dbe6}}
+.wrap{{max-width:720px}}
+header{{padding-bottom:.6rem}}
+/* A linha inteira é o link: número, nome, dia. */
+.row{{display:grid;grid-template-columns:5.5rem 1fr auto;gap:0 .8rem;align-items:baseline;box-sizing:border-box;padding:.55rem .4rem;min-height:44px;border-bottom:1px solid var(--border);color:var(--text);text-decoration:none}}
+.row:hover{{background:var(--surface);color:var(--text)}}
+.k{{font-family:var(--ui-font-data);font-size:var(--ui-text-label);font-weight:600;color:var(--accent);overflow-wrap:normal}}
+.d{{font-family:var(--ui-font-data);font-size:var(--ui-text-small);color:var(--muted);white-space:nowrap}}
+@media (max-width:520px){{.row{{grid-template-columns:5rem 1fr}}.d{{grid-column:2}}}}
 </style></head><body><div class="wrap">
+{_DOC_PAGE_NAV}
 <header>
 <h1>{esc(title)}</h1>
-<p class="lede"><code>ser:{esc(es)}</code> · {len(rows)} {'edições' if len(rows) != 1 else 'edição'}</p>
-<p class="ttl-link"><a href="/serie/{esc(es)}?format=ttl">↓ Turtle</a></p>
+<p class="lede">{len(rows)} {'edições' if len(rows) != 1 else 'edição'}, da mais recente para a mais antiga ·
+<a href="/serie/{esc(es)}?format=ttl">dados em Turtle</a></p>
 </header>
 {rows_html}
-<footer>Pedal Hidrográfico · série de eventos, servida de tours.ttl.</footer>
+{_DOC_PAGE_FOOTER}
 </div></body></html>"""
 
 
@@ -3960,8 +3988,10 @@ def route_deep_link(slug):
 <meta property="og:image:height" content="{_ROUTE_OG_H}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="{esc(desc)}">
+{_DOC_PAGE_LINKS}
 <style>
-body {{ font: 16px/1.6 system-ui, sans-serif; max-width: 720px; margin: 0 auto; padding: 24px 18px 48px; }}
+{_DOC_PAGE_CSS}
+body {{ max-width: 720px; margin: 0 auto; padding: 24px 18px 48px; }}
 img {{ max-width: 100%; height: auto; border-radius: 8px; }}
 </style>
 </head><body>
@@ -5889,7 +5919,7 @@ def _render_routes_index_markdown():
     out += ["## Mais", "",
             f"- As rotas dos passeios do coletivo ficam na [Memória Hidrográfica]({SITE_URL}memoria).",
             f"- A mesma lista, em JSON: [saved-routes]({SITE_URL}saved-routes).",
-            f"- Pra traçar uma rota, abra o [mapa]({SITE_URL}) e toque em **Traçar GPX**.",
+            f"- Pra traçar uma rota, abra o [mapa]({SITE_URL}) e toque em **Traçar**.",
             ""]
     return "\n".join(out)
 
@@ -5924,24 +5954,19 @@ def _doc_page_html(md, title, desc, path):
 <meta name="twitter:card" content="summary">
 {jsonld}
 <base href="/">
+{_DOC_PAGE_LINKS}
 <style>
 {_DOC_PAGE_CSS}
 .wrap{{max-width:720px}}
-nav{{padding:1rem 0 0;font-size:.9rem}}
-h1{{margin-top:1.2rem}}
-h2{{margin:1.8rem 0 .4rem;font-size:1.15rem}}
-ul{{padding-left:1.2rem;color:#c2c6d2}}
+ul{{padding-left:1.2rem}}
 li{{margin:.35rem 0}}
 code{{word-break:break-all}}
-footer{{margin-top:2.5rem;padding-top:1rem;border-top:1px solid #2a2e39}}
 </style></head><body><div class="wrap">
-<nav><a href="/">← amora, o mapa do Pedal Hidrográfico</a></nav>
+{_DOC_PAGE_NAV}
 <article class="ssr-content">
 {body}
 </article>
-<footer><a href="/">Mapa</a> · <a href="/memoria">Memória Hidrográfica</a> ·
-<a href="/rotas">Rotas</a> · <a href="/camadas">Camadas</a> ·
-<a href="/llms.txt">llms.txt</a> · <a href="https://pedalhidrografi.co/">Pedal Hidrográfico</a></footer>
+{_DOC_PAGE_FOOTER}
 </div></body></html>"""
 
 

@@ -4,56 +4,60 @@
 <meta charset="utf-8">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Backfill de passeios — Pedal Hidrográfico</title>
+<title>Completar passeios — Pedal Hidrográfico</title>
 <link rel="stylesheet" href="./fonts/fonts.css">
+<link rel="stylesheet" href="./lib/tokens.css">
+<link rel="stylesheet" href="./lib/page.css">
 <style>
-  body { font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace; max-width: 1100px; margin: 1.5rem auto; padding: 0 1rem; color: #222; }
+  body { max-width: 1100px; margin: 1.5rem auto; padding: 0 1rem; color: var(--text); background: var(--bg); }
   /* Aberto dentro do sheet do Censo: rolar até a borda não encadeia no app. */
   html, body { overscroll-behavior: contain; }
   h1 { font-size: 1.4rem; margin: 0 0 .25rem; }
-  p.lede { color: #666; margin: 0 0 1rem; font-size: .9rem; }
-  code { background: #eee; padding: 0 .25rem; border-radius: 2px; font-size: .9em; }
+  p.lede { color: var(--muted); margin: 0 0 1rem; font-size: .9rem; }
+  code { background: var(--surface); padding: 0 .25rem; border-radius: 2px; font-size: .9em; }
 
   #toolbar {
-    position: sticky; top: 0; z-index: 5; background: #fff;
-    border-bottom: 1px solid #ddd; padding: .6rem 0; margin-bottom: 1rem;
+    position: sticky; top: 0; z-index: 5; background: var(--bg);
+    border-bottom: 1px solid var(--border); padding: .6rem 0; margin-bottom: 1rem;
     display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center;
   }
   #chips { display: flex; flex-wrap: wrap; gap: .35rem; }
   #chips label {
     display: inline-flex; align-items: center; gap: .3rem;
-    border: 1px solid #ccc; border-radius: 999px; padding: .15rem .6rem;
-    font-size: .8rem; cursor: pointer; -webkit-user-select: none; user-select: none; background: #f8f8f8;
+    border: 1px solid var(--border); border-radius: 999px; padding: .15rem .6rem;
+    font-size: var(--ui-text-small); cursor: pointer; -webkit-user-select: none; user-select: none; background: var(--surface);
   }
-  #chips label:has(input:checked) { background: #e6f0fa; border-color: #69c; }
+  #chips label:has(input:checked) { background: rgba(194, 65, 12, 0.10); border-color: var(--accent); }
   #toolbar .spacer { flex: 1; }
-  #stats { font-size: .8rem; color: #666; width: 100%; }
+  #stats { font-size: var(--ui-text-small); color: var(--muted); width: 100%; }
 
-  button { padding: .4rem .8rem; font-size: .9rem; cursor: pointer; border: 1px solid #888; background: #f8f8f8; border-radius: 4px; }
-  button.primary { background: #06c; border-color: #05a; color: #fff; font-weight: 600; }
+  button { padding: .4rem .8rem; font-size: .9rem; cursor: pointer; border: 1px solid var(--border); background: var(--surface); border-radius: 4px; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--ui-content-on-color); font-weight: 600; }
+  a { color: var(--accent); }
+  .show-all { display: inline-flex; align-items: center; gap: .4rem; font-size: .9rem; }
   button[disabled] { opacity: .5; cursor: not-allowed; }
-  button.mini { font-size: .7rem; padding: .05rem .4rem; border: 1px dashed #999; background: transparent; color: #06c; }
+  button.mini { font-size: var(--ui-text-small); padding: .05rem .4rem; border: 1px dashed var(--border); background: transparent; color: var(--accent); }
 
-  .card { border: 1px solid #ccc; border-radius: 6px; padding: .8rem 1rem; margin-bottom: .8rem; }
-  .card.dirty { border-color: #c80; box-shadow: 0 0 0 2px #fff3cd; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: .8rem 1rem; margin-bottom: .8rem; }
+  .card.dirty { border-color: var(--warn); box-shadow: 0 0 0 2px #fff3cd; }
   .card-head { display: flex; flex-wrap: wrap; gap: .3rem .8rem; align-items: baseline; margin-bottom: .5rem; }
-  .card-head .tid { font-weight: 700; font-family: ui-monospace, monospace; font-size: .9rem; }
-  .card-head .ttitle { font-weight: 600; }
-  .card-head .tdate { color: #666; font-size: .85rem; }
-  .card-head a { font-size: .8rem; }
+  .card-head .ttitle { font-family: var(--ui-font-display); font-weight: 600; font-size: 1rem; }
+  .card-head .tdate { color: var(--muted); font-size: .85rem; }
+  .card-head a { font-size: var(--ui-text-small); }
 
   .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem .8rem; }
   .grid .full { grid-column: 1 / -1; }
   /* min-width 0: sem isto o link da arte (nowrap) ditava a largura da coluna
      e a página ia a ~690 px num celular de 390 (e a data sobrava com 24 px). */
   .grid > .field { min-width: 0; }
-  .field label { display: block; font-size: .75rem; color: #555; margin-bottom: .15rem; }
+  .field label { display: block; font-size: var(--ui-text-small); color: var(--muted); margin-bottom: .15rem; }
   .field input[type="text"], .field input[type="number"], .field textarea, .field input[type="file"] {
     width: 100%; padding: .35rem; box-sizing: border-box; font-size: .9rem; font-family: inherit;
-    border: 1px solid #bbb; border-radius: 3px;
+    border: 1px solid var(--border); border-radius: 5px; background: var(--bg); color: var(--text);
   }
   .field textarea { min-height: 3.2rem; resize: vertical; }
-  .field input.missing, .field textarea.missing { background: #fff8e1; border-color: #d4a017; }
+  .field input.missing, .field textarea.missing,
+  .field .file-pick:has(+ input.missing) .file-pick-btn { background: #fff8e1; border-color: #d4a017; }
   /* Data+hora: texto 24h + 📅 que abre o datetime-local escondido (mas
      RENDERIZADO — showPicker() recusa display:none). Igual ao upload_tour.html. */
   .field .dt-field { display: flex; gap: .3rem; align-items: stretch; position: relative; }
@@ -72,15 +76,15 @@
     pointer-events: auto; cursor: pointer; font-size: 16px;
     -webkit-appearance: none; appearance: none; background: transparent; color: transparent;
   }
-  .field .img-current { font-size: .75rem; color: #666; display: block; margin-bottom: .2rem;
+  .field .img-current { font-size: var(--ui-text-small); color: var(--muted); display: block; margin-bottom: .2rem;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   .card-foot { display: flex; gap: .5rem; align-items: center; margin-top: .6rem; flex-wrap: wrap; }
-  .card-foot .status { font-size: .8rem; }
-  .status.ok { color: #080; }
-  .status.warn { color: #c80; }
-  .status.err { color: #c00; }
-  pre.ttl { background: #f4f4f4; padding: .6rem; overflow-x: auto; font-size: .75rem;
+  .card-foot .status { font-size: var(--ui-text-small); }
+  .status.ok { color: var(--ok); }
+  .status.warn { color: var(--warn); }
+  .status.err { color: var(--err); }
+  pre.ttl { background: var(--surface); padding: .6rem; overflow-x: auto; font-size: var(--ui-text-small);
     border-radius: 4px; white-space: pre-wrap; word-break: break-word; margin: .5rem 0 0; }
 
   @media (max-width: 720px) {
@@ -95,27 +99,24 @@
     input, select, textarea { font-size: 16px !important; }
     .field .dt-field button.pick { min-width: 44px; min-height: 44px; }
     button { min-height: 44px; }
-    button.mini { font-size: .8rem; padding: .4rem .7rem; }
+    button.mini { font-size: var(--ui-text-small); padding: .4rem .7rem; }
     #chips label { padding: .45rem .8rem; }
   }
 </style>
 </head>
 <body>
 
-<h1>Backfill de passeios</h1>
+<h1>Completar passeios</h1>
 <p class="lede">
-  Completa em massa os campos faltantes dos passeios de <code>tours.ttl</code>:
-  descrição, partida, chegada, tempo de movimento, energia estimada/medida e
-  imagem do anúncio. Cada "Salvar" envia um patch por predicado via
-  <code>POST /upload-tour</code> (<code>mode=patch</code>) — só os campos
-  alterados são tocados; o resto do passeio sobrevive intacto no servidor.
+  O que falta em cada passeio: descrição, horários, locais, energia e a arte do anúncio.
+  Preencha o que souber e salve; só os campos que você mexer mudam.
 </p>
 
 <div id="toolbar">
   <div id="chips"></div>
-  <label style="font-size:.8rem"><input type="checkbox" id="show-all"> mostrar todos</label>
+  <label class="show-all"><input type="checkbox" id="show-all"> Mostrar todos</label>
   <span class="spacer"></span>
-  <button id="reload">Recarregar ⟳</button>
+  <button id="reload">Recarregar</button>
   <button id="save-all" class="primary" disabled>Salvar todos (0)</button>
   <div id="stats"></div>
 </div>
@@ -127,8 +128,9 @@
 // Helpers comuns das páginas (?api=N: ver o comentário do import no subir.html).
 import {
   escapeHtml, turtleEscape, TTL_PREFIXES, blockEmbeddedPinch,
-  fmtDateTime, parseDuration, attachDateTimePicker,
-} from './lib/utils.js?api=1';
+  fmtDateTime, parseDuration, attachDateTimePicker, localizeFilePicker,
+} from './lib/utils.js?api=2';
+import { fmtDateShort } from './lib/dates.js';
 // ═══════════════════════ [pure] lógica de TTL (sem DOM) ═══════════════════
 // Mesmo dialeto do upload_tour.html. O save usa mode=patch: o documento só
 // afirma os campos que MUDARAM (mais `a ph:Tour` pra identificar o alvo) e
@@ -274,9 +276,9 @@ blockEmbeddedPinch();
 
 const FIELD_LABELS = {
   desc: 'descrição', departed: 'partida', arrived: 'chegada',
-  depLoc: 'local saída', arrLoc: 'local chegada',
-  moving: 'duração', estimate: 'energia est.', measured: 'energia med.',
-  image: 'imagem',
+  depLoc: 'local de saída', arrLoc: 'local de chegada',
+  moving: 'duração', estimate: 'energia estimada', measured: 'energia medida',
+  image: 'arte',
 };
 
 // ───────────────────────── Carrega tours.ttl ──────────────────────────────
@@ -355,12 +357,11 @@ function renderCard(t) {
 
   const head = document.createElement('div');
   head.className = 'card-head';
-  const dateStr = (t.state.date || '').slice(0, 10);
+  const dateStr = fmtDateShort(t.state.date, { time: false });
   head.innerHTML =
-    `<span class="tid">tour_${escapeHtml(t.id)}</span>` +
-    `<span class="ttitle">${escapeHtml(t.state.title)}</span>` +
+    `<span class="ttitle" title="${escapeHtml(t.id)}">${escapeHtml(t.state.title)}</span>` +
     `<span class="tdate">${escapeHtml(dateStr)}</span>` +
-    `<a href="./upload_tour.html?id=${encodeURIComponent(t.id)}" target="_blank">form completo ↗</a>`;
+    `<a href="./upload_tour.html?id=${encodeURIComponent(t.id)}" target="_blank">Formulário completo ↗</a>`;
   card.appendChild(head);
 
   const grid = document.createElement('div');
@@ -371,8 +372,8 @@ function renderCard(t) {
   const schedBtn = document.createElement('button');
   schedBtn.type = 'button';
   schedBtn.className = 'mini';
-  schedBtn.textContent = '← usar agendado';
-  schedBtn.title = 'Copia a data+hora agendada (dcterms:date)';
+  schedBtn.textContent = 'Usar o horário marcado';
+  schedBtn.title = 'Copia a data e a hora marcadas para o passeio';
   schedBtn.addEventListener('click', () => {
     t.els.departed.value = (t.state.date || '').slice(0, 16).replace('T', ' ');
     t.els.departed.dispatchEvent(new Event('input'));
@@ -392,7 +393,7 @@ function renderCard(t) {
   const imgWrap = document.createElement('div');
   imgWrap.className = 'field';
   const imgLab = document.createElement('label');
-  imgLab.textContent = 'Imagem do anúncio';
+  imgLab.textContent = 'Arte do anúncio';
   imgWrap.appendChild(imgLab);
   const cur = document.createElement('a');
   cur.className = 'img-current';
@@ -409,6 +410,7 @@ function renderCard(t) {
   });
   imgWrap.appendChild(file);
   t.fileInput = file;
+  t.filePicker = localizeFilePicker(file, { label: 'Escolher imagem', empty: '' });
   grid.appendChild(imgWrap);
   card.appendChild(grid);
 
@@ -416,7 +418,7 @@ function renderCard(t) {
   foot.className = 'card-foot';
   const previewBtn = document.createElement('button');
   previewBtn.type = 'button';
-  previewBtn.textContent = 'ver TTL';
+  previewBtn.textContent = 'Detalhes técnicos';
   const saveBtn = document.createElement('button');
   saveBtn.type = 'button';
   saveBtn.className = 'primary';
@@ -504,6 +506,7 @@ async function saveTour(t) {
       t.state.fields.image.orig = json.announcement_url;
       t.fileInput.value = '';
       t.fileInput.classList.remove('missing');
+      t.filePicker?.sync();
       updateImgLink(t);
     }
     const r = json.route || {};

@@ -2132,6 +2132,16 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   clique simulado no botão default (o `ev.submitter` não distingue): bloqueie
   o Enter no `keydown`. Inputs com 16 px no toque (menos que isso o Safari
   dá zoom ao focar).
+- **Letra das páginas fora do mapa: `lib/page.css` (v489).** Censo, Memória,
+  Pessoas, Custos, os formulários, `privacidade` e `changelog` linkam
+  `fonts.css` → `tokens.css` → `page.css` antes do `<style>` delas; o `page.css`
+  põe as três letras (título, texto, número) e o tamanho no `body` — nunca no
+  `html`, que os formulários medem em `rem`. O `<style>` da página só declara o
+  que é dela, sem `font-family` escrita à mão e sem letra abaixo de 13 px
+  (`test/pages.test.mjs`). As páginas que o servidor monta (`/serie`, `/terms`,
+  `/camadas`, `/rotas`, a ficha de `/route/…`) usam os mesmos arquivos, por
+  `_DOC_PAGE_LINKS`/`_DOC_PAGE_CSS`/`_DOC_PAGE_NAV`/`_DOC_PAGE_FOOTER` do
+  `main.py`; data curta no HTML do servidor = `_date_short_pt`.
 - **Helpers das páginas embutidas moram em `lib/utils.js`** (`escapeHtml`,
   `safeUrl` — ver "Conteúdo sem JavaScript" —, `turtleEscape`, `TTL_PREFIXES`, `slugifyList` — tem que seguir igual ao do
   app.js, os slugs de álbum dependem disso —, `randPersonSlug`, loaders de

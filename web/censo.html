@@ -12,11 +12,11 @@
 <script>document.documentElement.classList.add('js');</script>
 <link rel="stylesheet" href="./fonts/fonts.css">
 <link rel="stylesheet" href="./lib/tokens.css">
+<link rel="stylesheet" href="./lib/page.css">
 <style>
   /* :root (paleta) em lib/tokens.css */
   * { box-sizing: border-box; }
   html, body { margin: 0; background: var(--bg); color: var(--text);
-    font: 14px/1.5 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
     /* No sheet do app: rolar até a borda não encadeia no app (nem dispara o
        puxar-pra-recarregar da página de cima). */
     overscroll-behavior: contain; }
@@ -45,18 +45,17 @@
     border-radius: 8px;
     padding: 12px 14px;
   }
-  .metric .v { font-size: 22px; font-weight: 700; color: var(--accent); line-height: 1.1;
+  .metric .v { font-family: var(--ui-font-data); font-size: 22px; font-weight: 600; color: var(--accent); line-height: 1.1;
     overflow-wrap: anywhere; }
-  .metric .l { font-size: 11px; color: var(--muted); text-transform: uppercase;
-    letter-spacing: 0.04em; margin-top: 4px; }
-  .metric .h { font-size: 11px; color: var(--muted); margin-top: 6px; line-height: 1.3; }
+  .metric .l { font-size: var(--ui-text-label); color: var(--text); line-height: 1.25; margin-top: 4px; }
+  .metric .h { font-size: var(--ui-text-small); color: var(--muted); margin-top: 6px; line-height: 1.3; }
   /* No celular: grade de 3 colunas, cards compactos (sem a nota longa, que
      deixaria os cards altos e desalinhados numa coluna estreita). */
   @media (max-width: 600px) {
     .metrics { grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 10px 0 16px; }
     .metric { padding: 8px 7px; }
-    .metric .v { font-size: 15px; }
-    .metric .l { font-size: 9px; margin-top: 3px; letter-spacing: 0.02em; }
+    .metric .v { font-size: 16px; letter-spacing: -0.02em; }
+    .metric .l { font-size: var(--ui-text-small); margin-top: 3px; }
     .metric .h { display: none; }
   }
 
@@ -68,7 +67,7 @@
      <body> é o scroll container natural, sticky funciona corretamente,
      e tabelas largas rolam horizontalmente na própria página. */
   .table-wrap { border: 1px solid var(--border); border-radius: 8px; }
-  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: var(--ui-text-small); }
   /* thead grudado no topo da viewport durante scroll vertical — efeito
      "freeze pane". `.table-wrap` só tem overflow-x, então o scroll
      vertical real acontece no <body>, contra o qual o sticky se ancora. */
@@ -79,11 +78,11 @@
     background: var(--surface);
     border-bottom: 1px solid var(--border);
     text-align: left;
-    padding: 5px 7px;
+    padding: 5px 6px;
     font-weight: 600;
-    font-size: 10px;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
+    font-size: var(--ui-text-small);
+    line-height: 1.25;
+    vertical-align: bottom;
     color: var(--muted);
     cursor: pointer;
     -webkit-user-select: none;   /* o iOS só honra o prefixado */
@@ -101,20 +100,31 @@
   /* Sticky "Editar" header precisa z-index maior que outros th pra ficar
      por cima ao cruzar com cell sticky. */
   #tours-table thead th:last-child { z-index: 4; }
+  /* Coluna de número: o nome quebra em duas linhas e fica sobre os algarismos. */
+  #tours-table thead th[data-num="true"] { white-space: normal; text-align: right; }
   thead th:hover { color: var(--text); }
   thead th.sorted { color: var(--accent); }
   thead th.sorted::after {
-    content: " ↑"; font-size: 9px; opacity: 0.8;
+    content: " ↑"; opacity: 0.8;
   }
   thead th.sorted.desc::after { content: " ↓"; }
   tbody td {
-    padding: 4px 7px;
+    padding: 4px 6px;
     border-bottom: 1px solid var(--border);
     white-space: nowrap;
   }
   /* Título do passeio é a única coluna que pode quebrar linha — todo o
      resto fica numérico/curto e fica em uma linha só. */
-  tbody td.wrap { white-space: normal; min-width: 0; }
+  tbody td.wrap { white-space: normal; min-width: 170px; }
+  /* Passeio de duas séries ("Hidroviagem 1, PH 41") quebra em vez de alargar a coluna. */
+  #tours-table tbody td:nth-child(2) { white-space: normal; }
+  #tours-table tbody td:nth-child(1) { font-family: var(--ui-font-data); font-size: var(--ui-text-small); }
+  /* Na janela do app (~1160 px) a tabela inteira ainda cabe sem rolar de lado. */
+  @media (max-width: 1240px) {
+    #tours-table th, #tours-table td { padding-left: 4px; padding-right: 4px; }
+    #tours-table tbody td.wrap { min-width: 120px; }
+    #tours-table td a.edit-btn { padding: 2px 6px; }
+  }
   tbody tr:last-child td { border-bottom: none; }
   tbody tr:hover { background: rgba(0, 0, 0, 0.03); }
   tbody td.num { text-align: right; font-variant-numeric: tabular-nums; }
@@ -127,7 +137,7 @@
     border: 1px solid var(--accent);
     color: var(--accent);
     border-radius: 4px;
-    font-size: 11px;
+    font-size: var(--ui-text-small);
     font-weight: 600;
     text-decoration: none;
     border-bottom: 1px solid var(--accent);
@@ -170,7 +180,7 @@
   .table-toolbar .meta-ts {
     margin-left: auto;
     color: var(--muted);
-    font-size: 12px;
+    font-size: var(--ui-text-small);
     text-align: right;
     white-space: nowrap;
   }
@@ -190,9 +200,12 @@
     border: 1px solid var(--accent);
   }
   .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
-  button.btn-primary { font-family: inherit; cursor: pointer; }
+  button.btn-primary { cursor: pointer; }
+  /* Um botão cheio por fila; os outros, só o contorno. */
+  .btn-primary.btn-quiet { background: transparent; color: var(--accent); }
+  .btn-primary.btn-quiet:hover { background: var(--accent); color: #fff; }
   .intensity { display: inline-block; padding: 1px 7px; border-radius: 10px;
-    font-size: 10px; font-weight: 600; }
+    font-size: var(--ui-text-small); font-weight: 600; }
   .intensity[data-c="De boa"]      { background: #d3f2e0; color: #14532d; }
   .intensity[data-c="Ok"]          { background: #e6f4cf; color: #3f6212; }
   .intensity[data-c="Endorfinado"] { background: #fdeec7; color: #8a5a06; }
@@ -231,27 +244,27 @@
   }
   .tabs button:hover { color: var(--text); }
   .tabs button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
-  .tabs .pend { font-size: 10px; background: #8c1f1f; color: #ffeaea;
+  .tabs .pend { font-size: var(--ui-text-small); background: #8c1f1f; color: #ffeaea;
     border-radius: 9px; padding: 1px 6px; margin-left: 6px; font-weight: 700; }
 
   /* ── Painel de captura ───────────────────────────────────────────────── */
   /* Cabeçalho de grupo (ANTES / DEPOIS / MÍDIA) acima das colunas de campo. */
   #captura-table thead tr.groups th {
     text-align: center; border-bottom: 1px solid var(--border);
-    color: var(--muted); font-size: 9px; letter-spacing: 0.08em; cursor: default;
+    color: var(--muted); font-size: var(--ui-text-small); cursor: default;
   }
   #captura-table thead tr.groups th.g-antes  { color: #2b6ea8; }
   #captura-table thead tr.groups th.g-depois { color: #9c6a10; }
   #captura-table thead tr.groups th.g-midia  { color: #1a7f4b; }
   #captura-table thead tr.groups th.spacer { border-bottom-color: transparent; }
   #captura-table th.f, #captura-table td.f { text-align: center; padding: 4px 3px; }
-  #captura-table th.f { writing-mode: initial; font-size: 9px; }
+  #captura-table th.f { writing-mode: initial; font-size: var(--ui-text-small); }
 
   /* A célula é um alvo de clique: leva direto pra ferramenta que preenche
      ESTE campo DESTE passeio. É a diferença entre "sei que falta" e "fui lá". */
   .dot {
     display: inline-block; width: 15px; height: 15px; line-height: 15px;
-    border-radius: 50%; font-size: 10px; text-align: center; text-decoration: none;
+    border-radius: 50%; font-size: var(--ui-text-small); text-align: center; text-decoration: none;
     border: 1px solid transparent;
   }
   .dot.ok   { background: rgba(26, 127, 75, 0.12); color: #1a7f4b; }
@@ -263,13 +276,13 @@
   .dot.sweep-none { background: rgba(179, 38, 30, .09); color: #b3261e;
     border-color: rgba(255,107,107,.35); }
   .dot.sweep-zero { background: rgba(151,163,177,.18); color: var(--muted); }
-  .sweep-n { color: #1a7f4b; font-variant-numeric: tabular-nums; font-size: 11px; }
+  .sweep-n { color: #1a7f4b; font-variant-numeric: tabular-nums; font-size: var(--ui-text-small); }
 
   .cap-toolbar { display: flex; align-items: center; gap: 14px; margin: 0 0 10px;
     flex-wrap: wrap; }
-  .cap-toolbar label { color: var(--muted); font-size: 12px; cursor: pointer;
+  .cap-toolbar label { color: var(--muted); font-size: var(--ui-text-small); cursor: pointer;
     display: flex; align-items: center; gap: 5px; }
-  .cap-legend { color: var(--muted); font-size: 11px; margin-left: auto; }
+  .cap-legend { color: var(--muted); font-size: var(--ui-text-small); margin-left: auto; }
 
   /* ── Toque: alvos de pelo menos 44 px ─────────────────────────────────
      Os ✗ da Captura (bolinhas de 15 px a ~30 px umas das outras) passam a
@@ -278,18 +291,18 @@
   @media (pointer: coarse) {
     #captura-table td.f { position: relative; padding: 10px 6px; }
     #captura-table td.f a.dot::after { content: ''; position: absolute; inset: 0; }
-    .dot { width: 22px; height: 22px; line-height: 22px; font-size: 12px; }
+    .dot { width: 22px; height: 22px; line-height: 22px; font-size: var(--ui-text-small); }
     /* Altura de dedo, largura contida: a coluna Ações é sticky à direita e
        cada px dela cobre a tabela num celular de 390. */
     tbody td a.edit-btn { display: inline-flex; align-items: center; min-height: 44px;
-      padding: 0 8px; font-size: 12px; }
+      padding: 0 8px; font-size: var(--ui-text-small); }
     tbody td a.edit-btn + a.edit-btn { margin-left: 6px; }
     .tabs button { min-height: 44px; }
     .cap-toolbar label { min-height: 44px; }
     .btn-primary { min-height: 44px; display: inline-flex; align-items: center; }
   }
 
-  footer { margin-top: 20px; color: var(--muted); font-size: 11px; }
+  footer { margin-top: 20px; color: var(--muted); font-size: var(--ui-text-small); }
 
   /* ── Impressão: métricas + tabela, sem cromo interativo ──────────────── */
   @media print {
@@ -327,12 +340,12 @@
 <div id="metrics" class="metrics" hidden></div>
 
 <div class="table-toolbar" hidden>
-  <a class="btn-primary" href="./pessoas.html"
-     title="Ver e editar as pessoas do acervo">👥 Pessoas</a>
   <a class="btn-primary" href="./upload_tour.html?from=censo"
-     title="Cadastrar um novo passeio em tours.ttl">＋ Cadastrar passeio</a>
-  <button id="export-csv" class="btn-primary" type="button"
-     title="Baixar todos os dados dos passeios em CSV (separador vírgula, decimais com ponto — pronto pra análise de dados)">⬇ Exportar CSV</button>
+     title="Cadastrar um novo passeio">Cadastrar passeio</a>
+  <a class="btn-primary btn-quiet" href="./pessoas.html"
+     title="Ver e editar as pessoas do acervo">Pessoas</a>
+  <button id="export-csv" class="btn-primary btn-quiet" type="button"
+     title="Baixar todos os dados dos passeios em CSV (separador vírgula, decimais com ponto — pronto pra análise de dados)">Exportar CSV</button>
   <span id="meta-ts" class="meta-ts"></span>
 </div>
 
@@ -346,12 +359,12 @@
         <th data-key="attendees" data-num="true">Participantes</th>
         <th data-key="newcomers" data-num="true">Iniciantes</th>
         <th data-key="media"   data-num="true">Mídias</th>
-        <th data-key="energy"  data-num="true">kJ&nbsp;est.</th>
-        <th data-key="measured" data-num="true">kJ&nbsp;med.</th>
-        <th data-key="totalKj" data-num="true">kJ&nbsp;coletivo</th>
-        <th data-key="collectiveH"       data-num="true">Tempo&nbsp;coletivo</th>
-        <th data-key="collectiveMovingH" data-num="true">Tempo&nbsp;movimento&nbsp;coletivo</th>
-        <th data-key="intensityRank" data-num="true">Intensidade</th>
+        <th data-key="energy"  data-num="true" title="Energia estimada por pessoa">kJ estimado</th>
+        <th data-key="measured" data-num="true" title="Energia medida pela gravação do pedal">kJ medido</th>
+        <th data-key="totalKj" data-num="true" title="kJ por pessoa × participantes">kJ coletivo</th>
+        <th data-key="collectiveH"       data-num="true" title="Duração × participantes">Horas coletivas</th>
+        <th data-key="collectiveMovingH" data-num="true" title="Tempo em movimento × participantes">Horas em movimento</th>
+        <th data-key="intensityRank" data-num="true" style="text-align:left">Faixa</th>
         <th class="col-attendee-list" hidden data-key="attendeeNamesJoined" data-num="false">Participantes</th>
         <th class="col-newcomer-list" hidden data-key="newcomerNamesJoined" data-num="false">Iniciantes</th>
         <th>Ações</th>
@@ -367,10 +380,10 @@
   <div id="cap-metrics" class="metrics"></div>
 
   <div class="cap-toolbar">
-    <label><input type="checkbox" id="cap-only-gaps"> só os incompletos</label>
-    <label><input type="checkbox" id="cap-recent"> só os 12 mais recentes</label>
+    <label><input type="checkbox" id="cap-only-gaps"> Só os incompletos</label>
+    <label><input type="checkbox" id="cap-recent"> Só os 12 mais recentes</label>
     <span class="cap-legend">
-      clique num <span class="dot gap">✗</span> pra ir direto na ferramenta que preenche o campo ·
+      Clique num <span class="dot gap">✗</span> pra ir direto na ferramenta que preenche o campo ·
       passe de coleta: <span class="sweep-n">n</span> arquivos ·
       <span class="dot sweep-zero">∅</span> feito, ninguém compartilhou ·
       <span class="dot sweep-none">?</span> nunca feito
@@ -382,9 +395,9 @@
       <thead>
         <tr class="groups">
           <th class="spacer" colspan="3"></th>
-          <th class="g-antes"  colspan="4">ANTES — o chamado</th>
-          <th class="g-depois" colspan="8">DEPOIS — o censo</th>
-          <th class="g-midia"  colspan="2">MÍDIA</th>
+          <th class="g-antes"  colspan="4">Antes: o chamado</th>
+          <th class="g-depois" colspan="8">Depois: o censo</th>
+          <th class="g-midia"  colspan="2">Mídia</th>
           <th class="spacer"></th>
         </tr>
         <tr>
@@ -414,6 +427,7 @@
 <script type="module">
 // Helpers comuns das páginas (?api=N: ver o comentário do import no subir.html).
 import { escapeHtml, setupEmbeddedPage, loadN3 } from './lib/utils.js?api=1';
+import { fmtDateShort } from './lib/dates.js';
 const $ = (q) => document.querySelector(q);
 
 // "← Mapa": no modo embutido (iframe do modal Censo dentro do app), o link
@@ -716,6 +730,9 @@ function saoPauloIso() {
 }
 function fmtInt(n)  { return isMissing(n) ? '—' : n.toLocaleString('pt-BR'); }
 function fmtKJ(n)   { return isMissing(n) ? '—' : `${Math.round(n).toLocaleString('pt-BR')} kJ`; }
+// Na tabela a unidade está no cabeçalho da coluna.
+function fmtInt0(n) { return isMissing(n) ? '—' : Math.round(n).toLocaleString('pt-BR'); }
+function fmtH1(n)   { return fmtH(n).replace(/\s*h$/, ''); }
 function fmtH(n)    {
   if (isMissing(n)) return '—';
   return `${n.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} h`;
@@ -730,7 +747,7 @@ function fmtKm(n) {
 }
 function fmtDate(d) {
   if (!d) return '—';
-  return d.slice(0, 10);
+  return fmtDateShort(d, { weekday: false, time: false });
 }
 
 // Wrapper de célula que destaca visualmente valores ausentes. Use no <td>
@@ -807,8 +824,8 @@ function renderMetrics(tours) {
                                                 l: 'Média kJ/passeio',     h: `coletivo ÷ ${toursWithTotalKj} passeios c/ dados` },
     { v: fmtInt(toursWithAttendees ? Math.round(totalAttendees / toursWithAttendees) : null),
                                                 l: 'Média participantes',  h: 'por passeio' },
-    { v: fmtInt(totalPhotos + totalVideos),     l: 'Mídias enviadas',
-                                                h: `${totalPhotos} fotos · ${totalVideos} vídeos · em ${toursWithMedia} passeios` },
+    { v: fmtInt(totalPhotos + totalVideos),     l: 'Fotos e vídeos',
+                                                h: `${fmtInt(totalPhotos)} fotos · ${fmtInt(totalVideos)} vídeos · em ${toursWithMedia} passeios` },
     { v: fmtH(toursWithCollective ? collectiveH : null),
                                                 l: 'Tempo coletivo',
                                                 h: `Σ duração × participantes (${toursWithCollective} c/ datas)` },
@@ -874,16 +891,16 @@ function renderTable(tours) {
         numCell(t.attendees,         fmtInt) +
         numCell0(t.newcomers) +
         mediaCell +
-        numCell(t.energy,            fmtKJ) +
-        numCell(t.measured,          fmtKJ) +
-        numCell(t.totalKj,           fmtKJ) +
-        numCell(t.collectiveH,       fmtH) +
-        numCell(t.collectiveMovingH, fmtH) +
+        numCell(t.energy,            fmtInt0) +
+        numCell(t.measured,          fmtInt0) +
+        numCell(t.totalKj,           fmtInt0) +
+        numCell(t.collectiveH,       fmtH1) +
+        numCell(t.collectiveMovingH, fmtH1) +
         `<td${t.intensity ? '' : ' class="missing"'}>${intensityCell}</td>` +
         `<td class="col-attendee-list"${showLists ? '' : ' hidden'} title="${escapeHtml(t.attendeeNamesJoined)}">${escapeHtml(t.attendeeNamesJoined) || '<span class="muted">—</span>'}</td>` +
         `<td class="col-newcomer-list"${showLists ? '' : ' hidden'} title="${escapeHtml(t.newcomerNamesJoined)}">${escapeHtml(t.newcomerNamesJoined) || '<span class="muted">—</span>'}</td>` +
-        `<td class="actions"><a class="edit-btn" href="${editHref}" title="Editar este passeio em upload_tour.html">Editar</a>` +
-        `<a class="edit-btn" href="${uploadHref}" title="Enviar fotos e vídeos deste passeio em upload_images.html">Subir</a></td>` +
+        `<td class="actions"><a class="edit-btn" href="${editHref}" title="Editar este passeio">Editar</a>` +
+        `<a class="edit-btn" href="${uploadHref}" title="Enviar fotos e vídeos deste passeio">Enviar</a></td>` +
       `</tr>`
     );
   });
@@ -937,7 +954,7 @@ function renderCaptura(tours) {
   for (const t of lista) {
     const tr = document.createElement('tr');
     const cels = [
-      `<td>${escapeHtml((t.date || '').slice(0, 10))}</td>`,
+      `<td>${escapeHtml(fmtDate(t.date))}</td>`,
       `<td class="muted">${escapeHtml(t.code || '—')}</td>`,
       `<td class="wrap">${escapeHtml(t.title)}</td>`,
     ];
@@ -968,16 +985,16 @@ function renderCaptura(tours) {
         title="passe de coleta NUNCA foi feito — ninguém foi buscar as fotos no zap. Rode: python scripts/audit-captura.py --sync">?</span></td>`);
     } else if (!t.sweep.arquivos) {
       cels.push(`<td class="f"><span class="dot sweep-zero"
-        title="passe feito${t.sweep.data ? ' em ' + t.sweep.data.slice(0, 10) : ''} — e ninguém compartilhou nada">∅</span></td>`);
+        title="passe feito${t.sweep.data ? ' em ' + fmtDate(t.sweep.data) : ''} — e ninguém compartilhou nada">∅</span></td>`);
     } else {
       const ttl = `${t.sweep.arquivos} arquivos de ${t.sweep.gente} pessoas`
-        + (t.sweep.data ? `, coletados em ${t.sweep.data.slice(0, 10)}` : '')
+        + (t.sweep.data ? `, coletados em ${fmtDate(t.sweep.data)}` : '')
         + (t.sweep.pasta ? `\n${t.sweep.pasta}` : '');
       cels.push(`<td class="f"><span class="sweep-n" title="${escapeHtml(ttl)}">${t.sweep.arquivos}</span></td>`);
     }
     const slug = encodeURIComponent(slugOf(t.iri));
     cels.push(`<td class="actions"><a class="edit-btn" href="./upload_tour.html?id=${slug}&from=censo">Editar</a>`
-      + `<a class="edit-btn" href="./upload_images.html?tour=${slug}&from=censo" title="Enviar fotos e vídeos deste passeio">Subir</a></td>`);
+      + `<a class="edit-btn" href="./upload_images.html?tour=${slug}&from=censo" title="Enviar fotos e vídeos deste passeio">Enviar</a></td>`);
     tr.innerHTML = cels.join('');
     tb.appendChild(tr);
   }
@@ -996,15 +1013,15 @@ function renderCapMetrics(tours) {
   const arquivos  = tours.reduce((s, t) => s + (t.sweep?.arquivos || 0), 0);
 
   const cards = [
-    { v: `${completos}/${n}`, l: 'passeios completos',
+    { v: `${completos}/${n}`, l: 'Passeios completos',
       h: 'os dois funis preenchidos (sem contar a gravação GPS)' },
-    { v: `${comGps}/${n}`, l: 'com gravação GPS',
+    { v: `${comGps}/${n}`, l: 'Com gravação GPS',
       h: 'ph:linkActivity — é ela que permite backfillar saída, chegada, movimento e energia medida' },
-    { v: String(semPasse), l: 'sem passe de coleta',
+    { v: String(semPasse), l: 'Sem passe de coleta',
       h: 'ninguém foi buscar as fotos no grupo do zap' },
-    { v: String(semNada), l: 'sem mídia nenhuma',
+    { v: String(semNada), l: 'Sem foto nem vídeo',
       h: 'nem no amora, nem coletada no zap — a memória desses pedais não existe' },
-    { v: arquivos.toLocaleString('pt-BR'), l: 'arquivos coletados',
+    { v: arquivos.toLocaleString('pt-BR'), l: 'Arquivos coletados',
       h: 'somados por todos os passes de coleta registrados' },
   ];
   $('#cap-metrics').innerHTML = cards.map((c) =>

@@ -5,23 +5,25 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Posicionar fotos no mapa — Pedal Hidrográfico</title>
 <meta name="robots" content="noindex">
+<link rel="stylesheet" href="./fonts/fonts.css">
 <link rel="stylesheet" href="./lib/tokens.css">
+<link rel="stylesheet" href="./lib/page.css">
 <link rel="stylesheet" href="./lib/leaflet/leaflet.css">
 <style>
   /* Posicionar em lote a mídia SEM coordenada de um passeio (a que veio do
      zap, sem GPS): escolhe a foto, clica na rota. Cada clique grava na hora,
      no mesmo endpoint da edição (/update-image, /update-video — patch). */
   html, body { height: 100%; margin: 0; }
-  body { font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text);
+  body { background: var(--bg); color: var(--text);
          display: flex; flex-direction: column; }
-  header { padding: 8px 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; border-bottom: 1px solid var(--muted); }
+  header { padding: 8px 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
   header h1 { font-size: 16px; margin: 0; }
-  select, button { font: inherit; }
-  @media (pointer: coarse) { select, button { font-size: 16px; } }
+  #tour { min-height: 36px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 6px; }
+  @media (pointer: coarse) { select, button { font-size: 16px; } #tour { min-height: 44px; } }
   #tour { max-width: min(100%, 520px); flex: 1 1 260px; padding: 4px 6px; }
   #status { font-size: 13px; color: var(--muted); }
   main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(260px, 38%) 1fr; }
-  #lista { overflow-y: auto; padding: 8px; border-right: 1px solid var(--muted); }
+  #lista { overflow-y: auto; padding: 8px; border-right: 1px solid var(--border); }
   #lista h2 { font-size: 13px; margin: 10px 0 6px; font-weight: 600; }
   #lista h2:first-child { margin-top: 0; }
   .grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 4px; }
@@ -30,18 +32,18 @@
   .t img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .t.sel { border-color: var(--accent); }
   .t.feita { opacity: .55; }
-  .t .v { position: absolute; right: 3px; bottom: 2px; font-size: 12px; color: #fff; text-shadow: 0 0 3px #000; }
-  .t .u { position: absolute; left: 2px; top: 2px; font-size: 11px; padding: 1px 5px; border-radius: 999px; border: 0;
+  .t .v { position: absolute; right: 3px; bottom: 2px; font-size: var(--ui-text-small); color: #fff; text-shadow: 0 0 3px #000; }
+  .t .u { position: absolute; left: 2px; top: 2px; font-size: var(--ui-text-small); padding: 1px 5px; border-radius: 999px; border: 0;
           background: var(--panel); color: var(--text); cursor: pointer; }
   #lado { display: flex; flex-direction: column; min-height: 0; }
   #map { flex: 1; min-height: 240px; }
-  #barra { padding: 6px 10px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; border-top: 1px solid var(--muted); font-size: 13px; }
+  #barra { padding: 6px 10px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; border-top: 1px solid var(--border); font-size: 13px; }
   #sel-img { width: 72px; height: 72px; object-fit: cover; border-radius: 6px; background: color-mix(in srgb, var(--muted) 25%, transparent); }
   #dica { flex: 1 1 200px; }
   .ponto { background: var(--accent); border: 2px solid #fff; border-radius: 50%; }
   @media (max-width: 760px) {
     main { grid-template-columns: 1fr; grid-template-rows: 38% 1fr; }
-    #lista { border-right: 0; border-bottom: 1px solid var(--muted); }
+    #lista { border-right: 0; border-bottom: 1px solid var(--border); }
   }
 </style>
 </head>
@@ -49,16 +51,16 @@
 <header>
   <h1>Posicionar fotos no mapa</h1>
   <select id="tour" aria-label="Passeio"></select>
-  <span id="status">carregando…</span>
+  <span id="status">Carregando…</span>
 </header>
 <main>
-  <section id="lista" aria-label="Mídia sem posição"></section>
+  <section id="lista" aria-label="Fotos e vídeos sem posição"></section>
   <section id="lado">
     <div id="map"></div>
     <div id="barra">
       <img id="sel-img" alt="" hidden>
       <span id="dica">Escolha um passeio.</span>
-      <label><input type="checkbox" id="snap" checked> prender à rota</label>
+      <label><input type="checkbox" id="snap" checked> Prender à rota</label>
     </div>
   </section>
 </main>
@@ -67,6 +69,7 @@
 <script src="./lib/media-query.js"></script>
 <script type="module">
 import { escapeHtml, TTL_PREFIXES, loadN3, setupEmbeddedPage, EMBEDDED } from './lib/utils.js?api=1';
+import { fmtDateShort } from './lib/dates.js';
 
 setupEmbeddedPage(['header h1']);
 const $ = (s, r = document) => r.querySelector(s);
@@ -155,9 +158,9 @@ function montaSelect() {
     .map(([t, n]) => ({ t, n, d: (model.tours[t] && model.tours[t].date) || '', rot: model.tourLabel(t) }))
     .sort((a, b) => b.d.localeCompare(a.d));
   $('#tour').innerHTML = '<option value="">— escolha o passeio —</option>' + itens.map((i) =>
-    `<option value="${escapeHtml(i.t)}">${escapeHtml(i.d)} · ${escapeHtml(i.rot)} (${i.n} sem posição)</option>`).join('');
+    `<option value="${escapeHtml(i.t)}">${escapeHtml(fmtDateShort(i.d, { weekday: false, time: false }))} · ${escapeHtml(i.rot)} (${i.n} sem posição)</option>`).join('');
   const total = itens.reduce((s, i) => s + i.n, 0);
-  $('#status').textContent = `${total} mídias sem posição em ${itens.length} passeios`;
+  $('#status').textContent = `${total.toLocaleString('pt-BR')} fotos e vídeos sem posição, em ${itens.length} passeios`;
   // ?tour=<slug | IRI>
   const q = new URLSearchParams(location.search).get('tour');
   if (q) {
@@ -221,7 +224,7 @@ function dica() {
   const img = $('#sel-img');
   if (sel) { img.src = sel.thumbUrl || ''; img.hidden = !sel.thumbUrl; } else img.hidden = true;
   $('#dica').textContent = busy ? 'gravando…'
-    : !pend.length ? (feitas.length ? 'Tudo posicionado neste passeio. ✓' : 'Este passeio não tem mídia sem posição.')
+    : !pend.length ? (feitas.length ? 'Tudo posicionado neste passeio. ✓' : 'Todas as fotos deste passeio já têm posição.')
     : sel ? (routeLatLngs ? 'Agora clique na rota (a linha), no lugar onde a foto foi tirada.'
                           : 'Este passeio não tem rota: clique no mapa, no lugar onde a foto foi tirada.')
     : 'Escolha uma foto à esquerda.';

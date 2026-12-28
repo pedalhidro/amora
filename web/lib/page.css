@@ -1,0 +1,16 @@
+/* Base das páginas embutidas e avulsas (Censo, Memória, Pessoas, os formulários…):
+   as três letras do amora e o piso de 13 px. Linkada depois do tokens.css e ANTES do
+   <style> da página, que só declara o que é dela. O app (style.css) e a Galeria têm
+   as suas próprias regras. */
+/* No body, não no html: as páginas de formulário medem em rem (16 px). */
+body { font: 400 var(--ui-text-label)/1.5 var(--ui-font-text); }
+h1, h2, h3, legend { font-family: var(--ui-font-display); font-weight: 600; line-height: 1.25; }
+button, input, select, textarea, optgroup { font-family: inherit; }
+/* Número, data e código: a letra de dados. */
+code, kbd, pre, .data, td.num, .num {
+  font-family: var(--ui-font-data);
+  font-size: var(--ui-text-small);
+}
+small { font-size: var(--ui-text-small); }
+input[type="checkbox"], input[type="radio"], input[type="range"], progress { accent-color: var(--ui-accent-default); }
+:where(a, button, input, select, textarea, summary):focus-visible { outline: 2px solid var(--ui-accent-default); outline-offset: 2px; }

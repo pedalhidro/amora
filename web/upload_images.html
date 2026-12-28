@@ -4,13 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Subir imagens — Pedal Hidrográfico</title>
+<title>Enviar fotos e vídeos — Pedal Hidrográfico</title>
 <link rel="stylesheet" href="./fonts/fonts.css">
 <link rel="stylesheet" href="./lib/tokens.css">
+<link rel="stylesheet" href="./lib/page.css">
 <style>
   /* Paleta espelhada do app (style.css) pra o formulário combinar com o modal. */
   /* :root (paleta) em lib/tokens.css */
-  body { font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace; max-width: 1400px; margin: 1.5rem auto; padding: 0 1rem;
+  body { max-width: 1400px; margin: 1.5rem auto; padding: 0 1rem;
     color: var(--text); background: var(--bg); transition: background .2s; }
   /* Sem "puxar pra recarregar" nem rolagem encadeada pro app-pai: um puxão
      no topo recarregava a página e sumia com todos os cards. */
@@ -37,7 +38,7 @@
   }
   input::placeholder { color: var(--muted); }
   input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
-  small { display: block; color: var(--muted); font-size: .8rem; margin-top: .25rem; }
+  small { display: block; color: var(--muted); font-size: var(--ui-text-small); margin-top: .25rem; }
   pre { background: var(--surface); color: var(--text); padding: 1rem; overflow-x: auto; font-size: .85rem; border-radius: 4px; white-space: pre-wrap; word-break: break-word; border: 1px solid var(--border); }
   .actions { margin: 1rem 0; display: flex; gap: .5rem; flex-wrap: wrap; }
   button { padding: .5rem 1rem; font-size: 1rem; cursor: pointer; border: 1px solid var(--border);
@@ -46,16 +47,16 @@
   button[disabled] { opacity: .45; cursor: not-allowed; }
   /* Ações primárias (Enviar / Salvar) em laranja de destaque, como o app. */
   .upload-all-btn, .card-send {
-    background: var(--accent); border-color: var(--accent); color: #201206; font-weight: 600;
+    background: var(--accent); border-color: var(--accent); color: var(--ui-content-on-color); font-weight: 600;
   }
   .upload-all-btn:hover:not([disabled]), .card-send:hover:not([disabled]) {
-    background: var(--accent-hover); border-color: var(--accent-hover); color: #201206;
+    background: var(--accent-hover); border-color: var(--accent-hover); color: var(--ui-content-on-color);
   }
   .required::after { content: " *"; color: var(--err); }
   .ok { color: var(--ok); }
   .warn { color: var(--warn); }
   .err { color: var(--err); }
-  code { background: var(--surface); border: 1px solid var(--border); padding: 0 .25rem; border-radius: 3px; font-size: .9em; }
+  code { background: var(--surface); border: 1px solid var(--border); padding: 0 .25rem; border-radius: 3px; font-size: var(--ui-text-small); }
 
   /* Upload zone (padrões em cima, seletor de arquivos embaixo) */
   .upload-row {
@@ -105,11 +106,11 @@
   }
   .thumb-grid-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .thumb-grid-item .tg-idx {
-    position: absolute; top: 1px; left: 2px; font-size: .6rem; font-weight: 700;
+    position: absolute; top: 1px; left: 2px; font-size: var(--ui-text-small); font-weight: 700;
     color: #fff; text-shadow: 0 0 3px #000, 0 0 2px #000; pointer-events: none;
   }
   .thumb-grid-item.is-video::after {
-    content: "▶"; position: absolute; right: 2px; bottom: 0; font-size: .7rem;
+    content: "▶"; position: absolute; right: 2px; bottom: 0; font-size: var(--ui-text-small);
     color: #fff; text-shadow: 0 0 3px #000;
   }
   .thumb-grid-item:hover, .thumb-grid-item:focus-visible { border-color: var(--accent); outline: none; }
@@ -208,7 +209,7 @@
   }
   .card-meta { flex: 1; min-width: 0; }
   .card-meta strong { display: block; font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .card-meta .hash { font-size: .65rem; color: var(--muted); word-break: break-all; }
+  .card-meta .hash { font-size: var(--ui-text-small); color: var(--muted); word-break: break-all; }
   /* × do card: alvo de toque de verdade (era ~19 px, colado no título) — e
      remover tem "Desfazer" (ver removeCardWithUndo). */
   .card-remove {
@@ -219,32 +220,34 @@
   .card-remove:hover { color: #b3261e; background: rgba(230, 90, 90, 0.1); }
   .card-section { border-top: 1px dashed var(--border); padding-top: .4rem; margin-top: .25rem; }
   .card-section h4 {
-    font-size: .7rem; color: var(--muted); font-weight: 600;
+    font-size: var(--ui-text-small); color: var(--muted); font-weight: 600;
     text-transform: uppercase; margin: 0 0 .25rem; letter-spacing: .04em;
   }
-  .card label { font-size: .75rem; margin: .3rem 0 .1rem; }
+  .card label { font-size: var(--ui-text-small); margin: .3rem 0 .1rem; }
   .card input[type="datetime-local"], .card input[type="date"], .card input[type="time"], .card input[type="number"], .card select { padding: .25rem .35rem; font-size: .85rem; }
   .card .row { display: flex; gap: .4rem; }
   .card .row > div { flex: 1; min-width: 0; }
-  .card .tour-auto-status { font-size: .7rem; margin-top: .1rem; }
+  .card .tour-auto-status { font-size: var(--ui-text-small); margin-top: .1rem; }
 
   /* Campos compactos: rótulo e valor na MESMA linha (cards mais enxutos). */
   .card .fi { display: flex; align-items: center; gap: .35rem; margin: .2rem 0; }
-  .card .fi > span { flex: 0 0 auto; min-width: 2.6rem; font-size: .72rem; color: var(--muted); }
+  .card .fi > span { flex: 0 0 auto; min-width: 2.6rem; font-size: var(--ui-text-small); color: var(--muted); }
   .card .fi > input, .card .fi > select { flex: 1 1 auto; min-width: 0; margin: 0; }
   .card .fi-row { display: flex; gap: .4rem; align-items: center; margin: .2rem 0; }
   .card .fi-row > .fi { flex: 1; margin: 0; }
   .card .fi-row > .pick-on-map { flex: 0 0 auto; padding: .25rem .45rem; font-size: 1rem; line-height: 1; }
 
   /* Tom Select compactado dentro dos cards + tema escuro pra combinar. */
+  /* O CSS vendorado fixa 18 px de linha: com letra de 16 px o texto saía cortado. */
+  .ts-control, .ts-control input { line-height: 1.5 !important; }
   .ts-wrapper { font-size: .85rem; }
   .card .ts-control { padding: .2rem .3rem !important; min-height: 0; }
   .ts-control { background: var(--surface) !important; border-color: var(--border) !important; color: var(--text); }
   .ts-control input, .ts-control input::placeholder { color: var(--text) !important; }
   .ts-dropdown { background: var(--panel); border-color: var(--border); color: var(--text); }
-  .ts-dropdown .option.active, .ts-dropdown .option:hover { background: rgba(255, 140, 46, 0.18); color: var(--text); }
-  .ts-dropdown .create:hover { background: rgba(255, 140, 46, 0.18); }
-  .ts-control .item { background: rgba(255, 255, 255, 0.08); color: var(--text); }
+  .ts-dropdown .option.active, .ts-dropdown .option:hover { background: rgba(194, 65, 12, 0.12); color: var(--text); }
+  .ts-dropdown .create:hover { background: rgba(194, 65, 12, 0.12); }
+  .ts-wrapper.multi .ts-control .item { background: var(--panel) !important; border: 1px solid var(--border); border-radius: 4px; color: var(--text); }
 
   /* Card de vídeo: prévia + trim sliders */
   .card-video-preview {
@@ -257,27 +260,27 @@
     display: grid; grid-template-columns: 40px 1fr auto; align-items: center;
     gap: .35rem; margin: .3rem 0 .1rem; touch-action: pan-y;
   }
-  .trim-row > span { font-size: .72rem; color: var(--muted); }
+  .trim-row > span { font-size: var(--ui-text-small); color: var(--muted); }
   input[type="range"] { accent-color: var(--accent); }
   .trim-steppers { display: flex; gap: .15rem; }
   /* Rótulo visível (−1s / −1q / +1q / +1s; q = quadro) em vez de só tooltip. */
   .trim-step-btn {
     background: var(--surface); border: 1px solid var(--border); border-radius: 3px; color: var(--text);
-    padding: .1rem .3rem; cursor: pointer; font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .72rem;
+    padding: .1rem .3rem; cursor: pointer; font-family: var(--ui-font-data); font-size: var(--ui-text-small);
     white-space: nowrap;
   }
   .trim-step-btn:hover { background: var(--panel); border-color: var(--accent); }
   .trim-times {
     display: flex; justify-content: space-between; gap: .4rem;
-    font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .7rem; color: var(--muted);
+    font-family: var(--ui-font-data); font-size: var(--ui-text-small); color: var(--muted);
     margin-top: .25rem;
   }
   .trim-times .warn { color: var(--err); }
-  .trim-budget { display: block; font-size: .72rem; margin-top: .2rem; min-height: 0; }
+  .trim-budget { display: block; font-size: var(--ui-text-small); margin-top: .2rem; min-height: 0; }
   .trim-budget:empty { display: none; }
 
   /* Aviso pro iPhone/iPad embaixo do seletor (vídeo). */
-  #ios-video-note { font-size: .78rem; line-height: 1.4; color: var(--warn); margin-top: .35rem; }
+  #ios-video-note { font-size: var(--ui-text-small); line-height: 1.4; color: var(--warn); margin-top: .35rem; }
 
   /* "Removido · Desfazer" — toast fixo no pé da página. */
   #undo-toast {
@@ -290,7 +293,7 @@
   #undo-toast span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   #undo-toast button {
     flex: 0 0 auto; min-height: 36px; padding: .3rem .8rem; font-size: .9rem; font-weight: 600;
-    background: var(--accent); border-color: var(--accent); color: #201206;
+    background: var(--accent); border-color: var(--accent); color: var(--ui-content-on-color);
   }
 
   /* Toque (celular/tablet): campos a 16 px — o iOS dá zoom na página ao focar
@@ -316,7 +319,7 @@
      title="Volta pro censo">← Voltar ao censo</a>
 </div>
 
-<h1>Subir imagens</h1>
+<h1>Enviar fotos e vídeos</h1>
 
 <form id="form">
 
@@ -325,18 +328,18 @@
     <legend><button type="button" class="zone-toggle" id="upload-zone-toggle" aria-expanded="true" aria-controls="upload-zone-body"><span class="caret" aria-hidden="true">▾</span> Adicionar imagens e vídeos</button></legend>
     <div class="upload-row" id="upload-zone-body">
       <div>
-        <label style="font-weight:600;margin-top:0">Padrões da Atribuição</label>
+        <label style="font-weight:600;margin-top:0">Valem para todos os arquivos</label>
 
-        <label for="d-tour">Passeio <small style="display:inline;color:#555">(sobrescreve auto-detecção)</small></label>
+        <label for="d-tour">Passeio <small style="display:inline;color:var(--muted)">(sobrescreve auto-detecção)</small></label>
         <select id="d-tour"><option value="">— deixar para auto-detecção —</option></select>
 
         <label for="d-author">Autoras</label>
         <select multiple id="d-author" placeholder="busca ou digita…"></select>
 
-        <label for="d-provider">Quem subiu</label>
+        <label for="d-provider">Quem enviou</label>
         <select multiple id="d-provider" placeholder="busca ou digita…"></select>
 
-        <label for="d-list">Listas (álbuns) <small style="display:inline;color:#555">(opcional; deixe vazio p/ nenhuma)</small></label>
+        <label for="d-list">Listas (álbuns) <small style="display:inline;color:var(--muted)">(opcional; deixe vazio p/ nenhuma)</small></label>
         <select multiple id="d-list" placeholder="busca ou cria uma lista…"></select>
 
         <label for="d-license">Licença</label>
@@ -385,7 +388,7 @@
   </fieldset>
 
   <div class="actions">
-    <button type="button" id="uploadAllTop" class="upload-all-btn" disabled>📤 Enviar todas as imagens</button>
+    <button type="button" id="uploadAllTop" class="upload-all-btn" disabled>Enviar todas as imagens</button>
     <small id="uploadAllStatusTop" class="upload-all-status" style="margin-left:.5rem"></small>
   </div>
 
@@ -437,10 +440,10 @@
       <strong>Escolher coordenadas no mapa</strong>
       <button type="button" id="map-picker-close" style="font-size:1.1rem;padding:.15rem .5rem">✕</button>
     </div>
-    <small style="color:#666" id="map-picker-hint">Clique no mapa pra posicionar — ou arraste o marcador.</small>
+    <small style="color:var(--muted)" id="map-picker-hint">Clique no mapa pra posicionar — ou arraste o marcador.</small>
     <div id="map-picker-mapbox" style="flex:1;border:1px solid #ccc;border-radius:4px;"></div>
     <div style="display:flex;gap:.5rem;align-items:center;justify-content:flex-end;">
-      <span id="map-picker-coords" style="font-family:'IBM Plex Mono',monospace;font-size:.85rem;color:#444;margin-right:auto;"></span>
+      <span id="map-picker-coords" style="font-family:var(--ui-font-data);font-size:.85rem;color:#444;margin-right:auto;"></span>
       <label id="map-picker-snap-wrap" style="font-size:.85rem;display:none"><input type="checkbox" id="map-picker-snap" checked> prender à rota</label>
       <button type="button" id="map-picker-cancel">Cancelar</button>
       <button type="button" id="map-picker-confirm">Usar essa posição</button>
@@ -461,6 +464,7 @@ import {
   transcodeAtShortSide, transcodeClip, transcodeClipFast,
   tryExtractVideoCreationDate, tryExtractVideoGps, videoFirstFrameBlob
 } from './lib/media-pipeline.js?api=4';
+import { fmtDateShort } from './lib/dates.js';
 // Helpers comuns das páginas (?api=N: idem).
 import {
   escapeHtml, turtleEscape, TTL_PREFIXES, slugifyList, randPersonSlug, IS_IOS,
@@ -569,12 +573,13 @@ function shortIRI(iri) {
   if (/^https?:\/\//i.test(iri)) return `<${iri}>`;
   return iri;
 }
+// Código da série: o fim do IRI, na forma de hoje (…/serie/PH) ou na antiga
+// (phd:PH). "PH 124", como no resto do amora.
 function seriesLabel(iri) {
-  const slug = iri.startsWith(PHD_NS) ? iri.slice(PHD_NS.length) : iri;
-  return slug === 'S' ? 'PH-S' : slug;
+  return iri.startsWith(PHD_NS) ? iri.slice(PHD_NS.length) : iri.replace(/^.*\/serie\//, '');
 }
 function fmtAssoc(label, n) {
-  return `${label}${label.includes('-') ? ' ' : '-'}${n}`;
+  return `${label} ${n}`;
 }
 
 async function loadCatalog() {
@@ -731,10 +736,11 @@ try {
   for (const h of srvHashes) existingPhashes.push(h);
   for (const h of srvVHashes) existingVhashes.push(h);
   for (const [iri, m] of tours) {
-    const assocStr = m.assocs.map(a => fmtAssoc(a.label, a.n)).join(' & ');
-    const head = m.dateTime ? `${m.dateTime}: ` : '';
-    const tail = assocStr ? `. ${assocStr}` : '';
-    tourItems.push({ value: shortIRI(iri), label: `${head}${m.title}${tail}`, _dt: m.dateTime });
+    const assocStr = m.assocs.map(a => fmtAssoc(a.label, a.n)).join(', ');
+    // "22 dez 2026 · PH 124 — Rolê de fim de ano"
+    const dia = fmtDateShort((m.dateTime || '').slice(0, 10), { weekday: false });
+    const label = `${dia ? `${dia} · ` : ''}${assocStr ? `${assocStr} — ` : ''}${m.title}`;
+    tourItems.push({ value: shortIRI(iri), label, _dt: m.dateTime });
   }
   tourItems.sort((a, b) => (b._dt || '').localeCompare(a._dt || ''));
   for (const it of tourItems) {
@@ -999,7 +1005,7 @@ async function startEditMode(iri) {
         `<div><label>Longitude</label><input type="number" data-e="lon" step="any" value="${escapeHtml(f.lon)}"></div>` +
       `</div>` +
       `<button type="button" id="edit-pick" style="margin-top:.35rem">🗺 Posicionar no mapa (sobre a rota do passeio)</button>` +
-      `<small style="display:block;color:#666">Coordenada colocada aqui fica marcada como aproximada (não veio do GPS do arquivo). ` +
+      `<small style="display:block;color:var(--muted)">Coordenada colocada aqui fica marcada como aproximada (não veio do GPS do arquivo). ` +
         `Várias de uma vez: <a href="./georef.html" target="_blank" rel="noopener">posicionar as fotos de um passeio</a>.</small>` +
       (isImg
         ? `<div ${grid}>` +
@@ -1012,7 +1018,7 @@ async function startEditMode(iri) {
       `<h4>Atribuição</h4>` +
       `<label>Passeio</label><select data-e="tour"><option value="">— nenhum —</option></select>` +
       `<label>Autoras</label><select multiple data-e="author"></select>` +
-      `<label>Quem subiu</label><select multiple data-e="provider"></select>` +
+      `<label>Quem enviou</label><select multiple data-e="provider"></select>` +
       `<label>Listas (álbuns)</label><select multiple data-e="list"></select>` +
       `<label>Licença</label><select data-e="license">${licOptions}</select>` +
       (isImg
@@ -1339,7 +1345,7 @@ function buildCardElem(displayIdx, file, thumbBlob) {
       <label>Autoras</label>
       <select multiple data-field="author" placeholder="busca ou digita…"></select>
 
-      <label>Quem subiu</label>
+      <label>Quem enviou</label>
       <select multiple data-field="provider" placeholder="busca ou digita…"></select>
 
       <label>Listas (álbuns)</label>
@@ -1366,7 +1372,7 @@ function buildCardElem(displayIdx, file, thumbBlob) {
     <div class="card-section">
       <h4>Envio</h4>
       <div style="display:flex;gap:.4rem;align-items:center;flex-wrap:wrap">
-        <button type="button" class="card-send" disabled>📤 Enviar esta imagem</button>
+        <button type="button" class="card-send" disabled>Enviar esta imagem</button>
         <small class="card-send-status">pendente</small>
       </div>
     </div>
@@ -1469,7 +1475,7 @@ function buildVideoCardElem(displayIdx, file) {
       <label>Autoras</label>
       <select multiple data-field="author" placeholder="busca ou digita…"></select>
 
-      <label>Quem subiu</label>
+      <label>Quem enviou</label>
       <select multiple data-field="provider" placeholder="busca ou digita…"></select>
 
       <label>Listas (álbuns)</label>
@@ -1488,7 +1494,7 @@ function buildVideoCardElem(displayIdx, file) {
     <div class="card-section">
       <h4>Envio</h4>
       <div style="display:flex;gap:.4rem;align-items:center;flex-wrap:wrap">
-        <button type="button" class="card-send" disabled>📤 Enviar este vídeo</button>
+        <button type="button" class="card-send" disabled>Enviar este vídeo</button>
         <small class="card-send-status">pendente</small>
       </div>
     </div>
@@ -1753,8 +1759,8 @@ function friendlyClipError(e) {
   const m = String(e?.message || e || '');
   if (isGestureError(e) || /not allowed|user agent|user gesture/i.test(m)) {
     return IS_IOS
-      ? 'o iPhone só converte vídeo logo depois de um toque — toque em “📤 Enviar este vídeo” e mantenha a tela aberta'
-      : 'o navegador bloqueou a conversão — toque em “📤 Enviar este vídeo”';
+      ? 'o iPhone só converte vídeo logo depois de um toque — toque em “Enviar este vídeo” e mantenha a tela aberta'
+      : 'o navegador bloqueou a conversão — toque em “Enviar este vídeo”';
   }
   if (e?.name === 'NotSupportedError' || /mimeType is not supported|não grava vídeo/i.test(m)) {
     return 'este navegador não consegue converter vídeo — atualize o sistema (iOS 18.4 ou mais novo) ou envie do computador';
@@ -2507,7 +2513,7 @@ function retryPendingCards() {
       if (!c.retryPending || c.uploaded || c.sending || c.removed || c.pendingRemoval) continue;
       c.retryPending = false;
       if (c.kind === 'video' && transcodeNeedsTap(c)) {
-        setCardStatus(c, 'toque em “📤 Enviar este vídeo” pra tentar de novo', 'err');
+        setCardStatus(c, 'toque em “Enviar este vídeo” pra tentar de novo', 'err');
         continue;
       }
       setCardStatus(c, 'tentando de novo…', 'warn');

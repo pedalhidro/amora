@@ -263,7 +263,7 @@ export function localizeFilePicker(input, {
       '.file-pick-btn{font:inherit;font-weight:600;min-height:44px;padding:.5rem 1rem;cursor:pointer;' +
         'border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text)}' +
       '.file-pick.is-over .file-pick-btn{border-color:var(--accent);color:var(--accent)}' +
-      '.file-pick-name{color:var(--muted);font-size:.9em;overflow-wrap:anywhere}' +
+      '.file-pick-name{color:var(--muted);font-size:var(--ui-text-small,13px);overflow-wrap:anywhere}' +
       '.file-pick-native{position:absolute!important;width:1px!important;height:1px!important;' +
         'padding:0!important;border:0!important;opacity:0;overflow:hidden;clip-path:inset(50%);pointer-events:none}';
     document.head.appendChild(st);

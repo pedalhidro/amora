@@ -6,6 +6,8 @@
 <title>Novidades — amora · Pedal Hidrográfico</title>
 <meta name="description" content="O que mudou no amora, versão a versão.">
 <link rel="stylesheet" href="./fonts/fonts.css">
+<link rel="stylesheet" href="./lib/tokens.css">
+<link rel="stylesheet" href="./lib/page.css">
 <style>
   /* Histórico de versões do amora. É a FONTE: a Ajuda do index.html baixa
      esta página na primeira abertura de "Novidades" e mostra o <dl
@@ -16,7 +18,7 @@
     :root { --bg: #11161b; --text: #e6ebf0; --muted: #a3b0bd; --accent: #f0864a; }
   }
   html, body { margin: 0; background: var(--bg); color: var(--text);
-    font: 15px/1.6 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
+    font: var(--ui-text-body)/1.6 var(--ui-font-text); }
   body { padding: 16px; max-width: 760px; margin: 0 auto; }
   h1 { font-size: 22px; margin: 8px 0 20px; }
   dt { font-weight: 600; margin-top: 18px; color: var(--muted); }
@@ -29,6 +31,16 @@
 <h1>Novidades do amora</h1>
 <p><a href="./">← Voltar ao mapa</a></p>
 <dl class="changelog">
+  <dt>28/12/2026 · v489</dt>
+  <dd>
+    <ul>
+      <li><strong>Censo, Memória, Pessoas e formulários:</strong> as mesmas letras e cores do mapa, e nada menor que 13 px.</li>
+      <li><strong>Censo:</strong> a tabela cabe numa janela de 1200 px, com datas por extenso (22 dez 2026) e a unidade só no cabeçalho.</li>
+      <li><strong>Enviar fotos e vídeos</strong> é o nome das duas telas de envio, e a lista de passeios do formulário mostra data, número e nome.</li>
+      <li><strong>Completar passeios</strong> (antes "Backfill de passeios") fala português e perdeu os códigos.</li>
+      <li><strong>Páginas de série, camadas, rotas e vocabulário:</strong> saíram do fundo preto e ganharam a cara do amora.</li>
+    </ul>
+  </dd>
   <dt>28/12/2026 · v488</dt>
   <dd>
     <ul>

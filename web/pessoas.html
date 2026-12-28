@@ -16,11 +16,11 @@
 <script>document.documentElement.classList.add('js');</script>
 <link rel="stylesheet" href="./fonts/fonts.css">
 <link rel="stylesheet" href="./lib/tokens.css">
+<link rel="stylesheet" href="./lib/page.css">
 <style>
   /* :root (paleta) em lib/tokens.css */
   * { box-sizing: border-box; }
   html, body { margin: 0; background: var(--bg); color: var(--text);
-    font: 14px/1.5 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
     /* Aberta dentro do sheet do Censo: rolar até a borda não encadeia no app. */
     overscroll-behavior: contain; }
   body { padding: 16px; max-width: 980px; margin: 0 auto; }
@@ -55,7 +55,7 @@
   .err { color: #b3261e; }
   .ok  { color: #1a7f4b; }
 
-  .summary-line { color: var(--muted); font-size: 12px; margin: 6px 0 14px; }
+  .summary-line { color: var(--muted); font-size: var(--ui-text-small); margin: 6px 0 14px; }
 
   /* Busca */
   .search { margin: 0 0 14px; }
@@ -77,18 +77,17 @@
   }
   details.person > summary::-webkit-details-marker { display: none; }
   details.person > summary::before {
-    content: "▸"; color: var(--muted); font-size: 12px; margin-right: 2px;
+    content: "▸"; color: var(--muted); font-size: var(--ui-text-small); margin-right: 2px;
   }
   details.person[open] > summary::before { content: "▾"; }
   details.person[open] > summary { border-bottom: 1px solid var(--border); }
   .pname { font-weight: 700; font-size: 15px; }
-  .pslug { color: var(--muted); font-size: 12px; font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace; margin: 6px 0; }
+  .pslug { color: var(--muted); font-size: var(--ui-text-small); font-family: var(--ui-font-data); margin: 6px 0; }
   .ptech { margin-top: 12px; }
   .ptech > summary { cursor: pointer; color: var(--muted); font-size: 13px; padding: 6px 0; }
-  .pcounts { color: var(--muted); font-size: 12px; margin-left: auto; }
+  .pcounts { color: var(--muted); font-size: var(--ui-text-small); margin-left: auto; }
   .badge-warn {
-    font-size: 10px; font-weight: 600; text-transform: uppercase;
-    letter-spacing: 0.03em; color: #9a3412;
+    font-size: var(--ui-text-small); font-weight: 600; color: var(--accent-hover);
     background: rgba(255, 140, 46, 0.14); border: 1px solid rgba(255, 140, 46, 0.4);
     border-radius: 10px; padding: 1px 7px;
   }
@@ -98,8 +97,7 @@
   .editor { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap;
     margin-bottom: 14px; }
   .editor label { display: flex; flex-direction: column; gap: 4px;
-    font-size: 11px; color: var(--muted); text-transform: uppercase;
-    letter-spacing: 0.03em; flex: 1 1 220px; }
+    font-size: var(--ui-text-small); color: var(--muted); flex: 1 1 220px; }
   .editor input {
     padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border);
     background: var(--surface); color: var(--text); font-size: 14px;
@@ -112,7 +110,7 @@
   }
   .btn-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
   .btn-primary:disabled { opacity: 0.45; cursor: default; }
-  .save-msg { font-size: 12px; align-self: center; }
+  .save-msg { font-size: var(--ui-text-small); align-self: center; }
   .editor label.wide { flex: 1 1 100%; }
   .editor textarea { padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border);
     background: var(--surface); color: var(--text); font: inherit; font-size: 13px; resize: vertical; }
@@ -127,18 +125,18 @@
   .social { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
   .social-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px;
     border-radius: 12px; background: var(--surface); border: 1px solid var(--border);
-    color: var(--text); text-decoration: none; font-size: 12px; }
+    color: var(--text); text-decoration: none; font-size: var(--ui-text-small); }
   .social-chip:hover { border-color: var(--accent); color: var(--accent); }
 
   /* Seções de fatos */
-  .facts h3 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em;
+  .facts h3 { font-size: var(--ui-text-small); text-transform: uppercase; letter-spacing: 0.04em;
     color: var(--muted); margin: 14px 0 6px; }
   table.facts-table { width: 100%; border-collapse: collapse; font-size: 13px; }
   table.facts-table td { padding: 3px 8px; border-bottom: 1px solid var(--border);
     vertical-align: top; }
   table.facts-table tr:last-child td { border-bottom: none; }
   td.pred { color: var(--muted); white-space: nowrap; width: 1%;
-    font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+    font-family: var(--ui-font-data); font-size: var(--ui-text-small); }
   td.val { word-break: break-word; }
   td.val a { color: var(--accent); text-decoration: none; }
   td.val a:hover { text-decoration: underline; }
@@ -147,10 +145,10 @@
   details.grp { margin: 8px 0; border: 1px solid var(--border); border-radius: 6px;
     background: var(--surface); }
   details.grp > summary { list-style: none; cursor: pointer; padding: 7px 10px;
-    font-size: 12px; font-weight: 600; }
+    font-size: var(--ui-text-small); font-weight: 600; }
   details.grp > summary::-webkit-details-marker { display: none; }
   details.grp > summary::before { content: "▸"; color: var(--muted);
-    font-size: 11px; margin-right: 6px; }
+    font-size: var(--ui-text-small); margin-right: 6px; }
   details.grp[open] > summary::before { content: "▾"; }
   details.grp > summary .n { color: var(--muted); font-weight: 400; }
   details.grp .grp-body { padding: 0 10px 10px; }
@@ -169,29 +167,31 @@
   a.tile.tour.txt-tile:hover { border-color: #9c8020; color: #9c8020; }
   /* Tile de texto (passeio sem arte de divulgação): mostra série ou título. */
   .tile.txt-tile { display: flex; align-items: center; justify-content: center;
-    text-align: center; padding: 3px; color: var(--text); line-height: 1.15; }
+    text-align: center; padding: 3px 8px; color: var(--text); line-height: 1.15; }
+  /* Texto a 13 px não cabe em 56 px de largura: o tile de texto alarga. */
+  .thumbs .tile.txt-tile { width: auto; min-width: 56px; max-width: 132px; }
   a.tile.txt-tile:hover { border-color: var(--accent); color: var(--accent); }
-  .tile .series { font-size: 12px; font-weight: 700; }
-  .tile .title { font-size: 8px; color: var(--muted);
-    display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical;
+  .tile .series { font-size: var(--ui-text-small); font-weight: 700; }
+  .tile .title { font-size: var(--ui-text-small); color: var(--muted);
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
     overflow: hidden; }
   /* Tile de mídia faltante (thumb 404): bloco vermelho com a CURIE curta. */
   .tile.err { border-color: #b3261e; background: rgba(179, 38, 30, 0.08); }
-  .tile.err .err-code { font-size: 8px; font-weight: 700; color: #b3261e;
-    font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  .tile.err .err-code { font-size: var(--ui-text-small); font-weight: 700; color: #b3261e;
+    font-family: var(--ui-font-data);
     word-break: break-all; line-height: 1.1; }
   a.tile.err:hover { border-color: #8c1f1f; }
   .chip { display: inline-block; padding: 2px 8px; border-radius: 10px;
     background: var(--surface); border: 1px solid var(--border);
-    font-size: 12px; color: var(--muted); margin: 2px 4px 2px 0; }
-  .more { color: var(--muted); font-size: 12px; align-self: center;
+    font-size: var(--ui-text-small); color: var(--muted); margin: 2px 4px 2px 0; }
+  .more { color: var(--muted); font-size: var(--ui-text-small); align-self: center;
     padding: 0 4px; }
   button.more { background: none; border: 1px solid var(--border); border-radius: 6px;
-    padding: 4px 9px; cursor: pointer; font: inherit; font-size: 12px; }
+    padding: 4px 9px; cursor: pointer; font: inherit; font-size: var(--ui-text-small); }
   button.more:hover { border-color: var(--accent); color: var(--accent); }
   .empty { color: var(--muted); font-style: italic; font-size: 13px; }
 
-  footer { margin-top: 20px; color: var(--muted); font-size: 11px; }
+  footer { margin-top: 20px; color: var(--muted); font-size: var(--ui-text-small); }
   footer code { background: var(--surface); padding: 1px 4px; border-radius: 3px; }
 </style>
 </head>

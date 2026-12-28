@@ -5,9 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="description" content="Envio simplificado de imagens (fotos, vídeos, artes) pro acervo do Pedal Hidrográfico: só autora (opcional) e as imagens — sobem sozinhas ao escolher; data, GPS e passeio saem do próprio arquivo.">
-<title>Subir imagens — Pedal Hidrográfico</title>
+<title>Enviar fotos e vídeos — Pedal Hidrográfico</title>
 <link rel="stylesheet" href="./fonts/fonts.css">
 <link rel="stylesheet" href="./lib/tokens.css">
+<link rel="stylesheet" href="./lib/page.css">
 <style>
   /* Paleta espelhada do app (style.css) — mesma do upload_images.html. */
   /* :root (paleta) em lib/tokens.css */
@@ -17,7 +18,6 @@
   html, body { overscroll-behavior: contain; }
   html.editor-open, html.editor-open body { overflow: hidden; }
   body {
-    font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
     max-width: 640px; margin: 0 auto; padding: 1rem 1rem 3rem;
     color: var(--text); background: var(--bg);
   }
@@ -26,7 +26,7 @@
   a { color: var(--accent); }
   label.field { display: block; margin: 0 0 1rem; font-size: .9rem; }
   label.field span { display: block; margin-bottom: .3rem; }
-  label.field small { color: var(--muted); font-size: .8rem; }
+  label.field small { color: var(--muted); font-size: var(--ui-text-small); }
   input[type="text"] {
     width: 100%; padding: .6rem; box-sizing: border-box; font-size: 1rem; font-family: inherit;
     background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 6px;
@@ -41,7 +41,7 @@
     display: flex; align-items: center; justify-content: center; gap: .5rem;
     width: 100%; box-sizing: border-box; padding: 1.1rem 1rem; margin: 0 0 .75rem;
     font-size: 1.1rem; font-weight: 600; cursor: pointer;
-    background: var(--accent); color: #201206; border: 1px solid var(--accent); border-radius: 8px;
+    background: var(--accent); color: var(--ui-content-on-color); border: 1px solid var(--accent); border-radius: 8px;
     -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
   }
   .picker:hover, .picker:focus-within { background: var(--accent-hover); border-color: var(--accent-hover); }
@@ -54,10 +54,10 @@
     margin: 0 0 .75rem; padding: .5rem 0; background: var(--bg); line-height: 1.4;
   }
   #status.running { color: var(--text); border-bottom: 1px solid var(--border); }
-  #ios-video-note { font-size: .8rem; line-height: 1.4; color: var(--muted); margin: 0 0 .75rem; }
+  #ios-video-note { font-size: var(--ui-text-small); line-height: 1.4; color: var(--muted); margin: 0 0 .75rem; }
   .ok { color: var(--ok); } .warn { color: var(--warn); } .err { color: var(--err); }
   /* Foto tirada agora sem GPS: oferece a localização do aparelho (só no toque). */
-  #geo-note { margin: 0 0 .75rem; padding: .6rem .75rem; font-size: .8rem; line-height: 1.4;
+  #geo-note { margin: 0 0 .75rem; padding: .6rem .75rem; font-size: var(--ui-text-small); line-height: 1.4;
     border: 1px solid var(--border); border-radius: 6px; background: var(--panel); }
   #geo-note p { margin: 0 0 .4rem; }
   #geo-note button { min-height: 40px; padding: .4rem .8rem; font: inherit; font-size: .85rem; cursor: pointer;
@@ -74,25 +74,25 @@
     border: 2px solid var(--border); background: var(--surface); box-sizing: border-box;
   }
   /* Vídeo: selo ▶ no canto (mesmo laranja-avermelhado do .photo-dot-video do mapa). */
-  #grid .badge { position: absolute; right: .3rem; bottom: .3rem; font-size: .7rem; line-height: 1;
+  #grid .badge { position: absolute; right: .3rem; bottom: .3rem; font-size: var(--ui-text-small); line-height: 1;
     padding: .15rem .3rem; border-radius: 4px; background: rgba(16,24,32,.75); color: #fff; }
   #grid li.is-ok img { border-color: var(--ok); }
   /* Enviada EM PARTE (aparece no acervo; o original / o HD ainda sobe). */
   #grid li.is-part img { border-color: var(--warn); }
-  #full-status { font-size: .8rem; line-height: 1.4; color: var(--muted); margin: -.25rem 0 .75rem; }
+  #full-status { font-size: var(--ui-text-small); line-height: 1.4; color: var(--muted); margin: -.25rem 0 .75rem; }
   #grid li.is-err img, #grid li.is-err .noimg { border-color: var(--err); }
   #grid li.is-dup img { border-color: var(--warn); opacity: .6; }
   #grid li.is-busy img { border-color: var(--accent); }
-  #grid .st { font-size: .7rem; line-height: 1.25; color: var(--muted); overflow-wrap: anywhere; }
-  #grid .fl { font-size: .65rem; line-height: 1.25; color: var(--muted); overflow-wrap: anywhere; }
+  #grid .st { font-size: var(--ui-text-small); line-height: 1.25; color: var(--muted); overflow-wrap: anywhere; }
+  #grid .fl { font-size: var(--ui-text-small); line-height: 1.25; color: var(--muted); overflow-wrap: anywhere; }
   #grid .fl:empty { display: none; }
   #grid .fl .warn { color: var(--warn); }
-  #grid .nm { font-size: .65rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #grid .nm { font-size: var(--ui-text-small); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* ✎ editar / 🗑 excluir depois do envio (como no popup do mapa e na galeria);
      ↻ tentar de novo quando o envio falhou. */
   #grid .acts { display: flex; gap: .25rem; }
   #grid .acts button {
-    flex: 1; padding: .2rem 0; font: inherit; font-size: .75rem; cursor: pointer;
+    flex: 1; padding: .2rem 0; font: inherit; font-size: var(--ui-text-small); cursor: pointer;
     background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 4px;
   }
   #grid .acts button:hover { border-color: var(--accent); color: var(--accent); }
@@ -112,8 +112,8 @@
   #share .album { font-size: .85rem; overflow-wrap: anywhere; margin: 0 0 .75rem; }
   #share .album a { font-weight: 600; }
   #share .album small { color: var(--muted); }
-  #share .albums { font-size: .75rem; margin: -.25rem 0 .75rem; color: var(--muted); }
-  #share .albums button { margin: .25rem .25rem 0 0; padding: .3rem .5rem; min-height: 32px; font: inherit; font-size: .75rem;
+  #share .albums { font-size: var(--ui-text-small); margin: -.25rem 0 .75rem; color: var(--muted); }
+  #share .albums button { margin: .25rem .25rem 0 0; padding: .3rem .5rem; min-height: 32px; font: inherit; font-size: var(--ui-text-small);
     cursor: pointer; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 999px; }
   #share .albums button:hover { border-color: var(--accent); color: var(--accent); }
   #share .collage { display: flex; gap: .75rem; align-items: flex-start; }
@@ -126,12 +126,12 @@
     background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 6px;
   }
   #share .btns button:hover, #share .btns a.btn:hover { border-color: var(--accent); color: var(--accent); }
-  #share .btns .primary { background: var(--accent); border-color: var(--accent); color: #201206; font-weight: 600; }
-  #share .btns .primary:hover { background: var(--accent-hover); color: #201206; }
-  #share .btns small { color: var(--muted); font-size: .7rem; text-align: center; }
+  #share .btns .primary { background: var(--accent); border-color: var(--accent); color: var(--ui-content-on-color); font-weight: 600; }
+  #share .btns .primary:hover { background: var(--accent-hover); color: var(--ui-content-on-color); }
+  #share .btns small { color: var(--muted); font-size: var(--ui-text-small); text-align: center; }
   #share .btns small.hint { text-align: left; line-height: 1.35; }
   #share .btns [hidden] { display: none; }
-  .foot { margin-top: 2rem; font-size: .8rem; color: var(--muted); }
+  .foot { margin-top: 2rem; font-size: var(--ui-text-small); color: var(--muted); }
   /* ✎ editar abre o formulário completo AQUI DENTRO, por cima da grade — sem
      sair da página: o lote continua subindo, o álbum e a colagem ficam. */
   #editor { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; background: var(--bg); }
@@ -139,18 +139,18 @@
   #editor .bar { display: flex; align-items: center; justify-content: space-between; gap: .5rem;
     padding: .4rem .75rem; border-bottom: 1px solid var(--border); background: var(--panel); font-size: .9rem; }
   #editor .bar > span { min-width: 0; }
-  #editor .bar small { color: var(--muted); font-size: .75rem; }
+  #editor .bar small { color: var(--muted); font-size: var(--ui-text-small); }
   #editor-close { flex: none; white-space: nowrap; min-height: 44px; padding: 0 1rem; font: inherit; font-size: .9rem; font-weight: 600; cursor: pointer;
-    background: var(--accent); color: #201206; border: 1px solid var(--accent); border-radius: 6px; }
+    background: var(--accent); color: var(--ui-content-on-color); border: 1px solid var(--accent); border-radius: 6px; }
   #editor iframe { flex: 1 1 auto; min-height: 0; width: 100%; border: 0; background: var(--bg); }
 </style>
 </head>
 <body>
 
-<h1>Subir imagens</h1>
-<p class="lede">Fotos, vídeos ou artes: escolha e pronto — sobem sozinhas. Data, lugar
-e passeio saem do próprio arquivo (sem a localização no arquivo, a imagem não aparece
-no mapa). Licença CC BY-SA 4.0, original preservado.</p>
+<h1>Enviar fotos e vídeos</h1>
+<p class="lede">Fotos, vídeos ou artes: escolha e pronto, o envio começa sozinho.
+Data, lugar e passeio saem do próprio arquivo; sem localização nele, a foto não aparece
+no mapa. Licença CC BY-SA 4.0, original preservado.</p>
 
 <label class="field" for="author">
   <span>Autora <small>(opcional — quem fez a imagem)</small></span>
@@ -160,7 +160,7 @@ no mapa). Licença CC BY-SA 4.0, original preservado.</p>
 <datalist id="people"></datalist>
 
 <label class="picker" id="picker">
-  <span aria-hidden="true">📷</span> Escolher imagens
+  Escolher fotos e vídeos
   <input type="file" id="files" accept="image/*,video/*" multiple>
 </label>
 <p id="ios-video-note" hidden>No iPhone/iPad, por enquanto só fotos por aqui: o iOS converte
