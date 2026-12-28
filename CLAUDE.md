@@ -1895,6 +1895,15 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   aberta o editor está VIVO: handler de teclado ou de mapa não pode supor o
   contrário. Sair do editor ou entrar no modo Ver a fecha. As janelas que ela abre
   (fontes de dados, SUV) seguem modais.
+- **Menor energia pelo terreno: trecho longo vai por partes (v479).** Até
+  `ENERGY_SINGLE_GRID_KM` (20 km), uma grade só de ~30 m (`energyRouteInner`).
+  Acima, `energyRouteLong`: um GUIA na área inteira (`energyGuide`, overviews do
+  FABDEM, 60–500 m por célula, sem baixar o viário: a água não barra, ganha um
+  pedágio em altura por travessia e por metro) e depois partes de 15 km no cálculo
+  de sempre, das quais só os primeiros 70 % ficam (a emenda não entorta a rota: num
+  trecho de 40 km a energia deu 0,003 % da grade única). Nas partes o mar (0 m
+  exato no FABDEM) também barra. Só a área que nem a grade de 16″ comporta
+  (~1.000 km de lado) vira reta, com aviso.
 - **Menor energia pelo viário: vias que ficam de fora (v475).** Quatro opções no
   diálogo dos parâmetros (`#params-modal`, "Vias que a rota evita"; "Restaurar
   padrões" as desliga; ajuste técnico novo nesse diálogo entra em "Avançado"): sem vias rápidas (motorway/
