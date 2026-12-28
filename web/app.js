@@ -13317,15 +13317,23 @@ async function loadDemHandleMosaic(t, bb, signal) {
     const r = Math.floor((bb.north - (mr + 0.5) * A - oY) / lv.rY);
     rowPx[mr] = r < 0 ? 0 : r >= lv.H ? lv.H - 1 : r;
   }
+  // DEM com moldura (o de SP): a leitura leva uma folga, e se a moldura aparece
+  // nela a área não está toda coberta — fica com a próxima fonte, inteira.
+  const pad = t.frame ? 3 : 0;
+  const x0 = colPx[0] - pad, y0 = rowPx[0] - pad, x1 = colPx[W - 1] + 1 + pad, y1 = rowPx[H - 1] + 1 + pad;
+  if (pad && (x0 < 0 || y0 < 0 || x1 > lv.W || y1 > lv.H)) return null;
   let px;
   try {
-    px = await demWindowReader(t, lv, [colPx[0], rowPx[0], colPx[W - 1] + 1, rowPx[H - 1] + 1], signal);
+    px = await demWindowReader(t, lv, [x0, y0, x1, y1], signal);
   } catch (e) {
     if (e && e.name === 'AbortError') throw e;
     console.warn(`[dem] mosaico falhou: ${e.message}`);
     return null;
   }
   if (!px) return null;
+  if (pad) {
+    for (let r = y0; r < y1; r++) for (let c = x0; c < x1; c++) if (px(c, r) === t.nodata) return null;
+  }
   const height = new Float32Array(W * H);
   const mask   = new Uint8Array(W * H);
   height.fill(NaN);
@@ -16386,8 +16394,15 @@ function demHandleFromImage(image, tiff = null, key = '') {
   return h;
 }
 
-function openSampaDem() {
-  return openCogHandle(SAMPA_DEM_URL, 'DEM de SP');
+// A área com dados é um retângulo levemente girado dentro do arquivo: a moldura
+// que sobra (até ~700 m) está gravada como 0 m, sem nodata declarado. Lida como
+// chão, abria degraus de 700 m no perfil. Na resolução cheia o zero é exato e a
+// borda é limpa; nos overviews (AVERAGE) os pixels da borda misturam zero com
+// relevo — ver `frame` em loadDemHandleMosaic.
+async function openSampaDem() {
+  const h = await openCogHandle(SAMPA_DEM_URL, 'DEM de SP');
+  if (h && h.nodata == null) { h.nodata = 0; h.frame = true; }
+  return h;
 }
 
 // ─── DEM custom (GeoTIFF carregado de arquivo, EPSG:4326) ────────────────────
@@ -16434,7 +16449,49 @@ async function sampleSampaDemBatch(points, signal) {
     if (cogTemporarilyDown(SAMPA_DEM_URL)) out.unavailable = true;
     return out;
   }
-  return sampleDemPoints(h, points, signal);
+  const out = await sampleDemPoints(h, points, signal);
+  if (params.useFabdem && !poolEmpty) await blendSampaEdge(h, points, out, signal);
+  return out;
+}
+
+// Emenda com o FABDEM: as duas fontes diferem uns metros (1–6 m é o comum, até
+// ~20 m), e a troca seca viraria um degrau no perfil. Nos últimos
+// SAMPA_BLEND_M antes da borda o valor passa aos poucos de uma pra outra.
+const SAMPA_BLEND_M = 300;
+const SAMPA_BLEND_STEPS = 10;
+const SAMPA_FRAME_DEG = 0.012;   // moldura + mistura: só aqui se procura a borda
+async function blendSampaEdge(h, points, out, signal) {
+  const b = h.bounds, idxs = [];
+  points.forEach(([lat, lng], i) => {
+    if (out[i] != null && Math.min(lat - b.south, b.north - lat, lng - b.west, b.east - lng) < SAMPA_FRAME_DEG) idxs.push(i);
+  });
+  if (!idxs.length) return;
+  // Sondas nas quatro direções; a primeira sem dado dá a distância da borda.
+  const probes = [];
+  for (const i of idxs) {
+    const [lat, lng] = points[i];
+    for (let k = 1; k <= SAMPA_BLEND_STEPS; k++) {
+      const dLat = SAMPA_BLEND_M * k / SAMPA_BLEND_STEPS / 111320, dLng = dLat / Math.cos(lat * Math.PI / 180);
+      probes.push([lat + dLat, lng], [lat - dLat, lng], [lat, lng + dLng], [lat, lng - dLng]);
+    }
+  }
+  const hit = await sampleDemPoints(h, probes, signal);
+  const near = [], weight = [];
+  idxs.forEach((i, n) => {
+    const at = n * SAMPA_BLEND_STEPS * 4;
+    for (let k = 0; k < SAMPA_BLEND_STEPS; k++) {
+      if (hit.slice(at + k * 4, at + k * 4 + 4).includes(null)) {
+        near.push(i);
+        weight.push((k + 0.5) / SAMPA_BLEND_STEPS);
+        return;
+      }
+    }
+  });
+  if (!near.length) return;
+  const fab = await sampleFabdemBatch(near.map((i) => points[i]), signal);
+  near.forEach((i, n) => {
+    if (fab[n] != null) out[i] = out[i] * weight[n] + fab[n] * (1 - weight[n]);
+  });
 }
 async function sampleCustomDemBatch(points, signal) { return sampleDemPoints(_customDem, points, signal); }
 

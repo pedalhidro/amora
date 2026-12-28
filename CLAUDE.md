@@ -2030,7 +2030,11 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   toque, 64 MB no desktop — e abort contado por referência),
   `sampleDemPoints` (perfis: resolução cheia, só os tiles com pontos) e
   `loadDemHandleMosaic` (terreno: o overview mais grosso ainda ≤ 1″ — no DEM
-  de SP, o IFD2 de ~21 m). Não voltar a ler
+  de SP, o IFD2 de ~21 m). **O DEM de SP tem uma moldura de até ~700 m gravada
+  como 0 m, sem nodata declarado** (v480): `openSampaDem` põe `nodata = 0` e
+  `frame`; o mosaico que encosta na moldura vai inteiro pro FABDEM (nos overviews
+  a borda mistura zero com relevo) e o perfil passa de uma fonte pra outra nos
+  últimos 300 m (`blendSampaEdge`). Não voltar a ler
   janelas do IFD0 sobre a bbox inteira (34 MB e 30 s de long tasks por trecho
   de 9 km). O grafo baixa por `fetch` simples (o SW é quem o guarda —
   `phidro-graph-v1`), com timeout de INATIVIDADE de 20 s e progresso.
