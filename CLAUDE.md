@@ -264,7 +264,7 @@ one optional hosted deploy target, not a dependency.
   `tours.ttl` + `images.ttl` + o acervo do Drive e diz, por passeio, o que
   falta nos três funis; `--sync` grava os passes de coleta via
   `POST /upload-tour mode=patch`, `--slug-map` emite
-  `scripts/whatsapp-slug-map.json` pra revisão humana. Lê o Drive em modo
+  `.sync-state/whatsapp-slug-map.json` (fora do git: nomes de gente) pra revisão humana. Lê o Drive em modo
   SOMENTE-LEITURA e só metadados — os arquivos são stubs do Google Drive e
   abrir um força download; ler os 8 mil puxaria ~13 GiB. A varredura
   (`ler_acervo`, compartilhada com as duas ingestões) conta a mídia das
@@ -988,7 +988,7 @@ Key flows:
   (persistido em `phidro:livePersonOverrides`). O ícone 📍 da linha abre um
   modal (apelido + retenção hh/mm do rastro, default 3 h) e liga/desliga a
   transmissão da própria posição (token = `crypto.randomUUID()` por
-  dispositivo, POST `/live-location`; no browser via `watchPosition`, no shell
+  dispositivo — segredo: os outros veem o id público, POST `/live-location`; no browser via `watchPosition`, no shell
   nativo via background-geolocation com a tela apagada). Ver e transmitir são
   flags independentes (`_liveViewing` / `_liveSharing`), reconciliados por
   `applyLiveLocation` a cada mudança de Ajustes / `visibilitychange` /
@@ -2498,6 +2498,25 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   `restore` is non-destructive (writes a new current generation) — follow it
   with `POST /reload` so the backend re-reads. Local (`STORAGE_BACKEND=local`)
   has no equivalent; history there is just git for the tracked TTLs.
+- **Two buckets: media is public, state is private (12/2026).** With
+  `GCS_STATE_BUCKET` set, `GCSStateStore` keeps everything outside
+  `PUBLIC_PREFIXES` (`photos/`, `clips/`, `tour_assets/`) in a private bucket;
+  a key not there yet is read from the public one (that is the migration), and
+  writes go to the private one. A new kind of blob is private unless its prefix
+  is in that tuple. Scripts never hardcode the state bucket: they source
+  `scripts/state-bucket.sh`, which asks the LIVE service. The public bucket
+  grants `legacyObjectReader`, never `objectViewer` — that one also LISTS, old
+  versions included. `scripts/harden-cloudrun.sh` does the switch (own service
+  account `phidro-run@`, RWGPS keys in Secret Manager); `deploy-cloudrun.sh`
+  uses `--update-env-vars` so it does not undo it.
+  `scripts/purge-media.sh <hash>` removes one media's old versions for a privacy
+  request — a delete from the site deliberately keeps them 90 days (anyone can
+  delete; that is the undo).
+- **Bytes from outside go through `_open_image`**, never `Image.open` directly
+  (allowlist of formats + pixel cap). `python3 test/test_security.py` covers it,
+  the two buckets, the live ids and the security headers.
+- **The live-location token never leaves the server.** Responses carry
+  `_live_public_id(token)`; the sender learns its own from the POST (`pid`).
 - **GCS read gotcha (Cloud Run).** Always use `bucket.get_blob(key)`
   rather than `bucket.blob(key) + download_as_text()` — the bare-blob form
   produced silently-stale content in Cloud Run despite the bucket having
@@ -2577,7 +2596,7 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   CI. The catalog of triples lives in `web/data/uploads.ttl` (single
   source of truth for both images and videos). For Cloud Run, all of
   `web/clips/` and `web/photos/` is excluded from the container and lives
-  in the `phidro-state` bucket — push local outputs with
+  in the public `phidro-state` bucket — push local outputs with
   `scripts/deploy-cloudrun.sh --state-only`.
 - **`web/upload_videos.html`** is a permanent redirect stub pointing at
   `upload_images.html` (which now handles both media types). Safe to

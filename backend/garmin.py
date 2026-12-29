@@ -410,7 +410,7 @@ def register(app, m):
     def garmin_live():
         """Posições ao vivo, enxutas, pro campo de dados "Pessoas ao vivo":
         {n, p: [[nome, lat, lng, idade_s], …]} — sem rastro e SEM os tokens
-        (o /live-locations do site devolve os dois). Body JSON opcional
+        (o /live-locations do site devolve o rastro, também sem token). Body JSON opcional
         {id}: o token do próprio aparelho, pra ele não aparecer na própria
         lista; vai no corpo, não na URL, pra não cair em log de acesso. O
         aparelho calcula distância e rumo — a posição dele só sobe se a

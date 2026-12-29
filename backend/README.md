@@ -195,6 +195,14 @@ silencioso onde o blob retorna conteúdo de uma geração desatualizada
 mesmo com uma única geração corrente — ver
 `GCSStateStore.read_text` em `backend/storage.py`.
 
+Com `GCS_STATE_BUCKET`, o estado (catálogos, rotas salvas, fila do Garmin, cards
+de rota) fica num segundo bucket, privado, e o `GCS_BUCKET` guarda só o que é
+servido direto (`photos/`, `clips/`, `tour_assets/`). Numa instalação nova,
+crie os dois e defina as duas variáveis. Numa que já roda com um bucket só,
+`scripts/harden-cloudrun.sh` faz a troca em três passos (`fechar`, `separar`,
+`limpar`; tem `--dry-run`): fecha a listagem pública, cria o bucket privado e a
+conta de serviço do amora, e leva as chaves do RideWithGPS pro Secret Manager.
+
 Deploy completo (build + push + rota + bucket bootstrap):
 
 ```sh

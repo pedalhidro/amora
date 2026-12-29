@@ -35,7 +35,8 @@
 #
 # Overridable via env (mesmas defaults do deploy):
 #   GCP_PROJECT  default: pedal-hidrografico
-#   GCS_BUCKET   default: phidro-state
+#   GCS_BUCKET   default: phidro-state (mídia)
+#   GCS_STATE_BUCKET  o do estado; ver scripts/state-bucket.sh
 
 set -euo pipefail
 
@@ -72,6 +73,10 @@ fi
 [[ -n "$DRY" ]] && SYNC_GUARD_DRY=1
 # shellcheck source=scripts/sync-guard.sh
 source "$REPO_ROOT/scripts/sync-guard.sh"
+
+# shellcheck source=scripts/state-bucket.sh
+source "$REPO_ROOT/scripts/state-bucket.sh"
+resolve_state_bucket
 
 GUARD_CONFLICTS=""
 # Pull guardado de um arquivo de estado dual-writer: bucket → local.
@@ -123,7 +128,7 @@ if ! gcloud storage buckets describe "gs://$BUCKET" --project="$PROJECT" >/dev/n
 fi
 
 echo "→ Project: $PROJECT"
-echo "→ Bucket:  gs://$BUCKET"
+echo "→ Bucket:  gs://$BUCKET  (estado: gs://$STATE_BUCKET)"
 [[ -n "$MIRROR_FLAG" ]] && echo "  (modo --mirror: deleta LOCAL o que não existe no bucket)"
 
 # --mirror deleta arquivos locais ausentes no bucket. Confirmação obrigatória
@@ -140,13 +145,13 @@ fi
 if [[ "$SYNC_DATA" == 1 ]]; then
   mkdir -p "$REPO_ROOT/web/data"
   for f in images.ttl identities.ttl lists.ttl tours.ttl; do
-    guarded_pull "gs://$BUCKET/data/$f" "$REPO_ROOT/web/data/$f"
+    guarded_pull "gs://$STATE_BUCKET/data/$f" "$REPO_ROOT/web/data/$f"
   done
 
   # routes.json: mesmo racional do tours.ttl — o /upload-tour faz upsert
   # incremental server-side (bucket-first); sem o pull, o próximo
   # deploy --state clobbera essas edições com a cópia local stale.
-  guarded_pull "gs://$BUCKET/routes.json" "$REPO_ROOT/web/routes.json"
+  guarded_pull "gs://$STATE_BUCKET/routes.json" "$REPO_ROOT/web/routes.json"
 
   # tour_assets/: artes de anúncio que o /upload-tour salva no bucket —
   # viajam junto com o tours.ttl que as referencia. Aditivo (sem --mirror

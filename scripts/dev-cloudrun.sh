@@ -83,6 +83,14 @@ if [[ "$BUILD" -eq 1 ]]; then
   docker build -t "$IMAGE" "$REPO_ROOT"
 fi
 
+if [[ "$DATA_MODE" == hosted ]]; then
+  # Sem isto, o app local gravaria os catálogos no bucket errado.
+  PROJECT="$GCP_PROJECT" BUCKET="$GCS_BUCKET"
+  # shellcheck source=scripts/state-bucket.sh
+  source "$REPO_ROOT/scripts/state-bucket.sh"
+  resolve_state_bucket
+fi
+
 RUN_ARGS=(
   -d --rm
   --name phidro-app
@@ -106,6 +114,7 @@ if [[ "$DATA_MODE" == hosted ]]; then
   RUN_ARGS+=(
     -e STORAGE_BACKEND=gcs
     -e GCS_BUCKET="$GCS_BUCKET"
+    -e GCS_STATE_BUCKET="$STATE_BUCKET"
     -e GOOGLE_CLOUD_PROJECT="$GCP_PROJECT"
     # Sem isso, um tour editado daqui assaria http://localhost:8080/… num
     # schema:image que vai DIRETO pro estado de produção (caso PH/96).

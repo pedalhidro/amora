@@ -26,8 +26,12 @@
 # Env (mesmas defaults do deploy/pull):
 #   GCP_PROJECT  default: pedal-hidrografico
 #   GCS_BUCKET   default: phidro-state
+#   GCS_STATE_BUCKET  o do estado; ver scripts/state-bucket.sh (pro histórico de
+#                     antes da separação: GCS_STATE_BUCKET=phidro-state)
 
 set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 PROJECT="${GCP_PROJECT:-pedal-hidrografico}"
 BUCKET="${GCS_BUCKET:-phidro-state}"
@@ -61,7 +65,10 @@ state_key() {
   esac
 }
 
+# shellcheck source=scripts/state-bucket.sh
+source "$REPO_ROOT/scripts/state-bucket.sh"
 cmd="${1:-}"; shift || true
+case "$cmd" in list|diff|restore) resolve_state_bucket; BUCKET="$STATE_BUCKET" ;; esac
 case "$cmd" in
   list)
     [[ $# -eq 1 ]] || usage 2

@@ -8313,7 +8313,12 @@ function setupMapRotation() {
 // dos marcadores corre no cliente (sem conexão ninguém fica "agora" pra
 // sempre) e um chip avisa "sem conexão". Os meus fixes que não saíram ficam
 // numa fila e vão no próximo envio que der certo.
-const LIVE_ID_KEY = 'phidro:liveId';
+// O id do aparelho é um SEGREDO: quem o tem move, renomeia ou apaga a pessoa no
+// mapa. Só vai no POST; nas respostas do servidor cada um aparece com um id
+// público, e o meu chega na resposta do meu envio (LIVE_PID_KEY).
+const LIVE_ID_KEY = 'phidro:liveToken';
+const LIVE_PID_KEY = 'phidro:livePid';
+const LIVE_OLD_ID_KEY = 'phidro:liveId';   // até a v490: o servidor o mostrava a todos
 // Único ponto que monta a URL dos endpoints /live-*: no browser fica
 // same-origin (base vazia); o shell nativo seta window.PHIDRO_API_BASE
 // (ou carrega o site via server.url, caso em que isto também fica vazio).
@@ -8324,16 +8329,31 @@ function liveId() {
   if (!id || !/^[0-9a-fA-F-]{1,64}$/.test(id)) {
     id = (crypto?.randomUUID?.() || (Date.now().toString(16) + Math.random().toString(16).slice(2)))
       .replace(/[^0-9a-fA-F-]/g, '').slice(0, 64);
-    try { localStorage.setItem(LIVE_ID_KEY, id); } catch {}
+    try {
+      localStorage.setItem(LIVE_ID_KEY, id);
+      localStorage.removeItem(LIVE_PID_KEY);
+      localStorage.removeItem(LIVE_OLD_ID_KEY);
+    } catch {}
   }
   return id;
+}
+// Meu id público, ou null enquanto nenhum envio meu foi confirmado.
+let _livePid = null;
+function livePid() {
+  if (!_livePid) { try { _livePid = localStorage.getItem(LIVE_PID_KEY); } catch {} }
+  return _livePid;
+}
+function setLivePid(pid) {
+  if (typeof pid !== 'string' || !pid || pid === _livePid) return;
+  _livePid = pid;
+  try { localStorage.setItem(LIVE_PID_KEY, pid); } catch {}
 }
 // Cor estável por pessoa: hash do id → matiz. Mesma pessoa, mesma cor entre
 // atualizações; pessoas diferentes ficam distinguíveis.
 function liveColorForId(id) {
   let h = 0;
   for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
-  // cores-de-dados: início — matiz calculado do token de cada pessoa
+  // cores-de-dados: início — matiz calculado do id de cada pessoa
   return `hsl(${h % 360}, 72%, 48%)`;
   // cores-de-dados: fim
 }
@@ -8346,12 +8366,12 @@ let _liveGeoErrShown = false;  // já avisei de falha de GPS (code 2/3) nesta se
 let _liveViewing = false;      // poll + render ligado
 let _liveSharing = false;      // transmissão da minha posição ligada
 let _liveBandOpacity = 0.7;    // opacidade dos pontos do rastro (slider em Pessoas ao vivo)
-// token -> { marker, trail, ticks, tickDots, acc, last, pts, mine, iconKey }
+// id público -> { marker, trail, ticks, tickDots, acc, last, pts, mine, iconKey }
 //   last = posição atual {id, name, lat, lng, ts, accuracy, heading}
 //   pts  = rastro local [[lat, lng, acc|null, ts], …] em ordem de ts
 //   (ts = instante do fix no relógio do SERVIDOR, em s)
 const _personMarkers = new Map();
-// Ajustes por pessoa (clique no dot abre um popup): { token: {color?, opacity?, hideHistory?} }.
+// Ajustes por pessoa (clique no dot abre um popup): { id público: {color?, opacity?, hideHistory?} }.
 // Persistido localmente, aplicado em upsertPersonMarker.
 const LIVE_OVERRIDES_KEY = 'phidro:livePersonOverrides';
 let _personOverrides = {};
@@ -8359,7 +8379,7 @@ try { _personOverrides = JSON.parse(localStorage.getItem(LIVE_OVERRIDES_KEY)) ||
 function saveLiveOverrides() {
   try { localStorage.setItem(LIVE_OVERRIDES_KEY, JSON.stringify(_personOverrides)); } catch {}
 }
-// Os ajustes-por-pessoa usam tokens efêmeros como chave; sem poda o mapa cresce
+// Os ajustes-por-pessoa usam o id público, efêmero, como chave; sem poda o mapa cresce
 // pra sempre no localStorage. `ts` é gravado quando o usuário mexe nos ajustes
 // de alguém (reapply abaixo). Entradas sem ts (legado) ganham carimbo agora; as
 // não-tocadas há mais de 30 dias são descartadas.
@@ -8368,7 +8388,8 @@ function pruneLiveOverrides() {
   const now = Date.now();
   let changed = false;
   for (const [token, ov] of Object.entries(_personOverrides)) {
-    if (!ov || typeof ov !== 'object') { delete _personOverrides[token]; changed = true; continue; }
+    // Até a v490 a chave era o token da outra pessoa: não guardar segredo alheio.
+    if (!ov || typeof ov !== 'object' || !/^[0-9a-f]{24}$/.test(token)) { delete _personOverrides[token]; changed = true; continue; }
     if (!Number.isFinite(ov.ts)) { ov.ts = now; changed = true; }
     else if (now - ov.ts > LIVE_OVERRIDE_TTL_MS) { delete _personOverrides[token]; changed = true; }
   }
@@ -8592,7 +8613,7 @@ function openLivePersonControls(token) {
   if (!e) return;
   const ov = _personOverrides[token] || (_personOverrides[token] = {});
   const p = e.last || {};
-  const mine = token === liveId();
+  const mine = token === livePid();
   const curColor = ov.color || (mine ? tokens.map.live.me : liveColorForId(token));
   const op = Number.isFinite(ov.opacity) ? Math.round(ov.opacity * 100) : 100;
   const showHist = ov.hideHistory !== true;
@@ -8720,7 +8741,10 @@ function flushLiveOutbox() {
     _liveOutbox = _liveOutbox.filter((f) => !sent.has(f));
     _livePostFails = 0;
     _livePostRetryAt = 0;
-    if (r.ok) { _liveLastOkMs = Date.now(); _liveStallWarned = false; }
+    if (r.ok) {
+      _liveLastOkMs = Date.now(); _liveStallWarned = false;
+      r.json().then((d) => setLivePid(d?.pid)).catch(() => {});
+    }
   }).catch(() => {
     _livePostFails++;
     _livePostRetryAt = Date.now() + Math.min(30000, 2000 * 2 ** Math.min(4, _livePostFails - 1));
@@ -8830,7 +8854,7 @@ function applyLiveResponse(data) {
   _liveSkewS = refNow - Date.now() / 1000;
   const full = legacy || !(Number(data.since) > 0);
   _liveCursor = legacy ? 0 : nowS;
-  const mine = liveId();
+  const mine = livePid();
   const seen = new Set();
   let others = 0;
   for (const p of data.positions) {

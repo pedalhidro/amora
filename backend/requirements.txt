@@ -14,7 +14,9 @@ google-cloud-storage>=2.18,<4
 # Renderiza a imagem OG (preview de WhatsApp/redes) das rotas salvas —
 # /route/<slug>/og.png. Import lazy e best-effort: sem Pillow o endpoint
 # devolve 404 e o card do link degrada pra texto.
-Pillow>=10,<12
+# Piso 12.3: abaixo dele o leitor de PSD (e outros) tem corrupção de memória
+# conhecida, e a arte do passeio é um upload sem login (ver _open_image).
+Pillow>=12.3,<13
 # Basemap "Morros e Águas" do card OG: lê o FGB de hidrografia por range
 # requests com bbox (mesmo arquivo que o cliente usa, via
 # storage.googleapis.com — a Cloudflare 403a user-agents não-browser).

@@ -35,7 +35,9 @@
 #   GCP_PROJECT        default: pedal-hidrografico
 #   GCP_REGION         default: southamerica-east1
 #   CLOUDRUN_SERVICE   default: phidro
-#   GCS_BUCKET         default: phidro-state
+#   GCS_BUCKET         default: phidro-state (mídia, público)
+#   GCS_STATE_BUCKET   o bucket privado do estado; sem a variável, vale o que o
+#                      serviço no ar usa (scripts/state-bucket.sh)
 #   CLOUDRUN_MEMORY    default: 1Gi (com 512Mi o catálogo em memória — ~390 MiB
 #                      com 9 mil mídias — estourava o limite e o serviço
 #                      reiniciava a cada ~30 s; 11/2026)
@@ -117,6 +119,11 @@ fi
 # shellcheck source=scripts/sync-guard.sh
 source "$REPO_ROOT/scripts/sync-guard.sh"
 
+# shellcheck source=scripts/state-bucket.sh
+source "$REPO_ROOT/scripts/state-bucket.sh"
+resolve_state_bucket
+echo "→ Estado:   gs://$STATE_BUCKET"
+
 GUARD_CONFLICTS=""
 # Push guardado de um arquivo de estado dual-writer: local → bucket.
 guarded_push() {
@@ -160,16 +167,19 @@ if gcloud storage buckets describe "gs://$BUCKET" --project="$PROJECT" >/dev/nul
 else
   echo "→ Criando bucket gs://$BUCKET em $REGION"
   # Sem --public-access-prevention: o default ("inherited" / disabled) já é o
-  # que queremos — a IAM binding allUsers:objectViewer abaixo depende disso.
+  # que queremos — a leitura pública abaixo depende disso.
   $DRY gcloud storage buckets create "gs://$BUCKET" \
     --location="$REGION" \
     --project="$PROJECT" \
     --uniform-bucket-level-access
 
+  # legacyObjectReader = baixar um objeto de que se sabe o nome. NÃO usar
+  # objectViewer: ele inclui LISTAR o bucket, com as versões antigas de tudo —
+  # foto apagada (com o GPS do original) e catálogo velho ficavam à mão.
   echo "→ Concedendo leitura pública (pra servir fotos via redirect)…"
   $DRY gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" \
     --member=allUsers \
-    --role=roles/storage.objectViewer \
+    --role=roles/storage.legacyObjectReader \
     --project="$PROJECT"
 fi
 
@@ -228,7 +238,7 @@ rm -f "$LIFECYCLE_FILE"
 echo "→ Sincronizando TTLs estáticos pro bucket…"
 for f in shapes.ttl ontology.ttl; do
   if [[ -f "$REPO_ROOT/web/data/$f" ]]; then
-    $DRY gcloud storage cp "$REPO_ROOT/web/data/$f" "gs://$BUCKET/data/$f" \
+    $DRY gcloud storage cp "$REPO_ROOT/web/data/$f" "gs://$STATE_BUCKET/data/$f" \
       --project="$PROJECT"
   else
     echo "  ⚠ $REPO_ROOT/web/data/$f não existe localmente — skip"
@@ -237,7 +247,7 @@ done
 if [[ "$PUSH_CATALOGS" == 1 ]]; then
   for f in tours.ttl identities.ttl; do
     if [[ -f "$REPO_ROOT/web/data/$f" ]]; then
-      guarded_push "$REPO_ROOT/web/data/$f" "gs://$BUCKET/data/$f"
+      guarded_push "$REPO_ROOT/web/data/$f" "gs://$STATE_BUCKET/data/$f"
     else
       echo "  ⚠ $REPO_ROOT/web/data/$f não existe localmente — skip"
     fi
@@ -256,7 +266,15 @@ if [[ "$DEPLOY_CODE" == 1 ]]; then
   # .env local (dev). O mesmo script serve os dois sem tocar o .env (que nunca
   # entra no build context nem no runner).
   RUN_ENV_VARS="STORAGE_BACKEND=gcs,GCS_BUCKET=$BUCKET"
-  if [[ ( -z "${RWGPS_API_KEY:-}" || -z "${RWGPS_AUTH_TOKEN:-}" ) && -f "$REPO_ROOT/.env" ]]; then
+  if [[ "$STATE_BUCKET" != "$BUCKET" ]]; then
+    RUN_ENV_VARS="$RUN_ENV_VARS,GCS_STATE_BUCKET=$STATE_BUCKET"
+  fi
+  if service_uses_secret RWGPS_API_KEY; then
+    # Já lidas do Secret Manager (scripts/harden-cloudrun.sh): o deploy não toca
+    # nelas. Trocar uma credencial = nova versão do segredo + novo deploy.
+    unset RWGPS_API_KEY RWGPS_AUTH_TOKEN
+    RWGPS_IN_SECRETS=1
+  elif [[ ( -z "${RWGPS_API_KEY:-}" || -z "${RWGPS_AUTH_TOKEN:-}" ) && -f "$REPO_ROOT/.env" ]]; then
     RWGPS_API_KEY="${RWGPS_API_KEY:-$(grep -E '^RWGPS_API_KEY=' "$REPO_ROOT/.env" | tail -1 | cut -d= -f2- | tr -d '"' | tr -d "'")}"
     RWGPS_AUTH_TOKEN="${RWGPS_AUTH_TOKEN:-$(grep -E '^RWGPS_AUTH_TOKEN=' "$REPO_ROOT/.env" | tail -1 | cut -d= -f2- | tr -d '"' | tr -d "'")}"
   fi
@@ -268,11 +286,15 @@ if [[ "$DEPLOY_CODE" == 1 ]]; then
       RUN_ENV_VARS="$RUN_ENV_VARS,RWGPS_API_KEY=$RWGPS_API_KEY,RWGPS_AUTH_TOKEN=$RWGPS_AUTH_TOKEN"
     fi
     echo "→ Credenciais RWGPS (ambiente/.env) serão injetadas no service."
+  elif [[ -n "${RWGPS_IN_SECRETS:-}" ]]; then
+    echo "→ Credenciais RWGPS: Secret Manager."
   else
     echo "  ⚠ RWGPS_API_KEY/RWGPS_AUTH_TOKEN ausentes (ambiente e .env) — sync de rotas privadas falhará."
   fi
 
   echo "→ Deploy do service $SERVICE (build pelo Cloud Build a partir de $REPO_ROOT/Dockerfile)…"
+  # --update-env-vars, e não --set-env-vars: o `set` apaga as que não cita — o
+  # bucket privado e os segredos ligados pelo harden-cloudrun.sh sumiriam.
   $DRY gcloud run deploy "$SERVICE" \
     --source="$REPO_ROOT" \
     --region="$REGION" \
@@ -284,7 +306,7 @@ if [[ "$DEPLOY_CODE" == 1 ]]; then
     --concurrency=80 \
     --max-instances="$MAX_INSTANCES" \
     --min-instances="$MIN_INSTANCES" \
-    --set-env-vars="$RUN_ENV_VARS"
+    --update-env-vars="$RUN_ENV_VARS"
 else
   echo "→ Pulando deploy de código (--state-only)."
 fi
@@ -296,7 +318,7 @@ fi
 # rode com a flag quando quiser espelhar o local pra cloud.
 if [[ "$SYNC_STATE" == 1 ]]; then
   echo ""
-  echo "→ Sincronizando estado mutável pra gs://$BUCKET"
+  echo "→ Sincronizando estado mutável pra gs://$STATE_BUCKET e a mídia pra gs://$BUCKET"
   [[ -n "$MIRROR_FLAG" ]] && echo "  (modo --mirror: deleta no bucket o que não existe local)"
 
   # --mirror nos rsync de photos/, clips/ e tour_assets/ abaixo apaga do
@@ -326,7 +348,7 @@ if [[ "$SYNC_STATE" == 1 ]]; then
 
   for f in images.ttl lists.ttl; do
     if [[ -f "$REPO_ROOT/web/data/$f" ]]; then
-      guarded_push "$REPO_ROOT/web/data/$f" "gs://$BUCKET/data/$f"
+      guarded_push "$REPO_ROOT/web/data/$f" "gs://$STATE_BUCKET/data/$f"
     else
       echo "  ⚠ web/data/$f não existe localmente — skip"
     fi
@@ -336,7 +358,7 @@ if [[ "$SYNC_STATE" == 1 ]]; then
   # upload de tour). Um rebuild local completo (build-routes.py) só chega na
   # cloud se empurrado aqui — mesma tensão dual-writer dos catálogos TTL.
   if [[ -f "$REPO_ROOT/web/routes.json" ]]; then
-    guarded_push "$REPO_ROOT/web/routes.json" "gs://$BUCKET/routes.json"
+    guarded_push "$REPO_ROOT/web/routes.json" "gs://$STATE_BUCKET/routes.json"
   else
     echo "  ⚠ web/routes.json não existe localmente — skip"
   fi

@@ -30,6 +30,7 @@ Variáveis de ambiente:
 """
 import base64
 import functools
+import hashlib
 import json
 import math
 import os
@@ -164,6 +165,38 @@ MAX_PER_UPLOAD = int(os.environ.get("MAX_UPLOAD_BYTES") or (256 * 1024 * 1024))
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = MAX_PER_UPLOAD
+
+
+# Só estes formatos são abertos pelo Pillow. Sem a lista, `Image.open` tenta
+# todos os leitores que ele tem (PSD, FITS, fontes…), e é neles que mora a maior
+# parte das falhas — e os uploads não têm login. O MPO (JPEG de iPhone com um 2º
+# quadro) entra pelo leitor de JPEG; pôr "MPO" aqui dá KeyError.
+_IMAGE_FORMATS = ("JPEG", "PNG", "WEBP", "GIF")
+_IMAGE_MAX_PIXELS = 80_000_000      # ~240 MB em RGB; a instância tem 1 GiB
+
+
+def _open_image(data):
+    """Bytes de fora → PIL.Image (preguiçosa: só o cabeçalho foi lido)."""
+    import io
+    from PIL import Image
+    im = Image.open(io.BytesIO(data), formats=_IMAGE_FORMATS)
+    if im.width * im.height > _IMAGE_MAX_PIXELS:
+        raise ValueError(f"imagem grande demais: {im.width}×{im.height}")
+    return im
+
+
+@app.after_request
+def _security_headers(resp):
+    """Só HTTPS, sem adivinhar tipo de arquivo, e nada de páginas do amora
+    dentro de outro site (as folhas do app são iframes da MESMA origem)."""
+    h = resp.headers
+    h.setdefault("Strict-Transport-Security", "max-age=31536000")
+    h.setdefault("X-Content-Type-Options", "nosniff")
+    h.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    if resp.mimetype == "text/html":
+        h.setdefault("X-Frame-Options", "SAMEORIGIN")
+        h.setdefault("Content-Security-Policy", "frame-ancestors 'self'")
+    return resp
 
 
 @app.before_request
@@ -377,6 +410,14 @@ def _valid_live_token(t):
         c in "0123456789abcdefABCDEF-" for c in t)
 
 
+def _live_public_id(token):
+    """O id com que a pessoa aparece pros OUTROS. O token é o segredo de quem
+    transmite: com ele se move, renomeia ou apaga a pessoa no mapa — por isso
+    nunca sai numa resposta. O hash é estável (a cor e os ajustes que cada um
+    faz por pessoa sobrevivem a um reinício) e não volta ao token."""
+    return hashlib.sha256(b"phidro-live:" + token.encode()).hexdigest()[:24]
+
+
 @app.after_request
 def _live_cors(resp):
     if request.path.startswith("/live-location"):  # cobre singular, /stop e plural
@@ -475,7 +516,8 @@ def post_live_location():
         if hdg is not None:
             head["heading"] = hdg
         _live_positions[token] = head
-    return jsonify(ok=True)
+    # `pid`: como quem transmite se reconhece no GET.
+    return jsonify(ok=True, pid=_live_public_id(token))
 
 
 @app.get("/live-locations")
@@ -489,7 +531,8 @@ def get_live_locations():
     as posições atuais de todo mundo + só os pontos de rastro RECEBIDOS depois
     do cursor, emagrecidos (_live_simplify), com instante absoluto; `t0` = o
     ponto mais antigo que o servidor ainda guarda (o cliente poda o que for
-    anterior). Quem sumiu da lista expirou ou parou. ~50× menos bytes por poll
+    anterior). `id` é o id PÚBLICO da pessoa (_live_public_id), nunca o token.
+    Quem sumiu da lista expirou ou parou. ~50× menos bytes por poll
     num pedal em grupo."""
     since = request.args.get("since")
     if since is not None:
@@ -520,7 +563,7 @@ def get_live_locations():
     out = []
     for t, p, t0, pts in snap:
         if since is None:
-            item = {"id": t, "name": p["name"], "lat": p["lat"], "lng": p["lng"],
+            item = {"id": _live_public_id(t), "name": p["name"], "lat": p["lat"], "lng": p["lng"],
                     "ts": p["ts"], "age": round(now - p["ts"], 1),
                     "trail": [[round(pt[0], 5), round(pt[1], 5),
                                (round(pt[3], 1) if len(pt) > 3 and pt[3] is not None else None),
@@ -531,7 +574,7 @@ def get_live_locations():
             if "heading" in p:
                 item["heading"] = p["heading"]
         else:
-            item = {"id": t, "name": p["name"], "lat": round(p["lat"], 6),
+            item = {"id": _live_public_id(t), "name": p["name"], "lat": round(p["lat"], 6),
                     "lng": round(p["lng"], 6), "ts": round(p["ts"], 1),
                     "age": round(now - p["ts"], 1),
                     "t0": round(t0, 1) if t0 is not None else None,
@@ -3091,7 +3134,7 @@ def _render_media_og(parts):
     W, H = _MEDIA_OG_W, _MEDIA_OG_H
 
     def load(data):
-        im = Image.open(io.BytesIO(data))
+        im = _open_image(data)
         im.draft("RGB", (W, W))   # JPEG: decodifica já reduzido (DCT scaling)
         return im.convert("RGB")
 
@@ -3480,7 +3523,7 @@ def _render_art_variants(data):
     import io
     from PIL import Image, ImageCms, ImageOps
     with _art_render_sem:
-        im = Image.open(io.BytesIO(data))
+        im = _open_image(data)
         # MPO (JPEG de iPhone com o mapa de profundidade/ganho como 2º quadro)
         # conta como "animado" pro Pillow, mas é foto parada: vale o 1º quadro.
         if getattr(im, "is_animated", False) and im.format != "MPO":
@@ -3675,8 +3718,7 @@ def _art_web_dims(img_url):
             if not known:
                 data = STORE.read_bytes(_art_variant_key(dir_, "web"))
                 if data:
-                    from PIL import Image
-                    size = Image.open(io.BytesIO(data)).size   # só o cabeçalho
+                    size = _open_image(data).size   # só o cabeçalho
                     with _art_meta_lock:
                         _art_dims.setdefault(dir_, {})["web"] = size
             with _art_meta_lock:
@@ -4277,8 +4319,7 @@ def _parse_route_preview(p):
         return None
     try:
         import io
-        from PIL import Image
-        img = Image.open(io.BytesIO(base64.b64decode(data[len(prefix):], validate=True)))
+        img = _open_image(base64.b64decode(data[len(prefix):], validate=True))
         # O tamanho sai do cabeçalho, ANTES de decodificar os pixels.
         if img.format != "JPEG" or img.size != (_ROUTE_OG_W, _ROUTE_OG_H):
             return None
@@ -4320,7 +4361,7 @@ def _render_route_og(entry, background=None):
     corners = _preview_corners(preview) if isinstance(preview, dict) else None
     if corners:
         try:
-            img = Image.open(io.BytesIO(background)).convert("RGB").resize((w, h), Image.LANCZOS)
+            img = _open_image(background).convert("RGB").resize((w, h), Image.LANCZOS)
             (x0, y0), (xr, yr), (xb, yb) = (_merc_xy(*c) for c in corners)
             # p = canto + u·(borda de cima) + v·(borda esquerda)
             ux, uy, vx, vy = xr - x0, yr - y0, xb - x0, yb - y0
