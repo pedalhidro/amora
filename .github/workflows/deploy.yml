@@ -105,6 +105,9 @@ jobs:
           # sobre o .env, que não existe no runner).
           RWGPS_API_KEY: ${{ secrets.RWGPS_API_KEY }}
           RWGPS_AUTH_TOKEN: ${{ secrets.RWGPS_AUTH_TOKEN }}
+          # Garmin LiveTrack: "Apelido=perfil;…". Segredo só pra não sair no log
+          # público do Actions; sem ele, a leitura fica desligada.
+          AMORA_LIVETRACK: ${{ secrets.AMORA_LIVETRACK }}
         # --no-catalog-push: NÃO empurra tours.ttl/identities.ttl (dual-writer;
         # o bucket é vigente). Deploy de código + sync de shapes/ontology só.
         run: bash scripts/deploy-cloudrun.sh --no-catalog-push

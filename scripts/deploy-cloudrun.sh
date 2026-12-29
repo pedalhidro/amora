@@ -272,6 +272,20 @@ if [[ "$DEPLOY_CODE" == 1 ]]; then
     echo "  ⚠ RWGPS_API_KEY/RWGPS_AUTH_TOKEN ausentes (ambiente e .env) — sync de rotas privadas falhará."
   fi
 
+  # Quem aparece no mapa pelo Garmin LiveTrack (backend/livetrack.py). Vazio =
+  # desligado. A vírgula separa variáveis no --set-env-vars: vira ";".
+  if [[ -z "${AMORA_LIVETRACK:-}" && -f "$REPO_ROOT/.env" ]]; then
+    AMORA_LIVETRACK="$(grep -E '^AMORA_LIVETRACK=' "$REPO_ROOT/.env" | tail -1 | cut -d= -f2- | tr -d '"' | tr -d "'" || true)"
+  fi
+  if [[ -n "${AMORA_LIVETRACK:-}" ]]; then
+    if [[ -n "$DRY" ]]; then
+      RUN_ENV_VARS="$RUN_ENV_VARS,AMORA_LIVETRACK=***"
+    else
+      RUN_ENV_VARS="$RUN_ENV_VARS,AMORA_LIVETRACK=${AMORA_LIVETRACK//,/;}"
+    fi
+    echo "→ Garmin LiveTrack ligado (AMORA_LIVETRACK)."
+  fi
+
   echo "→ Deploy do service $SERVICE (build pelo Cloud Build a partir de $REPO_ROOT/Dockerfile)…"
   $DRY gcloud run deploy "$SERVICE" \
     --source="$REPO_ROOT" \

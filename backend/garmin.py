@@ -416,6 +416,7 @@ def register(app, m):
         aparelho calcula distância e rumo — a posição dele só sobe se a
         pessoa ligou a transmissão (POST /live-location)."""
         own = str((request.get_json(silent=True) or {}).get("id") or "")
+        m._livetrack.refresh()
         with m._live_positions_lock:
             now = m._live_now()
             m._prune_live(now)

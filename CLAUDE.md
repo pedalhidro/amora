@@ -1010,6 +1010,17 @@ Key flows:
   `L.Control.Locate.LocateControl` (o `L.Control.Locate` é só o namespace) e
   SEMPRE sobrescreve `onLocationError` / `onLocationOutsideMapBounds` — os
   defaults da lib chamam `alert()`, que no iPhone travava o app num túnel.
+- **Garmin LiveTrack → Pessoas ao vivo (v491).** `backend/livetrack.py` lê a
+  página pública `live.garmin.com/<perfil>` de quem está em `AMORA_LIVETRACK`
+  (`"Apelido=perfil;…"`; vazio = desligado) e grava em `_live_positions` por
+  `_live_store`, o mesmo caminho do POST. É HTML do Garmin, sem API: pode parar
+  de funcionar sem aviso (o log diz `[livetrack] leitura falhou`). Regras: a
+  lista é do servidor, nunca um campo aberto no site (sem login, qualquer um
+  poria outra pessoa no mapa); não imitar a API JSON da página, que recusa
+  terceiros; 401/403/429 = uma hora sem tentar; só busca dentro de um pedido de
+  leitura (`refresh()`, 30 s em pedal, 120 s sem); nome completo, batimentos e
+  link da sessão nunca saem do módulo nem vão pro log.
+  `python3 test/test_livetrack.py` (sem rede).
 - **Tour CRUD & Censo.** `POST /upload-tour` accepts a TTL fragment
   describing exactly one `phd:tour_<id> a ph:Tour` (plus any new
   `phd:pessoa*` / `phd:assoc_*` declarations it references) and upserts
