@@ -178,10 +178,16 @@ cópia tinha, mais a hora e a coordenada do EXIF. A ordem de ingestão deixa de
 importar: zap primeiro e original depois dá no mesmo que o contrário. Só fotos
 (vídeo duplicado fica como duplicata). `--sem-substituir` desliga.
 
-Antes de rodar a fase 2, resolva a autoria: `scripts/whatsapp-slug-map.json`
+Antes de rodar a fase 2, resolva a autoria: `.sync-state/whatsapp-slug-map.json`
 (gerado por `--slug-map`) tem 19 slugs que já resolvem pra uma pessoa e ~130
 que precisam de revisão humana — incluindo quase-homônimos que são a mesma
-pessoa com um typo (`fabiotarantes`/`fabioarantes`).
+pessoa com um typo. Ele fica fora do git: o repo é público, e o arquivo liga
+apelido do grupo a nome de gente. Até 12/2026 morava em `scripts/`; pra
+recuperar a versão revisada daquela época:
+
+```sh
+git show "$(git log -1 --format=%h --diff-filter=D -- scripts/whatsapp-slug-map.json)^:scripts/whatsapp-slug-map.json" > .sync-state/whatsapp-slug-map.json
+```
 
 ## O retrato de hoje (2026-07-12)
 

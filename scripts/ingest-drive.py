@@ -746,9 +746,12 @@ class Item:
 def mapa_pessoas() -> dict[str, str]:
     """slug do acervo → IRI da pessoa, do whatsapp-slug-map.json (gerado pelo
     audit-captura --slug-map e revisado a mão). Só entram os já resolvidos: slug
-    sem pessoa ingere assim mesmo, sem prov:wasAttributedTo."""
-    f = REPO / "scripts" / "whatsapp-slug-map.json"
+    sem pessoa ingere assim mesmo, sem prov:wasAttributedTo. O arquivo fica em
+    `.sync-state/`, fora do git: o repo é público e ele liga apelido do grupo a
+    nome de gente."""
+    f = L.STATE_DIR / "whatsapp-slug-map.json"
     if not f.exists():
+        print(f"⚠ sem {f}: ninguém vai ganhar autoria (ver docs/CAPTURA.md)", file=sys.stderr)
         return {}
     d = json.loads(f.read_text(encoding="utf-8"))
     out = {}
@@ -1018,7 +1021,7 @@ def main() -> None:
     faltando = sorted({it.slug_bruto for it in sem_pessoa if it.slug_bruto})
     if faltando:
         print(f"\n  slugs sem pessoa: {', '.join(faltando[:12])}")
-        print("  → preencha 'pessoa' em scripts/whatsapp-slug-map.json e rode de novo")
+        print("  → preencha 'pessoa' em .sync-state/whatsapp-slug-map.json e rode de novo")
 
     if not a.apply:
         print("\n(--dry-run é o default: nada foi enviado. Use --apply.)")

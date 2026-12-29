@@ -516,8 +516,8 @@ def emitir_mapa_slugs(pastas, g, destino: Path) -> None:
         else:
             pendentes[slug] = {"arquivos": n, "pessoa": None, "nome": ""}
 
-    # Agrupa quase-homônimos: 'fabiotarantes'/'fabioarantes' são a mesma
-    # pessoa com um typo, e nenhum algoritmo deveria decidir isso sozinho.
+    # Agrupa quase-homônimos: dois slugs a uma letra um do outro costumam ser a
+    # mesma pessoa com um typo, e nenhum algoritmo deveria decidir isso sozinho.
     #
     # Nada de "um contém o outro": slugs de uma letra existem no acervo
     # ('r', 'b', 'n' — apelidos curtos de verdade, com arquivos de verdade) e
@@ -842,7 +842,7 @@ def main() -> None:
     ap.add_argument("--markdown", type=Path, help="grava a tabela completa")
     ap.add_argument("--json", type=Path, help="grava os dados crus")
     ap.add_argument("--slug-map", action="store_true",
-                    help="emite scripts/whatsapp-slug-map.json pra revisão humana")
+                    help="emite .sync-state/whatsapp-slug-map.json pra revisão humana")
     ap.add_argument("--sync", action="store_true",
                     help="grava no catálogo os passes de coleta que faltam")
     ap.add_argument("--dry-run", action="store_true", help="com --sync: só mostra")
@@ -863,7 +863,10 @@ def main() -> None:
     if a.slug_map:
         if not pastas:
             sys.exit("--slug-map precisa do acervo")
-        emitir_mapa_slugs(pastas, g, REPO / "scripts" / "whatsapp-slug-map.json")
+        # Fora do git (o repo é público): a mesma pasta do media_ledger.py.
+        estado = Path(os.environ.get("PHIDRO_SYNC_STATE") or REPO / ".sync-state")
+        estado.mkdir(parents=True, exist_ok=True)
+        emitir_mapa_slugs(pastas, g, estado / "whatsapp-slug-map.json")
         return
 
     if a.sync:

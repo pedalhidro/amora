@@ -751,7 +751,7 @@ def main() -> None:
     faltando = sorted({it.slug_bruto for it in sem_pessoa if it.slug_bruto})
     if faltando:
         print(f"\n  slugs sem pessoa: {', '.join(faltando[:15])}{'…' if len(faltando) > 15 else ''}")
-        print("  → preencha 'pessoa' em scripts/whatsapp-slug-map.json; um patch posterior atribui")
+        print("  → preencha 'pessoa' em .sync-state/whatsapp-slug-map.json; um patch posterior atribui")
     if not a.apply:
         print("\n(--dry-run é o default: nada foi enviado. Use --apply.)")
 
