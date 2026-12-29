@@ -1093,6 +1093,16 @@ Key flows:
   memória e agentes precisam do resto); `loadAllGraphs` troca a URL no
   cliente, e o SW trata `images-geo.ttl` como network-first. Um kit local
   exportado carrega a fatia geo (o que o mapa mostra).
+- **A fatia do mapa não espera o catálogo ser parseado (`backend/ttl_slice.py`,
+  12/2026).** O `images-geo.ttl` é CORTADO DO TEXTO do `images.ttl` (os blocos que
+  o rdflib escreve, um por sujeito), ~0,2 s, sem rdflib; é também a 1ª coisa do
+  `_warm_caches`. Saía do grafo, e num servidor recém-ligado (min-instances 0) o
+  mapa ficava ~14 s sem fotos, com todo o resto pronto em 1 s. Texto fora da forma
+  do rdflib (editado à mão, nó em branco com rótulo) → `NotPlain` → o caminho do
+  snapshot, lento e certo. Mudou a regra do que entra na fatia? São três lugares:
+  `slice_media_text`, `_images_geo_from_blocks` e `_images_geo_from_snapshot`;
+  `python3 test/test_ttl_slice.py [images.ttl]` compara o texto com o grafo. Nada
+  no caminho do boot do mapa pode passar por `_load_catalog()`.
 - **Backend endpoint summary.** Static: `GET /` (deep links `?tour=<id>`
   — slug8, slug legível ou id numérico legado — 303am pra URL canônica
   `/passeio/<slug legível ou slug8>`; id desconhecido degrada pro index

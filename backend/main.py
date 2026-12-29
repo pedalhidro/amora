@@ -46,6 +46,7 @@ from flask import Flask, Response, abort, jsonify, redirect, request, send_from_
 
 import creditos
 import mdhtml
+import ttl_slice
 from storage import make_store_from_env
 
 # ── Caminhos ─────────────────────────────────────────────────────────────
@@ -3213,14 +3214,18 @@ def media_page(local):
 # mesmo padrão do _tours_graph), refeita depois de cada commit. A galeria,
 # o censo, pessoas.html e memoria.html seguem no images.ttl completo.
 #
-# Depois da 1ª gravação do processo a fatia é MONTADA DOS BLOCOS de texto do
-# images.ttl (`_images_geo_from_blocks`: escolhe os sujeitos e junta os blocos
-# deles, dezenas de ms); antes dela — e sempre que os blocos não existem — sai
-# do snapshot, copiando as triples pra um grafo e serializando (~5 s com o
-# acervo de 12/2026, e era isso a cada foto enviada). As duas dão as mesmas
-# triples; só os prefixos do cabeçalho diferem.
+# Três caminhos, na ordem em que são tentados; dão as mesmas triples, só os
+# prefixos do cabeçalho diferem:
+#   1. `_images_geo_from_blocks` — depois da 1ª gravação do processo, os blocos
+#      de texto já existem em memória: escolhe os sujeitos e junta (dezenas de ms);
+#   2. `_images_geo_from_text` — servidor recém-ligado: corta os blocos do próprio
+#      texto do images.ttl, sem parsear nada (~0,2 s; ttl_slice.py);
+#   3. `_images_geo_from_snapshot` — arquivo que não tem a forma do rdflib: copia
+#      as triples pra um grafo e serializa. Num servidor recém-ligado isso espera
+#      o parse de tudo (14 s em 12/2026): era o mapa sem fotos da 1ª visita.
 _images_geo_cache = {"digest": None, "text": None, "src": None}
 _images_geo_lock = threading.Lock()
+_images_geo_build_lock = threading.Lock()   # o aquecimento e o 1º pedido não fazem a conta em dobro
 
 
 def _images_geo_text():
@@ -3229,27 +3234,51 @@ def _images_geo_text():
     with _images_geo_lock:
         if _images_geo_cache["src"] is full:      # o mesmo texto: nem o digest de 7 MB
             return _images_geo_cache["text"]
-    digest = hashlib.sha1(full.encode("utf-8")).hexdigest()
-    with _images_geo_lock:
-        if _images_geo_cache["digest"] == digest:
-            _images_geo_cache["src"] = full
-            return _images_geo_cache["text"]
-    got = _images_geo_from_blocks()
-    if got is None:
-        text = _images_geo_from_snapshot()
-    else:
-        src, text = got
-        if src is not full:                       # houve um commit no meio do caminho
-            full = src or ""
-            digest = hashlib.sha1(full.encode("utf-8")).hexdigest()
-    with _images_geo_lock:
-        _images_geo_cache.update(digest=digest, text=text, src=full)
-    return text
+    with _images_geo_build_lock:
+        digest = hashlib.sha1(full.encode("utf-8")).hexdigest()
+        with _images_geo_lock:
+            if _images_geo_cache["digest"] == digest:
+                _images_geo_cache["src"] = full
+                return _images_geo_cache["text"]
+        got = _images_geo_from_blocks()
+        if got is None:
+            text = _images_geo_from_text(full)
+            if text is None:
+                text = _images_geo_from_snapshot()
+        else:
+            src, text = got
+            if src is not full:                   # houve um commit no meio do caminho
+                full = src or ""
+                digest = hashlib.sha1(full.encode("utf-8")).hexdigest()
+        with _images_geo_lock:
+            _images_geo_cache.update(digest=digest, text=text, src=full)
+        return text
+
+
+def _images_geo_license_iri():
+    return f"{PUBLIC_BASE_URL or 'https://amora.pedalhidrografi.co'}/data/images.ttl"
 
 
 def _images_geo_license_subject():
     from rdflib import URIRef
-    return URIRef(f"{PUBLIC_BASE_URL or 'https://amora.pedalhidrografi.co'}/data/images.ttl")
+    return URIRef(_images_geo_license_iri())
+
+
+def _images_geo_from_text(full):
+    """A fatia cortada do texto `full` do images.ttl, sem parsear — ou None se ele
+    não tem a forma que o rdflib escreve (aí vale o caminho do snapshot)."""
+    if not full.strip():
+        return ""
+    try:
+        return ttl_slice.slice_media_text(
+            full, types={PH_NS + "StillImage", PH_NS + "MotionImage"},
+            geo_type=PH_NS + "GeoreferencedImage",
+            geo_predicate=SCHEMA_NS + "locationCreated",
+            generated="http://www.w3.org/ns/prov#generated",
+            extra={_images_geo_license_iri()})
+    except ttl_slice.NotPlain as e:
+        print(f"[images-geo] corte do texto não serve ({e}); usando o grafo")
+        return None
 
 
 def _images_geo_from_blocks():
@@ -7949,6 +7978,7 @@ def _warm_caches():
     import time as _time
     t0 = _time.monotonic()
     try:
+        _images_geo_text()        # primeiro: é o que o mapa de quem acordou o servidor espera
         _load_validator()
         _load_catalog()
         _media_index(wait=True)   # o resumo que a home e os passeios consultam

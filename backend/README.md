@@ -21,7 +21,8 @@ A lista completa de rotas está em `../web/openapi.json` (leitura) e na seção
 "Backend endpoint summary" do `../CLAUDE.md` (tudo, inclusive mutações).
 
 Arquivos: `main.py`, `storage.py`, `rwgps.py`, `mdhtml.py`, `catalog_inc.py`
-(gravação incremental do catálogo), `requirements.txt`,
+(gravação incremental do catálogo), `ttl_slice.py` (a fatia do mapa, cortada do
+texto do catálogo), `requirements.txt`,
 `phidro.plist` (launchd, macOS).
 
 ## O estado vive em `web/` (local) ou no bucket GCS (Cloud Run)
