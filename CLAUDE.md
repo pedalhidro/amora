@@ -866,7 +866,9 @@ Key flows:
   collapsible `<details>` sections, and a layer that is in no group does not
   appear (a boot-time `console.error` catches it). Groups are presentation
   only — stacking is still `layerOrder`; "↕ Ordenar camadas" swaps the groups
-  for the flat stack with the ▲/▼ arrows, moving the SAME row nodes. Since
+  for the flat stack, moving the SAME row nodes: ▲/▼ arrows, or hold and drag
+  (v500, `setupLayerDrag`: touch events, transforms only while dragging, the
+  order is saved on drop; the `.layer-grip` handle skips the hold). Since
   v451 the panel opens CLOSED for whoever has no saved choice, starts with
   four **scenes** (see "Interface v451" in Conventions), shows the opacity
   slider only on the row being adjusted, and each row's extra actions

@@ -144,6 +144,10 @@
       "name": "chevron-down",
       "description": "Empilhar abaixo."
     },
+    "grip": {
+      "name": "grip-vertical",
+      "description": "Arrastar pra mudar de lugar."
+    },
     "sort": {
       "name": "arrows-sort",
       "description": "Ordenar camadas."

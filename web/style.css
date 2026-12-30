@@ -2142,7 +2142,8 @@ body.trace-preview .tp-label { display: none !important; }
 .layer-row {
   display: grid;
   /* [rótulo] [opacidade] [⋯] — e o slider, numa 2ª linha, só na camada que a
-     pessoa está ajustando (.is-adjusting). No modo Ordenar: [▲▼] [rótulo]. */
+     pessoa está ajustando (.is-adjusting). No modo Ordenar: [▲▼] [rótulo]
+     [alça]. */
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 2px 6px;
@@ -2152,11 +2153,40 @@ body.trace-preview .tp-label { display: none !important; }
 .layer-row > label { grid-column: 1; }
 .layer-row > .opacity-value { grid-column: 2; }
 .layer-row > .layer-more { grid-column: 3; }
-.layer-panel.is-ordering .layer-row { grid-template-columns: auto minmax(0, 1fr); }
+.layer-panel.is-ordering .layer-row { grid-template-columns: auto minmax(0, 1fr) auto; }
 .layer-panel.is-ordering .layer-row > label { grid-column: 2; }
 .layer-panel.is-ordering .layer-row > .opacity-value,
 .layer-panel.is-ordering .layer-row > .layer-more,
 .layer-panel.is-ordering .layer-row > .opacity-slider { display: none; }
+/* Segurar e arrastar (setupLayerDrag). A alça começa o arraste sem esperar, por
+   isso o toque nela não pode virar rolagem; no resto da linha, sim. */
+.layer-stack-hint { margin: 0 0 6px; font-size: var(--ui-text-small); color: var(--ui-content-muted); }
+.layer-grip { display: none; }
+.layer-panel.is-ordering .layer-grip {
+  grid-column: 3;
+  display: flex; align-items: center; justify-content: center;
+  width: 24px; height: 22px;
+  color: var(--ui-content-muted);
+  touch-action: none;
+}
+.layer-grip .icon { width: 16px; height: 16px; }
+.layer-panel.is-ordering .layer-stack .layer-row {
+  cursor: grab;
+  user-select: none; -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.layer-stack.is-dragging .layer-row { transition: transform var(--ui-motion-fast) var(--ui-motion-ease); }
+.layer-stack.is-dragging .layer-row,
+.layer-stack.is-dragging .layer-row label { cursor: grabbing; }
+.layer-stack.is-dragging .layer-row.is-lifted {
+  position: relative;
+  z-index: var(--ui-layer-inner-front);
+  transition: none;
+  background: var(--ui-surface-panel);
+  border-radius: var(--ui-radius-small);
+  box-shadow: var(--ui-shadow-elevated);
+}
+.layer-row.is-lifted .layer-grip { color: var(--ui-accent-default); }
 /* Botões antigos da linha: as setas ▲▼ só no modo Ordenar; as ações (funil,
    lista, animação, configurar…) ficam no DOM mas escondidas — o menu ⋯ as
    dispara e é delas o estado (aria-pressed) que o app lê. */
@@ -2358,6 +2388,8 @@ body.trace-preview .tp-label { display: none !important; }
   .layer-btns button { width: 40px; height: 40px; font-size: 17px; border-radius: 8px; }
   .layer-btns .icon { width: 20px; height: 20px; }
   .layer-panel.is-ordering .layer-btns { grid-template-columns: repeat(2, 40px); grid-auto-rows: 40px; gap: 4px; }
+  .layer-panel.is-ordering .layer-grip { width: 44px; height: 44px; }
+  .layer-grip .icon { width: 20px; height: 20px; }
   .layer-order-toggle { margin-top: 8px; color: var(--ui-content-primary); }
   .layer-order-toggle,
   .layer-order-reset-inline { min-height: 44px; font-size: 13px; border-radius: 8px; }
