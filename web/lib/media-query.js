@@ -179,7 +179,7 @@
   // sujeitos de cada rdf:type, na ordem do documento. O N3.Store continua
   // sendo o que a consulta SPARQL (Avançado, filtro do mapa) precisa.
   var RECORD_PREDICATES = [
-    NS.dcterms + 'title', NS.dcterms + 'date',
+    NS.dcterms + 'title', NS.dcterms + 'date', NS.schema + 'identifier',
     NS.ph + 'energyEstimate', NS.ph + 'inSeriesEdition', NS.ph + 'inEventSeries',
     NS.ph + 'sequenceInSeries', NS.ph + 'capturedDuring', NS.ph + 'estimatedCaptureTime',
     NS.ph + 'video360p', NS.ph + 'video720p', NS.ph + 'audio',
@@ -284,6 +284,7 @@
       tours[t] = {
         title: obj1(t, NS.dcterms + 'title') || short(t),
         date: (obj1(t, NS.dcterms + 'date') || '').slice(0, 10),
+        slug: obj1(t, NS.schema + 'identifier'),   // legível (/passeio/<slug>), ou null
         energyKj: numOr(obj1(t, NS.ph + 'energyEstimate')),
         code: null,
         seriesIris: [],   // as séries de que o passeio é edição (faceta Série)

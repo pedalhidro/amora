@@ -853,10 +853,14 @@ async function transcodeClip(blob, startSec, endSec, { want720 = true, want360 =
 // (VideoDecoder/VideoEncoder/AudioEncoder, nos codecs de hardware) o mesmo
 // recorte sai em poucos segundos. Demux/decode/encode/mux ficam com a
 // mediabunny (vendorada em lib/mediabunny.min.mjs, MPL-2.0, carregada sob
-// demanda). Só entra quando o navegador ENCODA VP9 ou VP8 + opus — é o que o
-// WebM (que o catálogo e o mapa esperam) exige; o Safari só encoda H.264 e
-// cai pro MediaRecorder. Qualquer falha aqui cai pro passe único acima, e
-// dele pro sequencial — a cadeia mora em processClip.
+// demanda). Dois formatos de saída:
+//   WebM (VP9 ou VP8 + opus) — Chrome, Edge, Firefox;
+//   MP4 (H.264 + AAC) — WebKit (iPhone, iPad, Safari), que tem o encoder H.264
+//     de hardware desde o iOS 16.4 mas só ganhou AudioEncoder no 26. O áudio
+//     então NÃO passa por encoder: os pacotes AAC que a câmera gravou são
+//     COPIADOS. Não toca mídia nenhuma, logo não pede toque.
+// Qualquer falha aqui cai pro passe único acima, e dele pro sequencial — a
+// cadeia mora em processClip.
 let _mediabunnyPromise = null;
 function loadMediabunny() {
   if (!_mediabunnyPromise) _mediabunnyPromise = import('./mediabunny.min.mjs');
@@ -865,13 +869,20 @@ function loadMediabunny() {
 // Debug: `?slow=1` força o caminho MediaRecorder (pra comparar/reproduzir).
 const FORCE_SLOW_TRANSCODE = new URLSearchParams(location.search).has('slow');
 let _fastProbe = null;
-// Resolve o codec de vídeo do caminho rápido ('vp9' | 'vp8') ou false.
+// Resolve o codec de vídeo do caminho rápido ('avc' | 'vp9' | 'vp8') ou false.
 function fastTranscodeCodec() {
   if (_fastProbe) return _fastProbe;
   _fastProbe = (async () => {
     if (FORCE_SLOW_TRANSCODE) return false;
-    if (typeof VideoEncoder === 'undefined' || typeof VideoDecoder === 'undefined' || typeof AudioEncoder === 'undefined') return false;
+    if (typeof VideoEncoder === 'undefined' || typeof VideoDecoder === 'undefined') return false;
     const mb = await loadMediabunny();
+    // `?mp4=1` num navegador sem encoder H.264 (Chromium de teste): VP9 em MP4,
+    // pra exercitar o mesmo caminho (mux + cópia do AAC).
+    if (MEDIA_NEEDS_GESTURE || FORCE_MP4_RECORDING) {
+      if (await mb.canEncodeVideo('avc', { width: 640, height: 360 })) return 'avc';
+      if (FORCE_MP4_RECORDING) return 'vp9';
+    }
+    if (typeof AudioEncoder === 'undefined') return false;
     const [vp9, vp8, opus] = await Promise.all([
       mb.canEncodeVideo('vp9', { width: 1280, height: 720 }),
       mb.canEncodeVideo('vp8', { width: 1280, height: 720 }),
@@ -900,16 +911,40 @@ function canvasToJpeg(canvas) {
   }
   return new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.8));
 }
+// Áudio AAC em silêncio com `sec` segundos, sem AudioEncoder: o mesmo pacote
+// (AAC-LC mono 44,1 kHz, 1024 amostras mudas) repetido. Pro vídeo que não tem
+// trilha nenhuma — time-lapse, gravação de tela —, já que ph:audio é obrigatório.
+async function silentAac(mb, sec) {
+  const rate = 44100, dur = 1024 / rate, n = Math.max(1, Math.ceil(sec / dur));
+  const frame = new Uint8Array([0x00, 0xc8, 0x00, 0x80, 0x23, 0x80]);
+  const output = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new mb.BufferTarget() });
+  const src = new mb.EncodedAudioPacketSource('aac');
+  output.addAudioTrack(src);
+  await output.start();
+  const meta = { decoderConfig: { codec: 'mp4a.40.2', numberOfChannels: 1, sampleRate: rate,
+    description: new Uint8Array([0x12, 0x08]) } };
+  for (let i = 0; i < n; i++) await src.add(new mb.EncodedPacket(frame, 'key', i * dur, dur), i ? undefined : meta);
+  await output.finalize();
+  return new Blob([output.target.buffer], { type: 'audio/mp4' });
+}
 async function transcodeClipFast(file, startSec, endSec, { want720 = true, want360 = true, onProgress, signal } = {}) {
   const vcodec = await fastTranscodeCodec();
   if (!vcodec) throw new Error('WebCodecs indisponível');
   const mb = await loadMediabunny();
   const input = new mb.Input({ source: new mb.BlobSource(file), formats: mb.ALL_FORMATS });
-  const [vtrack, atrack] = await Promise.all([input.getPrimaryVideoTrack(), input.getPrimaryAudioTrack()]);
-  if (!atrack) throw new Error('sem trilha de áudio');   // ph:audio é obrigatório
+  const mp4 = vcodec === 'avc' || FORCE_MP4_RECORDING;
+  let [vtrack, atrack] = await Promise.all([input.getPrimaryVideoTrack(), input.getPrimaryAudioTrack()]);
+  // MP4: a trilha AAC é a que dá pra copiar (o iPhone com áudio espacial grava
+  // uma segunda, em APAC, que os outros navegadores não tocam).
+  let copyAudio = false;
+  if (mp4 && atrack) {
+    const aac = atrack.codec === 'aac' ? atrack : (await input.getAudioTracks()).find((t) => t.codec === 'aac');
+    if (aac) { atrack = aac; copyAudio = true; }
+  }
+  if (!atrack && !mp4) throw new Error('sem trilha de áudio');   // ph:audio é obrigatório
   const wantVideo = want720 || want360;
   if (wantVideo && !vtrack) throw new Error('sem trilha de vídeo');
-  if (!(await atrack.canDecode())) throw new Error(`áudio (${atrack.codec}): decoder indisponível`);
+  if (atrack && !copyAudio && !(await atrack.canDecode())) throw new Error(`áudio (${atrack.codec}): decoder indisponível`);
   if (wantVideo && !(await vtrack.canDecode())) throw new Error(`vídeo (${vtrack.codec}): decoder indisponível`);
   const throwIfAborted = () => { if (signal?.aborted) throw abortError(); };
   throwIfAborted();
@@ -923,17 +958,30 @@ async function transcodeClipFast(file, startSec, endSec, { want720 = true, want3
     for (const [k, f] of Object.entries(prog)) acc += f * weights[k];
     onProgress(Math.min(1, acc / wsum));
   };
-  const run = async (key, shortSide) => {
+  // `from`: um MP4 que este mesmo passe já gerou, no lugar do original.
+  const run = async (key, shortSide, from = null) => {
     throwIfAborted();
-    const output = new mb.Output({ format: new mb.WebMOutputFormat(), target: new mb.BufferTarget() });
+    if (!shortSide && !atrack) return silentAac(mb, endSec - startSec);
+    const src = from ? new mb.Input({ source: new mb.BlobSource(from), formats: mb.ALL_FORMATS }) : input;
+    const output = new mb.Output({
+      // faststart: o moov no começo — toca enquanto baixa.
+      format: mp4 ? new mb.Mp4OutputFormat({ fastStart: 'in-memory' }) : new mb.WebMOutputFormat(),
+      target: new mb.BufferTarget(),
+    });
+    const audio = copyAudio ? {}
+      : { codec: mp4 ? 'aac' : 'opus', bitrate: shortSide ? 128_000 : 192_000, forceTranscode: true };
     const video = shortSide
       ? { codec: vcodec, ...outputDims(iw, ih, shortSide), fit: 'contain', bitrate: VIDEO_BITRATE[shortSide],
-          frameRate: 30, forceTranscode: true }
+          frameRate: 30, forceTranscode: true, ...(mp4 ? { allowRotationMetadata: false } : {}) }
       : { discard: true };
     const conv = await mb.Conversion.init({
-      input, output, trim: { start: startSec, end: endSec }, showWarnings: false, copy: false,
+      input: src, output, showWarnings: false,
+      ...(from ? {} : { trim: { start: startSec, end: endSec } }),
+      // Cópia do AAC: o 1º pacote começa um tico antes do corte (priming, ou o
+      // meio de um pacote de ~21 ms) — a tolerância desloca em vez de recusar.
+      copy: copyAudio ? { mode: 'preferred', shiftTolerance: 0.1 } : false,
       video,
-      audio: { codec: 'opus', bitrate: shortSide ? 128_000 : 192_000, forceTranscode: true },
+      audio: (t) => (from || t.id === atrack?.id ? audio : { discard: true }),
     });
     if (!conv.isValid) {
       throw new Error(`conversão inválida (${key}): ` + conv.discardedTracks.map((d) => d.reason).join(', '));
@@ -950,21 +998,30 @@ async function transcodeClipFast(file, startSec, endSec, { want720 = true, want3
       signal?.removeEventListener('abort', onAbort);
     }
     prog[key] = 1; report();
-    return new Blob([output.target.buffer], { type: shortSide ? 'video/webm' : 'audio/webm' });
+    return new Blob([output.target.buffer], { type: `${shortSide ? 'video' : 'audio'}/${mp4 ? 'mp4' : 'webm'}` });
   };
   // Áudio ∥ 720p (o áudio não ocupa decoder de vídeo), depois o 360p: dois
   // decoders de vídeo de hardware simultâneos estouram em celular.
   const [audio, blob720] = await Promise.all([run('audio', 0), want720 ? run('blob720', 720) : null]);
-  const blob360 = want360 ? await run('blob360', 360) : null;
-  let thumb = null;
+  // MP4: o 360p sai do 720p recém-feito, não do original — decodificar um 4K
+  // HEVC pela 2ª vez era metade do tempo no iPhone.
+  const blob360 = want360 ? await run('blob360', 360, mp4 ? blob720 : null) : null;
+  // Do mesmo quadro: a miniatura de 320 px e o `poster` (a colagem do /subir).
+  let thumb = null, poster = null;
   if (vtrack) {
     try {
-      const sink = new mb.CanvasSink(vtrack, { width: 320, fit: 'contain' });
+      const sink = new mb.CanvasSink(vtrack, { width: Math.min(960, iw || 960), fit: 'contain' });
       const wc = await sink.getCanvas(startSec + Math.min(0.5, (endSec - startSec) * 0.05));
-      if (wc) thumb = await canvasToJpeg(wc.canvas);
+      if (wc) {
+        const big = wc.canvas, c = document.createElement('canvas');
+        c.width = Math.min(320, big.width); c.height = Math.round(big.height * (c.width / big.width));
+        c.getContext('2d').drawImage(big, 0, 0, c.width, c.height);
+        [poster, thumb] = await Promise.all([canvasToJpeg(big), canvasToJpeg(c)]);
+        c.width = c.height = 0;
+      }
     } catch (e) { console.warn('miniatura (WebCodecs) falhou:', e.message); }
   }
-  return { audio, blob720, blob360, thumb };
+  return { audio, blob720, blob360, thumb, poster };
 }
 
 async function extractAudio(blob, startSec, endSec, onProgress) {

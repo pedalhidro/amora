@@ -2,7 +2,8 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<!-- Servida também em /imagens/lista/<slug>[/<n>] (álbum): o base faz as URLs
+<!-- Servida também em /imagens/lista/<slug>[/<n>] (álbum), /imagens/passeio/
+     <slug> (as fotos de um passeio) e /midia/<hash>: o base faz as URLs
      relativas (./lib/…, ./data/…, ./photos/…, fetch('./update-…')) resolverem
      na raiz do host, como no index.html. `new URL(rel, location.href)` NÃO
      respeita o base — use document.baseURI. -->
@@ -625,7 +626,7 @@
      ?api=N: o .js fica até 4 h no cache HTTP da Cloudflare, e HTML novo + lib
      velha = galeria quebrada — suba o N (aqui E no lib/gallery-worker.js)
      quando a página passar a usar um nome novo de lá. -->
-<script src="./lib/media-query.js?api=3"></script>
+<script src="./lib/media-query.js?api=4"></script>
 </head>
 <body>
 
@@ -938,7 +939,7 @@ function workerFailed(why) {
 function modelFromWorker() {
   return new Promise((resolve, reject) => {
     if (!_worker) {
-      _worker = new Worker(new URL('./lib/gallery-worker.js?api=2', document.baseURI));
+      _worker = new Worker(new URL('./lib/gallery-worker.js?api=3', document.baseURI));
       _worker.onmessage = (e) => {
         const d = e.data || {}, w = _workerWaiting.get(d.id);
         if (!w) return;
@@ -1025,6 +1026,10 @@ let _lbReturnFocus = null;           // quem tinha o foco antes de abrir (volta 
 // histórico do iframe faria o "voltar" do app voltar dentro da galeria.
 const STANDALONE = window.self === window.top;
 const ALBUM_PATH_RE = /\/imagens\/lista\/([^/]+)(?:\/(\d+))?\/?$/;
+// /imagens/passeio/<slug>: todas as mídias de UM passeio (a faceta Passeio com um
+// só). É o link e o QR que o envio de fotos devolve. <slug> = o legível
+// (schema:identifier) ou o de 8 letras do IRI pas:<slug8>.
+const TOUR_PATH_RE = /\/imagens\/passeio\/([^/]+)\/?$/;
 // /midia/<hash>: a página de UMA mídia — o backend serve a galeria nesse path
 // (com a ficha no HTML, pra quem não roda JS) e ela abre como um ?pick=<hash>.
 const MEDIA_PATH_RE = /\/midia\/(?:image_|video_)?([0-9a-f]{16})\/?$/;
@@ -1033,6 +1038,7 @@ const SHARE_ORIGIN = 'https://amora.pedalhidrografi.co';   // links compartilhad
 // manda o <title> da mídia/do álbum (é o que crawlers e LLMs leem).
 const PAGE_TITLE = 'Galeria — Pedal Hidrográfico';
 let albumSlug = null;                // álbum refletido na barra de endereço (standalone)
+let routeKey = null;                 // o que a barra mostra: 'lista/<slug>', 'passeio/<slug>' ou null
 const _albumSeqReady = new Map();    // listIri → string[] (IRIs na ordem do álbum)
 
 // Recarrega model + índice a partir dos dados atuais. A grade sai dos records
@@ -2233,31 +2239,45 @@ function albumUrl(slug, n) {
   u.search = qs.toString();
   return u.href;
 }
+// Slug do passeio na URL: o legível, se ele tem; senão o do IRI.
+function tourSlug(iri) {
+  return model.tours[iri]?.slug || (iri.startsWith(TOUR_PREFIX) ? iri.slice(TOUR_PREFIX.length) : null);
+}
+// Só UM passeio marcado (e nenhuma lista) → o IRI dele; senão null.
+function singleTourIri() {
+  const tours = ftTours ? ftTours.getValue() : [];
+  return tours.length === 1 && !(ftLists && ftLists.getValue().length) ? tours[0] : null;
+}
 // Faceta Listas com exatamente UMA lista → o IRI dela; senão null.
 function singleListIri() {
   const lists = ftLists ? ftLists.getValue() : [];
   return (lists.length === 1 && lists[0].startsWith(LIST_PREFIX)) ? lists[0] : null;
 }
-// Barra de endereço ⇄ faceta Listas (a cada rebuildAndRun). UMA lista →
-// /imagens/lista/<slug> (e a aba ganha o nome do álbum); saiu dela → volta pra
-// /imagens.html. Não mexe em link compartilhado de seleção (?p=/?pick=).
+// Barra de endereço ⇄ facetas (a cada rebuildAndRun). UMA lista →
+// /imagens/lista/<slug>; UM passeio (sem lista) → /imagens/passeio/<slug>; a
+// aba ganha o nome. Saiu deles → volta pra /imagens.html. Não mexe em link compartilhado de seleção (?p=/?pick=).
 function syncAlbumUrl() {
   if (!STANDALONE || pickSet) return;
   const iri = singleListIri();
   const slug = iri ? iri.slice(LIST_PREFIX.length) : null;
-  if (slug === albumSlug) return;
-  const wasAlbum = albumSlug != null || ALBUM_PATH_RE.test(location.pathname);
+  const tour = slug ? null : singleTourIri();
+  const tSlug = tour ? tourSlug(tour) : null;
+  const key = slug ? `lista/${slug}` : tSlug ? `passeio/${tSlug}` : null;
+  if (key === routeKey) return;
+  const wasRoute = routeKey != null || ALBUM_PATH_RE.test(location.pathname) || TOUR_PATH_RE.test(location.pathname);
+  routeKey = key;
   albumSlug = slug;
   if (slug) {
     history.replaceState(history.state, '', albumUrl(slug));
-  } else if (wasAlbum) {
-    const u = new URL('imagens.html', document.baseURI);
+  } else if (tSlug || wasRoute) {
+    const u = new URL(tSlug ? `imagens/passeio/${encodeURIComponent(tSlug)}` : 'imagens.html', document.baseURI);
     const qs = new URLSearchParams(location.search);
     qs.delete('list');
     u.search = qs.toString();
     history.replaceState(history.state, '', u.href);
   }
-  document.title = slug ? `${model.lists[iri] || slug} — ${PAGE_TITLE}` : PAGE_TITLE;
+  const name = slug ? (model.lists[iri] || slug) : tSlug ? model.tourLabel(tour) : '';
+  document.title = name ? `${name} — ${PAGE_TITLE}` : PAGE_TITLE;
 }
 // Ordem CANÔNICA de um álbum = a da visão padrão dele (só a faceta da lista,
 // agrupado por passeio — o que abre em /imagens/lista/<slug>), achatada. É ela
@@ -3403,8 +3423,11 @@ function applyPickParam() {
 // buildFacetControls (ftLists já existe); o rebuildAndRun do boot então filtra
 // (e o syncAlbumUrl dele troca um ?list=<slug> pelo path). Só aplica listas
 // que existem no catálogo.
+// /imagens/passeio/<slug>: o mesmo, com a faceta Passeio.
 function applyListParam() {
   if (!ftLists) return;
+  const tm = location.pathname.match(TOUR_PATH_RE);
+  if (tm) { applyTourRoute(tm[1]); return; }
   const route = parseAlbumRoute();
   const raw = route ? route.slug : new URLSearchParams(location.search).get('list');
   if (!raw) return;
@@ -3416,6 +3439,20 @@ function applyListParam() {
     note.innerHTML = `<span>Álbum “${escapeHtml(route.slug)}” não encontrado — mostrando todas as mídias.</span>`;
     note.hidden = false;
   }
+}
+
+function applyTourRoute(raw) {
+  let slug = raw;
+  try { slug = decodeURIComponent(raw); } catch (_) {}
+  const iri = model.tours[TOUR_PREFIX + slug] ? TOUR_PREFIX + slug
+    : Object.keys(model.tours).find((t) => model.tours[t].slug === slug);
+  // A faceta só oferece passeios com mídia; sem opção, o Tom Select ignoraria o valor.
+  if (iri && ftTours.options[iri]) { ftTours.setValue([iri], true); return; }
+  const note = $('#pick-note');
+  note.innerHTML = `<span>${iri
+    ? `“${escapeHtml(model.tourLabel(iri))}” ainda não tem fotos nem vídeos`
+    : `Passeio “${escapeHtml(slug)}” não encontrado`} — mostrando todas as mídias.</span>`;
+  note.hidden = false;
 }
 
 // ── "🔍 Ver grande" do app sem recarregar a galeria ──────────────────────────

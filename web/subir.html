@@ -46,6 +46,8 @@
   }
   .picker:hover, .picker:focus-within { background: var(--accent-hover); border-color: var(--accent-hover); }
   .picker.busy { cursor: progress; }
+  .picker.second { background: var(--surface); color: var(--text); border-color: var(--accent); }
+  .picker.second:hover, .picker.second:focus-within { background: var(--panel); color: var(--accent); }
   .picker input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
   /* Status GRUDADO no topo: num lote de 100 fotos a grade passa de 5.000 px e
      o progresso (k/N) sumia lá em cima. */
@@ -163,31 +165,40 @@ no mapa. Licença CC BY-SA 4.0, original preservado.</p>
   Escolher fotos e vídeos
   <input type="file" id="files" accept="image/*,video/*" multiple>
 </label>
-<p id="ios-video-note" hidden>No iPhone/iPad, por enquanto só fotos por aqui: o iOS converte
-cada vídeo escolhido antes de entregá-lo à página, sem mostrar progresso, e o seletor parece
-travado. Vídeo: pelo <a href="./upload_images.html">formulário completo</a> (um por vez, com
-paciência) ou por um computador.</p>
+<div id="ios-video" hidden>
+  <label class="picker second" id="picker-video">
+    Escolher vídeos
+    <input type="file" id="files-video" accept="video/*" multiple>
+  </label>
+  <p id="ios-video-note">Vídeo no iPhone: depois de escolher, o seletor fica aberto enquanto o iOS
+  converte cada um, sem mostrar progresso; espere. Para pular essa conversão, no seletor toque em
+  <strong>Opções</strong> e, em Formato, escolha <strong>Atual</strong>.</p>
+</div>
 <script>
-  // Stopgap: no iOS/iPadOS (todo navegador lá é WebKit, inclusive o shell
-  // Capacitor) o seletor de fotos do sistema TRANSCODIFICA cada vídeo
-  // escolhido (HEVC → formato compatível) antes de soltar os arquivos — sem
-  // barra de progresso, com o seletor ainda aberto: um lote com vídeo parece
-  // travado (WKFileUploadPanel.mm, _uploadItemFromResult). Só imagens aqui;
-  // `accept` sem video/* faz o seletor esconder os vídeos. Script clássico,
+  // No iOS/iPadOS (todo navegador lá é WebKit) o seletor CONVERTE cada vídeo
+  // (HEVC → formato compatível) antes de soltar os arquivos, sem progresso e
+  // com o seletor aberto (WKFileUploadPanel.mm: PHPicker em modo Compatible,
+  // um item de cada vez) — e a página não tem como pedir o original. Por isso
+  // dois botões: as fotos não ficam presas atrás da conversão dos vídeos, e o
+  // aviso ao lado do segundo diz o que esperar e como pular a conversão
+  // (Opções › Formato › Atual entrega o arquivo como está). Script clássico,
   // síncrono, pra valer desde o 1º toque (o módulo abaixo espera os imports).
   if (/iP(hone|ad|od)/.test(navigator.userAgent) ||
       (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
     document.getElementById('files').accept = 'image/*';
-    document.getElementById('ios-video-note').hidden = false;
+    document.getElementById('picker').firstChild.data = 'Escolher fotos ';
+    document.getElementById('ios-video').hidden = false;
   }
   // Escolha feita ANTES do módulo carregar (ele espera o import do pipeline):
   // guarda aqui e o módulo processa ao subir (mesmo padrão do form completo).
   window._phidroEarlyPicks = [];
-  document.getElementById('files').addEventListener('change', function (e) {
-    if (!window._phidroEarlyPicks) return;   // módulo no ar — o listener dele assume
-    var files = Array.prototype.slice.call(e.target.files);
-    e.target.value = '';
-    if (files.length) window._phidroEarlyPicks.push(files);
+  ['files', 'files-video'].forEach(function (id) {
+    document.getElementById(id).addEventListener('change', function (e) {
+      if (!window._phidroEarlyPicks) return;   // módulo no ar — o listener dele assume
+      var files = Array.prototype.slice.call(e.target.files);
+      e.target.value = '';
+      if (files.length) window._phidroEarlyPicks.push(files);
+    });
   });
 </script>
 <p id="status">carregando catálogo…</p>
@@ -202,14 +213,15 @@ paciência) ou por um computador.</p>
 
 <section id="share" hidden>
   <h2>Compartilhar</h2>
-  <p class="album">Álbum: <a id="album-link" href="#" target="_blank" rel="noopener"></a> <small id="album-n"></small></p>
+  <p class="album"><span id="share-what">Fotos do passeio</span>: <a id="share-link" href="#" target="_blank" rel="noopener"></a>
+    <small id="album-only"><br>Só este envio: <a id="album-link" href="#" target="_blank" rel="noopener">álbum com <span id="album-n"></span></a></small></p>
   <p class="albums" id="albums" hidden>Outros álbuns desta sessão: <span id="album-chips"></span></p>
   <div class="collage">
     <img id="collage-img" alt="Colagem das imagens enviadas">
     <div class="btns">
       <button type="button" id="share-btn" class="primary" hidden>📲 Compartilhar / salvar nas Fotos</button>
       <a id="collage-dl" class="btn" download="colagem.jpg" href="#">⤓ Baixar colagem</a>
-      <button type="button" id="copy-link">🔗 Copiar link do álbum</button>
+      <button type="button" id="copy-link">🔗 Copiar link das fotos</button>
       <button type="button" id="sample-btn" hidden>🎲 Sortear 6 imagens</button>
       <button type="button" id="all-btn" hidden>Mostrar todas</button>
       <small id="collage-info"></small>
@@ -241,8 +253,8 @@ paciência) ou por um computador.</p>
 //           360p sempre, 720p só em aparelho sem toque (default do form),
 //           data/GPS do moov (Apple), passeio pela data; sem pré-envio
 //           (/stage-video) — o POST /upload-video vai com os blobs. No
-//           iOS/iPadOS o seletor só oferece imagens (stopgap — ver o <script>
-//           junto do seletor).
+//           iOS/iPadOS os vídeos têm um botão próprio (ver o <script> junto do
+//           seletor) e saem em MP4 pelos codecs de hardware (transcodeClipFast).
 // Dedup por pHash/vHash (Hamming ≤ 5) contra a sessão E o servidor; foto com
 // a MESMA data (ao segundo) e o MESMO lugar (~1 m) de uma do acervo também é
 // duplicada (o pHash muda de motor pra motor — ver SAME_SHOT_MAX_HAMMING).
@@ -294,14 +306,15 @@ import {
   tryExtractVideoGps, tryExtractVideoCreationDate, videoFirstFrameBlob,
   probeVideoDuration, processClipFile, isAbortError, makeLimiter,
   scaledJpeg, compressToTargetLean, copyExifSegmentFromHead,
-  clipFileName, blessMediaForGesture,
-} from './lib/media-pipeline.js?api=3';
+  clipFileName, blessMediaForGesture, isGestureError,
+} from './lib/media-pipeline.js?api=5';
 // Helpers comuns das páginas (lib/utils.js — mesma regra do ?api=N).
 import {
   escapeHtml, turtleEscape, TTL_PREFIXES, slugifyList, randPersonSlug, IS_IOS,
   EMBEDDED, setupEmbeddedPage, loadN3, heic2anyReady,
 } from './lib/utils.js?api=1';
 import { ask } from './lib/ask.js';
+import { drawCollage, COLLAGE_H } from './lib/collage.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -342,6 +355,7 @@ const PH_NS    = 'https://id.pedalhidrografi.co/terms#';
 const PES_NS   = 'https://id.pedalhidrografi.co/pessoas/';
 const MED_NS   = 'https://id.pedalhidrografi.co/midia/';
 const LST_NS   = 'https://id.pedalhidrografi.co/listas/';
+const PAS_NS   = 'https://id.pedalhidrografi.co/passeio/';
 // Origem dos links compartilhados: SEMPRE a produção (como na galeria) — um
 // link mandado no grupo tem que abrir pra quem recebe; em dev (localhost)
 // usa a própria origem pra dar pra testar.
@@ -614,7 +628,9 @@ async function preparePhoto(item) {
     if (dup) { setState(item, 'dup', escapeHtml(dup)); return 'dup'; }
     accept(item);
     setState(item, 'preparing', `preparando…${tourSuffix(item)}`);
-    item.midBlob = await scaledJpeg(bitmap, 640, 0.8);   // célula grande da colagem (sem novo decode)
+    // A célula da colagem (sem novo decode). Lote pequeno = células grandes, que
+    // chegam a ocupar a tela toda; lote grande fica em 640 px pela memória.
+    item.midBlob = await scaledJpeg(bitmap, items.length <= 12 ? 1280 : 640, 0.8);
     const large = await compressToTargetLean(bitmap, COMPRESS_TARGET_BYTES, 2400, LARGE_Q_HINT);
     item.largeBlob = await copyExifSegmentFromHead(item.file, large);
     item.prepared = true;
@@ -758,24 +774,22 @@ function albumFor(item) {
   }
   return a;
 }
-// Resumo de um conjunto de itens — os passeios DISTINTOS (em ordem de data),
-// o título (1 passeio → o título dele; vários → "N passeios"; nenhum →
-// "Envio") e a data (a do passeio, senão a das mídias, senão agora).
-// Alimenta o cabeçalho da colagem.
+// Título e data de um conjunto de itens do MESMO álbum (um passeio, ou nenhum):
+// o que a etiqueta da colagem diz.
 function describeItems(items) {
-  const byIri = new Map();
-  for (const it of items) if (it.tour && !byIri.has(it.tour.iri)) byIri.set(it.tour.iri, it.tour);
-  const tours = [...byIri.values()].sort((a, b) => a.ms - b.ms);
-  let title, dateText;
-  if (tours.length === 1) { title = tours[0].title; dateText = fmtDate(tours[0].ms); }
-  else if (tours.length > 1) { title = `${tours.length} passeios`; dateText = fmtRange(tours[0].ms, tours[tours.length - 1].ms); }
-  else {
-    title = 'Envio';
-    const ms = items.map(i => i.dateMs).filter(Number.isFinite);
-    if (ms.length) dateText = fmtRange(Math.min(...ms), Math.max(...ms));
-    else { const now = new Date(); dateText = `${fmtDate(now.getTime())} ${pad(now.getHours())}:${pad(now.getMinutes())}`; }
+  const tour = items.find((i) => i.tour)?.tour;
+  if (tour) return { title: tour.title, dateText: fmtDate(tour.ms) };
+  const ms = items.map((i) => i.dateMs).filter(Number.isFinite);
+  return { title: 'Envio', dateText: ms.length ? fmtRange(Math.min(...ms), Math.max(...ms)) : fmtDate(Date.now()) };
+}
+// Pra onde o link, o QR e o "Compartilhar" levam: TODAS as fotos do passeio na
+// galeria (de todo mundo, não só deste envio). Sem passeio, o álbum do envio.
+function shareTarget(a) {
+  if (a.tour?.iri?.startsWith(PAS_NS)) {
+    return { url: `${SHARE_ORIGIN}/imagens/passeio/${encodeURIComponent(a.tour.iri.slice(PAS_NS.length))}`,
+      hint: 'Todas as fotos do passeio', title: `Fotos: ${a.tour.title}`, tour: true };
   }
-  return { tours, title, dateText };
+  return { url: a.url, hint: 'Todas as fotos do álbum', title: a.name, tour: false };
 }
 function albumTtl(a) {
   return `<${a.iri}> a schema:Collection ;\n    schema:name "${turtleEscape(a.name)}" .\n`;
@@ -979,7 +993,10 @@ function renderActs(item) {
   acts.className = 'acts';
   if (item.state === 'err') {
     const retry = mk('↻ tentar de novo', 'Tentar enviar de novo', 'retry');
-    retry.addEventListener('click', () => retryItem(item));
+    retry.addEventListener('click', () => {
+      if (item.kind === 'video' && item.needsTap) blessMediaForGesture(1);   // síncrono, dentro do toque
+      retryItem(item);
+    });
     acts.append(retry);
   } else if (item.state === 'ok') {
     // ✎ editar / 🗑 excluir — os mesmos caminhos do popup do mapa e da
@@ -1148,7 +1165,9 @@ async function runVideo(item) {
         { onEngine: (l) => { engine = l; setState(item, 'preparing', `transcodando (${l})…`); },
           onProgress: (f) => setState(item, 'preparing', `transcodando (${engine})… ${Math.round(f * 100)}%`) }));
     } catch (e) {
-      return fail(item, isAbortError(e) ? new Error('cancelado') : e, { kind: 'read' });
+      item.needsTap = isGestureError(e);
+      return fail(item, isAbortError(e) ? new Error('cancelado')
+        : item.needsTap ? new Error('para converter este vídeo o navegador pede mais um toque: ↻') : e, { kind: 'read' });
     }
   }
   return postVideo(item);
@@ -1175,7 +1194,8 @@ async function postVideo(item) {
 }
 function videoSent(item, engine, hd = null) {
   existingVhashes.push(item.phash);
-  item.clip = null;   // já subiu: solta os webms
+  item.midBlob = item.clip?.poster || null;   // quadro grande pra colagem
+  item.clip = null;   // já subiu: solta os vídeos
   item.sentExtra = engine ? ` (${engine})` : '';
   if (hd) { item.hd = hd; queueFull(item); } else showSent(item);
   saveSession();
@@ -1547,7 +1567,7 @@ function finishRun() {
   if (noDate) parts.push(`<span class="warn">${noDate} sem data</span>`);
   if (skip)   parts.push(`<span class="warn">${plural(skip, 'arquivo ignorado', 'arquivos ignorados')} (só imagens e vídeos)</span>`);
   let html = parts.length ? parts.join(' · ') + '.' : 'nada a enviar.';
-  if (sentItems.length) html += ' <a href="#share">álbum e colagem ↓</a>';
+  if (sentItems.length) html += ' <a href="#share">link e colagem ↓</a>';
   const st = $('#status');
   st.className = '';
   st.innerHTML = html;
@@ -1626,54 +1646,46 @@ document.addEventListener('click', (e) => {
 
 // ===================== Compartilhar: álbum + colagem ====================
 // Depois de cada rodada (e a cada exclusão) refaz a colagem do álbum em
-// destaque (todas, ou um SORTEIO de 6): tela 1080×1920 (9:16 — story do
-// WhatsApp/Instagram), com TODO o conteúdo dentro da área segura do story
-// (o Instagram cobre ~250 px no topo e ~340 px embaixo com a UI dele):
-// cabeçalho, grade de células quadradas (cover) com o melhor encaixe de
-// colunas, e o link do álbum no pé. Com mais de um passeio no conjunto,
-// cada célula ganha a legenda "dd/mm · passeio". JPEG ≤ 500 kB. As células
-// vêm das miniaturas já em memória (256 px; 640 px nas células grandes) —
-// nunca mais do original (eram N decodes full-res a cada rodada/exclusão).
-const COLLAGE_W = 1080, COLLAGE_H = 1920, COLLAGE_MAX_BYTES = 500 * 1024;
-const SAFE_TOP = 270, SAFE_BOTTOM = 1570, PAD = 48, GAP = 12;
+// destaque (todas, ou um SORTEIO de 6): as fotos cobrem os 1080×1920 inteiros
+// (story do WhatsApp/Instagram) e uma etiqueta traz o passeio e o QR das fotos
+// dele — o desenho mora em lib/collage.js. JPEG ≤ 500 kB. As células vêm das
+// imagens reduzidas já em memória — nunca mais do original (eram N decodes
+// full-res a cada rodada/exclusão).
+const COLLAGE_MAX_BYTES = 500 * 1024;
 const SAMPLE_N = 6;
 let _collageBlob = null, _collageUrl = null, _shareBusy = false, _shareAgain = false, _revealAgain = false;
 let collageMode = 'all', collageSample = [];
-const FONT_MONO = "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace";
-
-function fitText(ctx, text, maxW) {
-  if (ctx.measureText(text).width <= maxW) return text;
-  let t = text;
-  while (t.length > 1 && ctx.measureText(t + '…').width > maxW) t = t.slice(0, -1);
-  return t + '…';
-}
-async function collageSource(item, cell) {
-  if (item.kind !== 'video' && cell > 280 && item.midBlob) return item.midBlob;
-  if (item.thumbBlob) return item.thumbBlob;
-  if (item.midBlob) return item.midBlob;
-  if (item.restored) {   // sessão retomada: a miniatura do servidor
+// O blob que serve a uma célula de `px` de lado maior.
+async function collageSource(item, px) {
+  if (px > 280 && !item.midBlob && item.restored && item.kind !== 'video') {   // sessão retomada
+    try {
+      const r = await fetch(`./photos/${item.phash}/large.jpg`, { signal: timeoutSignal(20000) });
+      if (r.ok) return await r.blob();
+    } catch (_) {}
+  }
+  if (px > 280 && item.midBlob) return item.midBlob;
+  if (!item.thumbBlob && item.restored) {
     try {
       const url = item.kind === 'video' ? `./clips/${item.phash}.thumb.jpg` : `./photos/${item.phash}/thumb.jpg`;
       const r = await fetch(url, { signal: timeoutSignal(20000) });
       if (r.ok) item.thumbBlob = await r.blob();
     } catch (_) {}
   }
-  return item.thumbBlob || null;
+  return item.thumbBlob || item.midBlob || null;
 }
-async function itemBitmap(item, cell) {
-  const src = await collageSource(item, cell);
+async function itemBitmap(item, px) {
+  const src = await collageSource(item, px);
   if (!src) return null;
   try { return await createImageBitmap(src, { imageOrientation: 'from-image' }); } catch (_) { return null; }
 }
-// Colunas que dão a MAIOR célula quadrada pro número de itens na área útil.
-function bestGrid(n, availW, availH) {
-  let best = { cols: 1, cell: 0 };
-  for (let cols = 1; cols <= Math.min(5, n); cols++) {
-    const rows = Math.ceil(n / cols);
-    const cell = Math.min((availW - GAP * (cols - 1)) / cols, (availH - GAP * (rows - 1)) / rows);
-    if (cell > best.cell + 0.5) best = { cols, cell };
+// Proporção da imagem, medida na miniatura (uma vez por item).
+async function itemAspect(item) {
+  if (!item.aspect) {
+    const bm = await itemBitmap(item, 0);
+    item.aspect = bm ? bm.width / bm.height : 1;
+    bm?.close?.();
   }
-  return { cols: best.cols, rows: Math.ceil(n / best.cols), cell: Math.floor(best.cell) };
+  return item.aspect;
 }
 function albumItems(a) { return sentItems.filter((i) => i.album === a); }
 function albumsWithItems() { return [...albums.values()].filter((a) => sentItems.some((i) => i.album === a)); }
@@ -1690,70 +1702,18 @@ function resample(pool) {
   return collageSample;
 }
 async function buildCollage(items, a, total) {
-  try { await document.fonts.load(`600 48px ${FONT_MONO}`); } catch (_) {}
-  const c = document.createElement('canvas');
-  c.width = COLLAGE_W; c.height = COLLAGE_H;
-  try {
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#101820'; ctx.fillRect(0, 0, COLLAGE_W, COLLAGE_H);
-    const maxW = COLLAGE_W - 2 * PAD;
-    const { tours, title, dateText } = describeItems(items);
-    const who = a.who || '';
-    // Cabeçalho (dentro da área segura)
-    ctx.textBaseline = 'top';
-    let y = SAFE_TOP + 10;
-    ctx.fillStyle = '#ff8c2e'; ctx.font = `600 36px ${FONT_MONO}`;
-    ctx.fillText('Pedal Hidrográfico', PAD, y); y += 52;
-    ctx.fillStyle = '#fafbfc'; ctx.font = `600 40px ${FONT_MONO}`;
-    ctx.fillText(fitText(ctx, title, maxW), PAD, y); y += 58;
-    ctx.fillStyle = '#c6ced6'; ctx.font = `400 28px ${FONT_MONO}`;
-    const sub = [dateText, who, `${items.length} ${items.length === 1 ? 'imagem' : 'imagens'}${collageMode === 'sample' && total > items.length ? ` de ${total}` : ''}`].filter(Boolean).join(' · ');
-    ctx.fillText(fitText(ctx, sub, maxW), PAD, y); y += 40;
-    if (tours.length > 1) {
-      ctx.fillStyle = '#8fa1b3'; ctx.font = `400 24px ${FONT_MONO}`;
-      ctx.fillText(fitText(ctx, tours.map(t => `${fmtDay(t.ms)} ${t.title}`).join(' / '), maxW), PAD, y); y += 36;
-    }
-    // Rodapé: o link do álbum (sem o esquema), ainda dentro da área segura
-    ctx.fillStyle = '#ff8c2e'; ctx.font = `600 30px ${FONT_MONO}`;
-    ctx.fillText(fitText(ctx, a.url.replace(/^https?:\/\//, ''), maxW), PAD, SAFE_BOTTOM - 78);
-    ctx.fillStyle = '#c6ced6'; ctx.font = `400 24px ${FONT_MONO}`;
-    ctx.fillText('álbum · CC BY-SA 4.0', PAD, SAFE_BOTTOM - 34);
-    // Grade
-    const n = items.length;
-    const top = y + 28, bottom = SAFE_BOTTOM - 110;
-    const { cols, rows, cell } = bestGrid(n, maxW, bottom - top);
-    const gridW = cols * cell + GAP * (cols - 1), gridH = rows * cell + GAP * (rows - 1);
-    const x0 = Math.round((COLLAGE_W - gridW) / 2), y0 = Math.round(top + (bottom - top - gridH) / 2);
-    const captions = tours.length > 1;
-    for (let i = 0; i < n; i++) {
-      const it = items[i];
-      const x = x0 + (i % cols) * (cell + GAP), yy = y0 + Math.floor(i / cols) * (cell + GAP);
-      ctx.fillStyle = '#1f2a36'; ctx.fillRect(x, yy, cell, cell);
-      const bm = await itemBitmap(it, cell);
-      if (bm) {
-        const sz = Math.min(bm.width, bm.height);   // cover: recorta o centro
-        ctx.drawImage(bm, (bm.width - sz) / 2, (bm.height - sz) / 2, sz, sz, x, yy, cell, cell);
-        try { bm.close?.(); } catch (_) {}
-      }
-      if (it.kind === 'video') {
-        const r = Math.max(22, cell * 0.11), cx = x + cell / 2, cy = yy + cell / 2;
-        ctx.fillStyle = 'rgba(16,24,32,.75)';
-        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#fff';
-        ctx.beginPath(); ctx.moveTo(cx - r * .35, cy - r * .5); ctx.lineTo(cx + r * .55, cy); ctx.lineTo(cx - r * .35, cy + r * .5); ctx.closePath(); ctx.fill();
-      }
-      if (captions) {
-        const h = Math.max(30, Math.round(cell * 0.12)), fs = Math.max(18, Math.round(h * 0.6));
-        ctx.fillStyle = 'rgba(16,24,32,.72)'; ctx.fillRect(x, yy + cell - h, cell, h);
-        ctx.fillStyle = '#fafbfc'; ctx.font = `500 ${fs}px ${FONT_MONO}`;
-        const label = it.tour ? `${fmtDay(it.tour.ms)} · ${it.tour.title}` : 'sem passeio';
-        ctx.fillText(fitText(ctx, label, cell - 16), x + 8, yy + cell - h + Math.round((h - fs) / 2));
-      }
-    }
-    return await compressToTargetLean(c, COLLAGE_MAX_BYTES, COLLAGE_H);
-  } finally {
-    c.width = c.height = 0;
+  const { title, dateText } = describeItems(items);
+  const photos = [];
+  for (const it of items) {
+    photos.push({ aspect: await itemAspect(it), video: it.kind === 'video',
+      load: (c) => itemBitmap(it, Math.max(c.w, c.h)) });
   }
+  const count = `${plural(items.length, 'imagem', 'imagens')}${collageMode === 'sample' && total > items.length ? ` de ${total}` : ''}`;
+  const target = shareTarget(a);
+  const c = await drawCollage({ photos, title, url: target.url, urlHint: target.hint,
+    sub: [dateText, a.who, count, 'CC BY-SA'].filter(Boolean).join(' · ') });
+  try { return await compressToTargetLean(c, COLLAGE_MAX_BYTES, COLLAGE_H); }
+  finally { c.width = c.height = 0; }
 }
 async function updateShare({ reveal = false } = {}) {
   if (_shareBusy) { _shareAgain = true; _revealAgain ||= reveal; return; }
@@ -1766,8 +1726,13 @@ async function updateShare({ reveal = false } = {}) {
     if (!curAlbum) { sec.hidden = true; return; }
     const a = curAlbum;
     const pool = albumItems(a);
-    const link = $('#album-link'); link.href = a.url; link.textContent = a.url.replace(/^https?:\/\//, '');
-    $('#album-n').textContent = `(${plural(pool.length, 'imagem', 'imagens')} nesta sessão)`;
+    const target = shareTarget(a);
+    $('#share-what').textContent = target.tour ? 'Fotos do passeio' : 'Álbum';
+    const link = $('#share-link'); link.href = target.url; link.textContent = target.url.replace(/^https?:\/\//, '');
+    $('#copy-link').textContent = copyLabel(a);
+    $('#album-only').hidden = !target.tour;
+    $('#album-link').href = a.url;
+    $('#album-n').textContent = plural(pool.length, 'imagem', 'imagens');
     const others = withItems.filter((x) => x !== a);
     $('#albums').hidden = !others.length;
     const chips = $('#album-chips');
@@ -1815,14 +1780,15 @@ $('#share-btn').addEventListener('click', async () => {
   if (!_collageBlob || !curAlbum) return;
   const a = curAlbum;
   const file = new File([_collageBlob], `colagem-${a.slug}.jpg`, { type: 'image/jpeg' });
-  try { await navigator.share({ files: [file], title: a.name, text: `${a.name} — ${a.url}` }); }
+  try { await navigator.share({ files: [file], title: shareTarget(a).title, text: `${shareTarget(a).title} — ${shareTarget(a).url}` }); }
   catch (e) { if (e?.name !== 'AbortError') console.warn('share:', e); }
 });
+function copyLabel(a) { return a && shareTarget(a).tour ? '🔗 Copiar link das fotos do passeio' : '🔗 Copiar link do álbum'; }
 $('#copy-link').addEventListener('click', async () => {
   if (!curAlbum) return;
-  try { await navigator.clipboard.writeText(curAlbum.url); $('#copy-link').textContent = '✓ Link copiado'; }
-  catch (_) { prompt('Copie o link:', curAlbum.url); }
-  setTimeout(() => { $('#copy-link').textContent = '🔗 Copiar link do álbum'; }, 2000);
+  try { await navigator.clipboard.writeText(shareTarget(curAlbum).url); $('#copy-link').textContent = '✓ Link copiado'; }
+  catch (_) { prompt('Copie o link:', shareTarget(curAlbum).url); }
+  setTimeout(() => { $('#copy-link').textContent = copyLabel(curAlbum); }, 2000);
 });
 $('#sample-btn').addEventListener('click', () => { collageMode = 'sample'; resample(albumItems(curAlbum)); updateShare(); });
 $('#all-btn').addEventListener('click', () => { collageMode = 'all'; updateShare(); });
@@ -2111,7 +2077,7 @@ function renderNativeStatus() {
     const parts = [];
     if (sentItems.length) parts.push(`<span class="ok">${plural(sentItems.length, 'imagem enviada', 'imagens enviadas')}</span>`);
     if (err) parts.push(`<span class="err">${err} com erro — toque ↻ na imagem</span>`);
-    st.innerHTML = (parts.join(' · ') || 'nada na fila.') + (sentItems.length ? ' <a href="#share">álbum e colagem ↓</a>' : '');
+    st.innerHTML = (parts.join(' · ') || 'nada na fila.') + (sentItems.length ? ' <a href="#share">link e colagem ↓</a>' : '');
   }
   _statusLocked = true;
   scheduleUi();
@@ -2168,7 +2134,8 @@ async function initNative() {
     if (!(info?.apiVersion >= 1)) return;
   } catch (_) { return; }
   nativeUpload = true;
-  $('#ios-video-note').hidden = true;
+  $('#ios-video').hidden = true;   // a galeria nativa traz fotos e vídeos juntos
+  $('#picker').firstChild.data = 'Escolher fotos e vídeos ';
   $('#files').accept = 'image/*,video/*';
   await attachNativeListener();
 }
@@ -2208,11 +2175,15 @@ function handlePickedFiles(files, pickIds = []) {
   }
 }
 
-// Safari no Mac (o iOS aqui só aceita fotos): a conversão pelo MediaRecorder
-// precisa de <video>/AudioContext liberados num TOQUE, e o 'change' do seletor
-// não conta como gesto — o clique em "Escolher imagens" conta. No-op fora do
-// WebKit (ver blessMediaForGesture no pipeline).
-$('#picker').addEventListener('click', () => { if (!IS_IOS) blessMediaForGesture(3); });
+// Reserva do WebKit sem WebCodecs: a conversão pelo MediaRecorder precisa de
+// <video>/AudioContext liberados num TOQUE, e o 'change' do seletor não conta
+// como gesto — o clique no botão conta. Com VideoEncoder (iOS 16.4+) o caminho
+// é o rápido, que não toca nada: aí não se abençoa, porque o AudioContext
+// ligado cortaria a música de quem está ouvindo; se mesmo assim cair na
+// reserva, o ↻ da célula é o toque.
+const blessPick = () => { if (typeof VideoEncoder === 'undefined') blessMediaForGesture(3); };
+$('#picker').addEventListener('click', () => { if (!IS_IOS) blessPick(); });
+$('#picker-video').addEventListener('click', blessPick);
 // Shell nativo: "Escolher" abre a galeria nativa (o <input> fica de reserva
 // enquanto o plugin não respondeu, e pra quem não tem o plugin).
 $('#picker').addEventListener('click', (e) => {
@@ -2222,7 +2193,7 @@ $('#picker').addEventListener('click', (e) => {
 });
 // Listener real (o provisório do <script> clássico desliga ao ver
 // _phidroEarlyPicks = null) + seleções feitas antes do módulo subir.
-$('#files').addEventListener('change', (e) => {
+for (const id of ['#files', '#files-video']) $(id).addEventListener('change', (e) => {
   const files = [...e.target.files];
   e.target.value = '';
   if (files.length) handlePickedFiles(files);
