@@ -868,7 +868,7 @@ Key flows:
   (rotas / compartilhar / animação / enviar / configurar / apagar) live in a
   "⋯" menu (`.layer-more` → `openActionMenu`); per-layer visibility + opacity
   and each group's open state (`phidro:layerGroups`) persist across sessions.
-  **Destacar no mapa** (in the ride sheet's "⋯" menu) draws a ~1.5×-thicker
+  **Destacar no mapa** (a button of the ride sheet) draws a ~1.5×-thicker
   copy and materializes the **Rota destacada** layer (hidden until a
   highlight exists; its 🗑 clears it —
   `addRouteHighlight` / `clearRouteHighlight` / `setRouteHighlightRow`). In the
@@ -1806,6 +1806,12 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   Data/hora vazio; `cardDateLiteral`), e `ingest-whatsapp.py` grava o dia do
   passeio como `xsd:date`. O `/subir` não tem campo de data: arquivo sem EXIF
   sobe sem data e sem passeio (corrige-se no ✎ editar). Nunca gravar a hora do passeio como se fosse a da foto.
+- **Compartilhar do passeio = menu (v494).** `rideShareItems` (app.js): link,
+  colagem, GPX (síncrono, dentro do toque), FIT (`/garmin/course/t/…`) e envio
+  pro app do Garmin. A colagem (`openRideCollage`, `#ride-collage-modal`) usa o
+  `drawCollage` do envio com até 12 fotos do acervo, tiradas de
+  `lastModelRideMedia` — que tem também as mídias SEM lugar, que `photoMarkers`
+  não tem. É foto à vista: passa por `poolBlocksPhotos`.
 - **Fotos do passeio = `/imagens/passeio/<slug>` (v492).** A galeria com a
   faceta Passeio em UM passeio (`applyTourRoute` / `syncAlbumUrl`): é o link que
   circula depois de um envio, porque continua valendo pro que os outros

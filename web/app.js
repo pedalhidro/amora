@@ -5123,6 +5123,20 @@ function buildModelFromQuads(quads) {
     }
   }
 
+  // Fotos e vídeos de cada passeio, inclusive os SEM lugar (que não viram
+  // marcador): é daqui que sai a colagem do Compartilhar.
+  lastModelRideMedia = new Map();
+  for (const [s, ts] of types) {
+    const video = ts.has(PH_NS + 'MotionImage');
+    const tourIri = tours.get(s);
+    if (!tourIri || !s.startsWith(MED_NS) || !(video || ts.has(PH_NS + 'StillImage'))) continue;
+    const hash = s.slice(MED_NS.length);
+    const thumb = video ? clipThumb.get(s) : hash;
+    if (!thumb) continue;
+    if (!lastModelRideMedia.has(tourIri)) lastModelRideMedia.set(tourIri, []);
+    lastModelRideMedia.get(tourIri).push({ video, hash, thumb, when: dates.get(s) || '', license: licenses.get(s) || '' });
+  }
+
   const photos = [];
   for (const [s, ts] of types) {
     if (!ts.has(PH_NS + 'StillImage')) continue;
@@ -5233,6 +5247,7 @@ function buildModelFromQuads(quads) {
 }
 // Clipes do último buildModelFromQuads — loadPhotos os promove a clipsCatalog.
 let lastModelClips = [];
+let lastModelRideMedia = new Map();   // tourIri → [{ video, hash, thumb, when, license }]
 
 // Store N3 (fotos+vídeos+tours+listas) pro filtro SPARQL avançado do mapa,
 // montado na 1ª consulta a partir do texto já baixado (lastTtlText).
@@ -12045,43 +12060,36 @@ function openRouteModal(id) {
     `<p class="ride-when">${escapeHtml(fmtDateShort(entry.date))}</p>` +
     `<div class="ride-facts">${km ? `<span class="fact"><b class="data">${km.toFixed(1).replace('.', ',')} km</b></span>` : ''}</div>`;
 
-  // Três ações de quem LÊ o passeio; o resto (destacar, editar, abrir a rota
-  // no provedor) fica no menu ⋯ — manutenção não disputa o lugar com ler.
+  // Três ações de quem LÊ o passeio; o resto (enviar imagens, editar) fica no
+  // menu ⋯ — manutenção não disputa o lugar com ler.
   const shareUrl = tourId
     ? `https://amora.pedalhidrografi.co/passeio/${encodeURIComponent(entry.slug || tourId)}` : null;
   const btn = (cls, iconHtml, label, title = '') =>
     `<button type="button" class="ride-action ${cls}"${title ? ` title="${escapeHtml(title)}"` : ''}>${iconHtml}<span>${escapeHtml(label)}</span></button>`;
   routeModalMeta.innerHTML =
-    (shareUrl ? btn('share-tour-btn is-primary', uiIcon('share'), 'Compartilhar') : '') +
+    (shareUrl || hasTrace ? btn('share-tour-btn is-primary', uiIcon('share'), 'Compartilhar') : '') +
     (entry.date ? btn('filter-ride-photos-btn', uiIcon('gallery'), 'Fotos', 'Mostrar no mapa só as fotos e vídeos deste passeio') : '') +
-    (hasTrace && (entry.slug || tourId) ? btn('garmin-send-btn', uiIcon('watch'), 'No GPS', 'Baixar o percurso em .fit ou mandar pro app Amora do aparelho') : '') +
+    (hasTrace ? btn('highlight-ride-btn', uiIcon('star'), 'Destacar no mapa', 'A rota fica marcada no mapa depois de fechar') : '') +
     `<button type="button" class="ride-action ride-more-btn" aria-label="Mais ações deste passeio" title="Mais ações">${uiIcon('more')}</button>`;
   routeModalMeta.querySelector('.filter-ride-photos-btn')?.addEventListener('click', () => {
     showPhotosForRide(entry.date, numberLabel || buildLabel(entry));
     closeRouteModal();
   });
-  // Link canônico do passeio (mesmo formato do <link rel="canonical"> da
-  // SSR e do sitemap — abre direto no modal certo pra quem recebe). Slug
-  // legível quando o backend já o mintou; senão o slug8.
-  routeModalMeta.querySelector('.share-tour-btn')?.addEventListener('click', () => {
-    shareLink(shareUrl, 'Link do passeio', buildLabel(entry));
-  });
-  routeModalMeta.querySelector('.garmin-send-btn')?.addEventListener('click', () => {
-    garminAction('t', entry.slug || tourId);
+  const shareBtn = routeModalMeta.querySelector('.share-tour-btn');
+  shareBtn?.addEventListener('click', () => openActionMenu(shareBtn, rideShareItems(entry, tourId, shareUrl)));
+  routeModalMeta.querySelector('.highlight-ride-btn')?.addEventListener('click', () => {
+    addRouteHighlight(id);
+    closeRouteModal();
   });
   const moreBtn = routeModalMeta.querySelector('.ride-more-btn');
   moreBtn.addEventListener('click', () => {
-    const items = [];
-    if (hasTrace) {
-      items.push({ icon: 'star', label: 'Destacar no mapa', hint: 'A rota fica marcada depois de fechar', onSelect: () => { addRouteHighlight(id); closeRouteModal(); } });
+    const items = [{ icon: 'upload', label: 'Subir imagens para este passeio', onSelect: () => openUploadModal('subir') }];
+    if (entry.provider !== 'amora') {
+      items.push({
+        icon: 'external', label: 'Abrir a rota no RideWithGPS',
+        onSelect: () => window.open(`https://ridewithgps.com/routes/${entry.id}`, '_blank', 'noopener'),
+      });
     }
-    items.push({ icon: 'upload', label: 'Enviar fotos deste passeio', onSelect: () => openUploadModal('subir') });
-    items.push({
-      icon: 'external',
-      label: entry.provider === 'amora' ? 'Abrir a rota no amora' : 'Abrir a rota no RideWithGPS',
-      onSelect: () => window.open(entry.provider === 'amora'
-        ? `./route/${encodeURIComponent(entry.id)}` : `https://ridewithgps.com/routes/${entry.id}`, '_blank', 'noopener'),
-    });
     if (hasTrace || tourId) items.push(null);
     if (hasTrace) {
       items.push({ icon: 'trace', label: 'Editar este traçado', hint: 'Abre a rota no Traçar', onSelect: () => { closeRouteModal(); editEntryInDrawingTool(entry); } });
@@ -12111,6 +12119,168 @@ function openRouteModal(id) {
   renderRoutePhotos(entry);
   _setTourUrl(entry);   // barra de endereço ← /passeio/<slug> (canônico)
   routeModal.hidden = false;
+}
+
+// O menu do Compartilhar: o link, a colagem das fotos, o percurso em arquivo
+// (GPX, FIT) e o envio direto pro app Amora do Garmin.
+function rideShareItems(entry, tourId, shareUrl) {
+  const hasTrace = Array.isArray(entry.latlngs) && entry.latlngs.length >= 2;
+  const ref = entry.slug || tourId;
+  const items = [];
+  if (shareUrl) {
+    // Link canônico do passeio (mesmo formato do <link rel="canonical"> da SSR
+    // e do sitemap — abre direto no modal certo pra quem recebe). Slug legível
+    // quando o backend já o mintou; senão o slug8.
+    items.push({ icon: 'share', label: 'Link do passeio', hint: 'Percurso, história e fotos',
+      onSelect: () => shareLink(shareUrl, 'Link do passeio', buildLabel(entry)) });
+    const none = photosLoaded && !photosOnHold() && !rideMedia(entry).length;
+    items.push({ icon: 'gallery', label: 'Colagem das fotos', disabled: none,
+      hint: none ? 'Este passeio ainda não tem fotos' : 'Imagem vertical com QR',
+      onSelect: () => openRideCollage(entry, tourId) });
+  }
+  if (hasTrace) {
+    if (items.length) items.push(null);
+    items.push({ icon: 'gpx', label: 'Arquivo GPX', hint: 'Abre em quase todo app de rota', onSelect: () => exportRideGpx(entry) });
+    if (ref) {
+      const code = storage.get(GARMIN_CODE_KEY);
+      items.push({ icon: 'download', label: 'Arquivo FIT', hint: 'Para o Garmin Connect', onSelect: () => exportGarminFit('t', ref) });
+      items.push({ icon: 'watch', label: 'Enviar para o Garmin',
+        hint: code ? `Aparelho ${code.toUpperCase()}` : 'Precisa do app Amora no aparelho',
+        onSelect: () => (code ? sendToGarmin('t', ref, code) : pairGarmin('t', ref)) });
+    }
+  }
+  return items;
+}
+// Síncrono, dentro do toque: no iPhone abre a folha de compartilhar.
+function exportRideGpx(entry) {
+  const { trk, wpts, name, desc } = buildRouteGpxParts(entry, {});
+  const gpx = wrapGpx(trk, wpts, name, desc, entry.tourIri, new Date().toISOString());
+  const fname = entry.slug ? `${entry.slug}.gpx` : routeGpxFilename(entry);
+  saveFile(new Blob([gpx], { type: 'application/gpx+xml' }), fname).then((r) => {
+    if (r === 'downloaded') showToast('GPX salvo.');
+  });
+}
+
+// ── Colagem das fotos do passeio ──
+// A MESMA arte do fim do envio (lib/collage.js), com as fotos que já estão no
+// acervo: até 12, espalhadas pelo passeio; havendo mais, dá pra sortear outras.
+// Vídeo só entra quando faltam fotos: dele só existe a miniatura.
+const RIDE_COLLAGE_MAX = 12;
+const rideCollageModal = document.getElementById('ride-collage-modal');
+const rideCollageImg = document.getElementById('ride-collage-img');
+const rideCollageStatus = document.getElementById('ride-collage-status');
+const rideCollageSave = document.getElementById('ride-collage-save');
+const rideCollageShuffle = document.getElementById('ride-collage-shuffle');
+let _rideCollage = null;   // { entry, tourId, blob, url, ctrl } da janela aberta
+function rideMedia(entry) {
+  const all = (lastModelRideMedia.get(entry.tourIri) || []).slice();
+  return all.sort((a, b) => (a.when < b.when ? -1 : a.when > b.when ? 1 : 0));
+}
+function pickRideMedia(media, { random = false } = {}) {
+  const photos = media.filter((m) => !m.video), N = RIDE_COLLAGE_MAX;
+  const some = (list, n) => {
+    if (list.length <= n) return list;
+    if (!random) return n === 1 ? [list[0]] : Array.from({ length: n }, (_, k) => list[Math.round((k * (list.length - 1)) / (n - 1))]);
+    const rest = list.slice(), out = [];
+    while (out.length < n) out.push(rest.splice(Math.floor(Math.random() * rest.length), 1)[0]);
+    return out;
+  };
+  const picked = new Set(some(photos, N));
+  if (picked.size < N) for (const v of some(media.filter((m) => m.video), N - picked.size)) picked.add(v);
+  return media.filter((m) => picked.has(m));   // na ordem do passeio
+}
+async function rideMediaBlob(m, large, signal) {
+  const src = m.video ? CLIPS_DIR + m.thumb.split('/').map(encodeURIComponent).join('/')
+    : resolvePhotoUrl(m.hash, large ? 'large' : 'thumb');
+  const r = await fetch(src, { signal });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.blob();
+}
+function dropRideCollage() {
+  if (!_rideCollage) return;
+  _rideCollage.ctrl.abort();
+  if (_rideCollage.url) URL.revokeObjectURL(_rideCollage.url);
+  _rideCollage = null;
+  rideCollageImg.hidden = true;
+  rideCollageImg.removeAttribute('src');
+}
+function closeRideCollage() {
+  rideCollageModal.hidden = true;
+  dropRideCollage();
+}
+if (rideCollageModal) _modalClosers.set(rideCollageModal, closeRideCollage);
+document.getElementById('ride-collage-close')?.addEventListener('click', closeRideCollage);
+rideCollageModal?.addEventListener('click', (e) => { if (e.target === rideCollageModal) closeRideCollage(); });
+rideCollageShuffle?.addEventListener('click', () => {
+  if (_rideCollage) openRideCollage(_rideCollage.entry, _rideCollage.tourId, { random: true });
+});
+// A imagem já está pronta: o navigator.share sai dentro do toque.
+rideCollageSave?.addEventListener('click', () => {
+  if (!_rideCollage?.blob) return;
+  saveFile(_rideCollage.blob, `colagem-${_rideCollage.entry.slug || _rideCollage.tourId}.jpg`).then((r) => {
+    if (r === 'downloaded') showToast('Colagem salva.');
+  });
+});
+async function openRideCollage(entry, tourId, { random = false } = {}) {
+  if (poolBlocksPhotos()) return;
+  dropRideCollage();
+  const me = _rideCollage = { entry, tourId, blob: null, url: null, ctrl: new AbortController() };
+  const signal = me.ctrl.signal;
+  rideCollageStatus.textContent = 'Montando a colagem…';
+  rideCollageSave.disabled = rideCollageShuffle.disabled = true;
+  rideCollageModal.hidden = false;
+  try {
+    const [{ drawCollage }] = await Promise.all([import('./lib/collage.js?api=2'), loadPhotos()]);
+    if (me !== _rideCollage) return;
+    const media = rideMedia(entry);
+    rideCollageShuffle.hidden = media.filter((m) => !m.video).length <= RIDE_COLLAGE_MAX;
+    if (!media.length) {
+      rideCollageStatus.textContent = photosLoaded ? 'Este passeio ainda não tem fotos.' : 'Não deu para carregar as fotos. Tente de novo.';
+      return;
+    }
+    // A proporção sai da miniatura; a foto que não abrir fica de fora.
+    const photos = (await mapConcurrent(pickRideMedia(media, { random }), 6, async (m) => {
+      try {
+        const thumb = await rideMediaBlob(m, false, signal);
+        const bm = await createImageBitmap(thumb);
+        const aspect = bm.width / bm.height;
+        bm.close?.();
+        const big = m.video ? thumb : await rideMediaBlob(m, true, signal).catch(() => thumb);
+        return { aspect, video: m.video, license: m.license, load: () => createImageBitmap(big, { imageOrientation: 'from-image' }) };
+      } catch (_) { return null; }
+    })).filter(Boolean);
+    if (me !== _rideCollage) return;
+    if (!photos.length) throw new Error('nenhuma foto abriu');
+    const total = media.length, n = photos.length;
+    const count = n < total ? `${n} de ${total} imagens` : `${n} ${n === 1 ? 'imagem' : 'imagens'}`;
+    const cv = await drawCollage({
+      photos, title: rideName(entry),
+      sub: [(entry.date || '').split('-').reverse().join('/'), count,
+        photos.every((p) => /by-sa/i.test(p.license)) ? 'CC BY-SA' : ''].filter(Boolean).join(' · '),
+      url: `https://amora.pedalhidrografi.co/imagens/passeio/${encodeURIComponent(tourId)}`,
+      urlHint: 'Todas as fotos do passeio',
+    });
+    let blob = null;
+    for (const q of [0.85, 0.7, 0.55, 0.4]) {   // ≤ 500 kB, como a do envio
+      blob = await new Promise((done) => cv.toBlob(done, 'image/jpeg', q));
+      if (blob && blob.size <= 500 * 1024) break;
+    }
+    cv.width = cv.height = 0;
+    if (me !== _rideCollage) return;
+    if (!blob) throw new Error('JPEG vazio');
+    me.blob = blob;
+    me.url = URL.createObjectURL(blob);
+    rideCollageImg.src = me.url;
+    rideCollageImg.hidden = false;
+    rideCollageStatus.textContent = `${count}. O QR abre todas as fotos do passeio.`;
+    rideCollageSave.disabled = false;
+  } catch (err) {
+    if (me !== _rideCollage) return;
+    console.warn('[colagem] falhou:', err);
+    rideCollageStatus.textContent = 'Não deu para montar a colagem. Confira a conexão e tente de novo.';
+  } finally {
+    if (me === _rideCollage) rideCollageShuffle.disabled = false;
+  }
 }
 
 function closeRouteModal() {
@@ -20655,7 +20825,8 @@ async function copySavedRouteLink(slug) {
 }
 
 // ── Garmin ─────────────────────────────────────────────────────────────────
-// O ⌚ de um passeio ('t') ou rota salva ('r'):
+// O ⌚ de uma rota salva ('r'); no passeio ('t') cada caminho é um item do menu
+// Compartilhar (rideShareItems):
 //   • sem aparelho pareado → baixa o percurso em .fit (o Garmin Connect
 //     importa; serve pra qualquer pessoa) e oferece "Parear aparelho";
 //   • com aparelho pareado → manda pra lista "enviadas por você" do app Amora
@@ -20666,15 +20837,15 @@ async function copySavedRouteLink(slug) {
 // backend/garmin.py; o SW deixa /garmin/ passar direto pra rede.
 const GARMIN_CODE_KEY = 'phidro:garminCode';
 
-let _garminEm = 0;   // último toque no ⌚ (contagem de uso)
+let _garminEm = 0;   // último percurso pro aparelho (contagem de uso)
 function garminAction(kind, id) {
-  _garminEm = Date.now();
   const code = storage.get(GARMIN_CODE_KEY) || '';
   if (code) sendToGarmin(kind, id, code);
   else exportGarminFit(kind, id);
 }
 
 async function exportGarminFit(kind, id) {
+  _garminEm = Date.now();
   const fname = `${id}.fit`;
   const type = 'application/vnd.ant.fit';
   let blob;
@@ -20707,12 +20878,13 @@ async function exportGarminFit(kind, id) {
   if (r !== 'cancelled') done();
 }
 
-// Pede o código do aparelho e envia. Vazio = esquece o pareamento (o ⌚ volta
-// a baixar o .fit).
+// Pede o código do aparelho e envia. Vazio = esquece o pareamento (o ⌚ das
+// rotas salvas volta a baixar o .fit).
 function pairGarmin(kind, id) {
+  _garminEm = Date.now();
   const typed = window.prompt(
     'Código do aparelho: abra o app Amora no Garmin e digite os 6 caracteres da tela de início.\n'
-    + 'Deixe vazio pra desparear (o ⌚ volta a baixar o arquivo .fit).',
+    + 'Deixe vazio pra desparear.',
     storage.get(GARMIN_CODE_KEY) || '');
   if (typed === null) return;
   const code = typed.replace(/[\s-]/g, '').toLowerCase();   // "ABC 234" → "abc234"
@@ -20725,6 +20897,7 @@ function pairGarmin(kind, id) {
 }
 
 async function sendToGarmin(kind, id, code) {
+  _garminEm = Date.now();
   const retype = () => pairGarmin(kind, id);
   try {
     const res = await fetch('./garmin/send', {
