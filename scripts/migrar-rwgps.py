@@ -34,6 +34,7 @@ import urllib.request
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "backend"))
 import rwgps  # noqa: E402
+from rwgps import important, planar, seg_dist  # noqa: E402
 
 PAS = "https://id.pedalhidrografi.co/passeio/"
 SITE = "https://amora.pedalhidrografi.co"
@@ -87,40 +88,6 @@ def enc(pts):
             out.append(chr(d + 63))
         prev = cur
     return "".join(out)
-
-
-def planar(pts):
-    k = 111320.0
-    c = math.cos(math.radians(pts[0][0]))
-    return [((lo - pts[0][1]) * k * c, (la - pts[0][0]) * k) for la, lo in pts]
-
-
-def seg_dist(p, a, b):
-    dx, dy = b[0] - a[0], b[1] - a[1]
-    n = dx * dx + dy * dy
-    t = 0 if n == 0 else max(0, min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / n))
-    return math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy)
-
-
-def important(xy, keep, tol=0.0, limit=None):
-    """Douglas–Peucker a partir dos índices `keep`: entra sempre o que mais desvia,
-    até `limit` pontos ou até ninguém desviar mais que `tol`."""
-    import heapq
-    keep, heap = set(keep), []
-
-    def push(a, b):
-        best = max(((seg_dist(xy[i], xy[a], xy[b]), i) for i in range(a + 1, b)), default=None)
-        if best and best[0] > tol:
-            heapq.heappush(heap, (-best[0], best[1], a, b))
-    ks = sorted(keep)
-    for a, b in zip(ks, ks[1:]):
-        push(a, b)
-    while heap and (limit is None or len(keep) < limit):
-        _d, i, a, b = heapq.heappop(heap)
-        keep.add(i)
-        push(a, i)
-        push(i, b)
-    return sorted(keep)
 
 
 def build_state(route, name):

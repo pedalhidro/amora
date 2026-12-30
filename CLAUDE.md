@@ -1823,7 +1823,9 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   pontos de interesse em `state.pois` (`[lat, lng, nome, símbolo]`), AO LADO da
   rota — um wp fora da linha vira desvio no editor. O editor só os mostra
   (`_sidePois`, por id de rota salva) e os devolve ao salvar; o `/save-route`
-  guarda os que já tinha se o estado vier sem a chave (`pois: []` tira). `source: {url, date}` na entrada guarda a origem: é o que
+  guarda os que já tinha se o estado vier sem a chave (`pois: []` tira). O
+  traçado do `routes.json` fica com os 400 pontos que mais definem a forma
+  (`downsample_and_round`), não um a cada N. `source: {url, date}` na entrada guarda a origem: é o que
   torna rodar de novo inofensivo, data a rota pelo passeio na lista do Carregar e
   a deixa fora da camada "Rotas salvas no Amora" (já está na do Censo).
 - **"Subir imagens para este passeio" fixa o passeio (v495).**
