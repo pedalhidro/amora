@@ -2129,6 +2129,16 @@ def health():
     return "ok\n"
 
 
+@app.get("/config.json")
+def public_config():
+    """O que a página precisa saber do ambiente. A chave da CARTO (mapas de fundo
+    Positron e Voyager) é pública por natureza: vai no endereço de cada telha, e
+    quem a protege é a lista de domínios no painel deles. Nada secreto entra aqui."""
+    resp = jsonify(cartoKey=os.environ.get("CARTO_API_KEY", "").strip() or None)
+    resp.headers["Cache-Control"] = "no-cache"
+    return resp
+
+
 @app.post("/reload")
 def reload_caches():
     """Invalida os caches do validador (shapes/ontology) e do catálogo
@@ -6032,7 +6042,7 @@ Quatro camadas do [OpenInfraMap](https://openinframap.org/): **Energia**, **Águ
 
 ## Mapas base e camadas próprias
 
-- **OpenStreetMap** e **Satélite** são os mapas de fundo.
+- **OpenStreetMap**, **OpenStreetMap claro** (em cinza, pro que vai por cima aparecer mais), **Positron** e **Voyager** (da [CARTO](https://carto.com/attribution/), com dados do OpenStreetMap) e **Satélite** são os mapas de fundo.
 - **Custom XYZ** e **Custom WMS** permitem acrescentar ao mapa uma camada de telhas de qualquer endereço.
 
 ## Usar estas camadas em outro lugar

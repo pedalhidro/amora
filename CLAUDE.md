@@ -1487,6 +1487,24 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   (espelho em Ajustes › Ao abrir o amora). Avisos dela vão em faixa (`welcomeNotice`), não no toast
   comum — ligar o Viário dispara os toasts de carga dele, que cobririam o
   aviso.
+- **Mapas de fundo (v498).** `BASE_LAYERS` (app.js): OpenStreetMap, OpenStreetMap
+  claro (as mesmas telhas com o filtro de CSS `.osm-claro`, números do Bici
+  Busão), Positron e Voyager (CARTO) e Satélite. Regras:
+  - **Mapas de rua (`STREET_BASES`) são um por vez**: ligar um PELO TOQUE desliga
+    os outros (`swapStreetBase`); o Satélite fica fora da troca, menos se cobrir
+    por inteiro o que foi escolhido. O `'osm'` dos presets quer dizer "o mapa de
+    rua da pessoa" (`streetBase()`): cena e tela de início não o trocam.
+  - **CARTO pede chave** (`CARTO_API_KEY`: `.env` ou a variable do repo no GitHub →
+    `deploy-cloudrun.sh` → `GET /config.json` → `cartoMaps`), pública e presa aos
+    domínios no painel deles. Sem ela as duas linhas não aparecem, e uma camada já
+    ligada mostra telhas do OSM no lugar.
+  - **Termos da CARTO:** os créditos dela e do OSM ficam no mapa
+    (`mapCredit.watchTiles(layer, credits)`) e na Arte de anúncio (`cartoCredit`,
+    mesmo com a caixa desligada); o host NÃO entra no `TILE_HOSTS` do SW (máx. 30
+    dias de cache); nada de repassar telhas pelo servidor; o card de rota, que não
+    leva crédito, é composto com telhas do OSM (`cartoMaps.hold`).
+  - Filtro de CSS num contêiner de telhas chega à exportação pelo `collectLeaves`
+    do poster.js; onde falta `ctx.filter` (Safari), `filterRgb` refaz a conta.
 - **Interface v451 (revisão de usabilidade de 12/2026; regras em
   `docs/DESIGN-VISUAL.md`, seção "A interface").** O que quem mexe na interface
   precisa saber:

@@ -386,31 +386,33 @@ function localMatrix(cs) {
 // ordenados por z-index (estável na ordem do DOM). A opacidade é multiplicada
 // até a folha — exato pros panes do Leaflet, onde cada renderizador SVG/canvas
 // é uma folha só e os tiles não se sobrepõem.
-function collectLeaves(el, M, alpha, out, skip) {
+function collectLeaves(el, M, alpha, out, skip, outer = 'none') {
   if (skip && skip(el)) return;
   const cs = getComputedStyle(el);
   if (cs.display === 'none' || cs.visibility === 'hidden') return;
   const a = alpha * num(parseFloat(cs.opacity), 1);
   if (a < 0.004) return;
   const m = M.multiply(localMatrix(cs));
+  // Filtro de um contêiner (o cinza do "OpenStreetMap claro") vale pras folhas dele.
+  const filter = cs.filter && cs.filter !== 'none' ? cs.filter : outer;
   const tag = el.tagName.toLowerCase();
   if (tag === 'img') {
-    if (el.complete && el.naturalWidth) out.push({ kind: 'img', el, m, a, w: el.offsetWidth || el.width, h: el.offsetHeight || el.height, filter: cs.filter, tile: true });
+    if (el.complete && el.naturalWidth) out.push({ kind: 'img', el, m, a, w: el.offsetWidth || el.width, h: el.offsetHeight || el.height, filter, tile: true });
     return;
   }
   if (tag === 'canvas') {
-    if (el.width && el.height) out.push({ kind: 'canvas', el, m, a, w: el.offsetWidth || el.width, h: el.offsetHeight || el.height, filter: cs.filter, tile: el.classList.contains('leaflet-tile') });
+    if (el.width && el.height) out.push({ kind: 'canvas', el, m, a, w: el.offsetWidth || el.width, h: el.offsetHeight || el.height, filter, tile: el.classList.contains('leaflet-tile') });
     return;
   }
   if (tag === 'svg') {
     const w = el.width?.baseVal?.value || parseFloat(cs.width) || 0;
     const h = el.height?.baseVal?.value || parseFloat(cs.height) || 0;
-    if (w && h) out.push({ kind: 'svg', el, m, a, w, h, filter: cs.filter });
+    if (w && h) out.push({ kind: 'svg', el, m, a, w, h, filter });
     return;
   }
   const kids = Array.from(el.children, (c, i) => ({ c, i, z: parseInt(getComputedStyle(c).zIndex, 10) || 0 }));
   kids.sort((p, q) => p.z - q.z || p.i - q.i);
-  for (const { c } of kids) collectLeaves(c, m, a, out, skip);
+  for (const { c } of kids) collectLeaves(c, m, a, out, skip, filter);
 }
 const SVG_STYLE_PROPS = ['display', 'visibility', 'opacity', 'fill', 'fill-opacity', 'fill-rule',
   'stroke', 'stroke-width', 'stroke-opacity', 'stroke-dasharray', 'stroke-dashoffset',
@@ -455,6 +457,41 @@ async function cleanImageSource(img, signal) {
 }
 
 
+// Safari sem `ctx.filter`: o filtro de CSS de uma telha é refeito nos pixels.
+// Só as três funções que o app usa em mapa, com as fórmulas da especificação.
+const CANVAS_FILTER = typeof CanvasRenderingContext2D !== 'undefined' && 'filter' in CanvasRenderingContext2D.prototype;
+export function filterRgb(rgb, filter) {
+  for (const [, fn, arg] of filter.matchAll(/([a-z]+)\(([\d.]+)\)/g)) {
+    const k = Number(arg);
+    const luma = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+    for (let c = 0; c < 3; c++) {
+      let v = rgb[c];
+      if (fn === 'grayscale') v += (luma - v) * Math.min(k, 1);
+      else if (fn === 'contrast') v = (v - 127.5) * k + 127.5;
+      else if (fn === 'brightness') v *= k;
+      rgb[c] = Math.max(0, Math.min(255, v));
+    }
+  }
+  return rgb;
+}
+function filterPixels(src, filter) {
+  const canvas = document.createElement('canvas');
+  canvas.width = src.naturalWidth || src.width;
+  canvas.height = src.naturalHeight || src.height;
+  const g = canvas.getContext('2d', { willReadFrequently: true });
+  g.drawImage(src, 0, 0);
+  const image = g.getImageData(0, 0, canvas.width, canvas.height);
+  const d = image.data;
+  const rgb = [0, 0, 0];
+  for (let i = 0; i < d.length; i += 4) {
+    rgb[0] = d[i]; rgb[1] = d[i + 1]; rgb[2] = d[i + 2];
+    filterRgb(rgb, filter);
+    d[i] = rgb[0]; d[i + 1] = rgb[1]; d[i + 2] = rgb[2];
+  }
+  g.putImageData(image, 0, 0);
+  return canvas;
+}
+
 // Desenha em `g` o que o mapa está mostrando, pane por pane, na ordem e com a
 // opacidade da tela (px de CSS do contêiner). `skip(el)` deixa um nó de fora —
 // quem usa: a arte (tudo) e a prévia de link de uma rota (só as camadas de
@@ -470,6 +507,7 @@ export async function composeMap(map, g, signal, skip = null) {
       if (op.kind === 'img') op.src = await cleanImageSource(op.el, signal);
       else if (op.kind === 'svg') op.src = await rasterizeSvg(op.el, op.w, op.h);
       else op.src = op.el;
+      if (op.kind === 'img' && op.src && op.filter !== 'none' && !CANVAS_FILTER) op.src = filterPixels(op.src, op.filter);
     } catch {
       op.src = null;
       if (op.kind === 'img') { try { failed.add(new URL(op.el.src).hostname); } catch { failed.add('?'); } }
@@ -481,7 +519,7 @@ export async function composeMap(map, g, signal, skip = null) {
     g.save();
     g.setTransform(op.m);
     g.globalAlpha = op.a;
-    if (op.filter && op.filter !== 'none') g.filter = op.filter;
+    if (op.filter && op.filter !== 'none' && CANVAS_FILTER) g.filter = op.filter;
     // Tiles vizinhos desenhados um a um deixam um fio na emenda (a borda
     // suavizada deixa ver a camada de baixo — pior girado ou em zoom
     // fracionário): cada tile transborda ~½ px de saída pros vizinhos.
@@ -1179,7 +1217,7 @@ export function createPoster(ctx) {
     const out = [];
     for (const p of parts) {
       if (isOsm(p)) out.push(`${p.text} (${osmUrl.replace(/^https?:\/\/(www\.)?/, '')})`);
-      else if (state.attribution) out.push(p.text);
+      else if (state.attribution || p.html === ctx.cartoCredit) out.push(p.text);   // a CARTO exige em imagem
     }
     return out.join(' · ');
   }
