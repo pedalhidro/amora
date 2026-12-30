@@ -100,9 +100,9 @@ one optional hosted deploy target, not a dependency.
   (`drawCollage` em `lib/collage.js`, a MESMA do `upload_images.html`: as fotos
   cobrem os 1080×1920 inteiros em fileiras justificadas pela proporção de cada
   uma, e uma etiqueta dentro da área segura do story do Instagram,
-  y ∈ [270, 1570], traz o passeio e o **QR** do mesmo link; ≥ 8 fotos se
-  dividem acima e abaixo da etiqueta pra nenhuma sumir atrás dela —
-  `test/collage.test.mjs`; 🎲 sorteio de 6) com share sheet (`navigator.share` com arquivo —
+  y ∈ [270, 1570], traz o passeio e o **QR** do mesmo link; `collageCells`
+  escolhe entre uma grade só e as fotos divididas acima e abaixo da etiqueta,
+  pra nenhuma sumir atrás dela — `test/collage.test.mjs`; 🎲 sorteio de 6) com share sheet (`navigator.share` com arquivo —
   no iPhone é o caminho pras Fotos), download e copiar link. O "📍 Ver no
   mapa" da galeria STANDALONE navega pra `/#midia=<hash>`
   (`tryOpenMediaFromHash` → `galleryShowMedia`, que ESPERA os catálogos de

@@ -3,7 +3,7 @@
 // conferido no navegador.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { justifiedRows, collageCells, wrapText, COLLAGE_W as W, COLLAGE_H as H, SAFE_BOTTOM } from '../web/lib/collage.js';
+import { justifiedRows, collageCells, uncovered, wrapText, COLLAGE_W as W, COLLAGE_H as H, SAFE_BOTTOM } from '../web/lib/collage.js';
 
 const LABEL = { x: 48, w: W - 96, top: SAFE_BOTTOM - 336, bottom: SAFE_BOTTOM };
 const GAP = 4;
@@ -45,15 +45,13 @@ test('as fotos cobrem a imagem inteira, sem buraco nem sobreposição', () => {
 });
 
 test('nenhuma foto fica escondida atrás da etiqueta', () => {
-  let worst = 1;
-  for (let n = 1; n <= 60; n++) for (const seed of [1, 7, 42]) {
-    for (const c of collageCells(aspects(n, seed), LABEL, W, H, GAP)) {
-      const ox = Math.max(0, Math.min(c.x + c.w, LABEL.x + LABEL.w) - Math.max(c.x, LABEL.x));
-      const oy = Math.max(0, Math.min(c.y + c.h, LABEL.bottom) - Math.max(c.y, LABEL.top));
-      worst = Math.min(worst, 1 - (ox * oy) / (c.w * c.h));
-    }
-  }
-  assert.ok(worst > 0.3, `a mais coberta mostra só ${(worst * 100).toFixed(0)}%`);
+  // Fotos de celular: todas deitadas, todas em pé, alternadas e sortidas.
+  const sets = (n) => [Array(n).fill(4 / 3), Array(n).fill(3 / 4), Array.from({ length: n }, (_, i) => (i % 2 ? 0.75 : 4 / 3)),
+    aspects(n, 1), aspects(n, 7), aspects(n, 42)];
+  for (let n = 1; n <= 60; n++) sets(n).forEach((as, k) => {
+    const worst = Math.min(...collageCells(as, LABEL, W, H, GAP).map((c) => uncovered(c, LABEL)));
+    assert.ok(worst >= 0.4, `${n} fotos (conjunto ${k}): a mais coberta mostra só ${(worst * 100).toFixed(0)}%`);
+  });
 });
 
 test('foto só, e proporção ilegível', () => {
