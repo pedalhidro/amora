@@ -835,6 +835,10 @@ Key flows:
     desenho, redesenho a cada passo do giro; vizinhas se sobrepõem nos cantos
     e o toque vale pra de cima); `settings.mosaic.rotateWithMap` faz girarem
     junto. Desenho e `hitTest` mudam JUNTOS (os dois percorrem `order`).
+  - `L.Layer` não tem `initialize`: camada própria (`L.Layer.extend`) precisa do seu,
+    com `L.setOptions`, senão o `pane` se perde e ela cai no overlayPane, por cima da
+    ordem das camadas (foi o caso do mosaico até a v499). Coberto por um mapa de fundo
+    opaco (`mosaicBuriedAt`), o toque não abre a foto.
   - O canvas não recebe eventos: o toque é um `click` na CAPTURA do contêiner
     do mapa (`mosaicCtl.hitTest`) que abre a mídia na Galeria depois de
     `MOSAIC_OPEN_DELAY_MS` (um 2º clique cancela — o zoom de duplo clique
@@ -1350,9 +1354,9 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
     reconta as camadas que já estão no mapa (o crédito nunca mais zerava). O nó
     é movido entre os cantos (desktop: embaixo à esquerda; ≤ 760 px: em cima à
     direita, sob o botão de camadas).
-  - Depois de recolhido, a licença tem que continuar achável: **Mais › Créditos
-    e licenças** (`#subir-credits`), o pé do painel de camadas e a linha da tela
-    de início — qualquer elemento com `data-open-credits` abre a Ajuda em
+  - Depois de recolhido, a licença tem que continuar achável: o pé do painel de
+    camadas, a Ajuda e a linha da tela de início (o item em Mais saiu na v497) —
+    qualquer elemento com `data-open-credits` abre a Ajuda em
     `#help-credits` (`openCredits`; o foco cai no título porque ele ganha
     `autofocus` por um instante — o controlador de a11y é quem foca). Fonte nova
     entra na lista do `#help-credits` no `index.html`.
@@ -1488,21 +1492,38 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   (espelho em Ajustes › Ao abrir o amora). Avisos dela vão em faixa (`welcomeNotice`), não no toast
   comum — ligar o Viário dispara os toasts de carga dele, que cobririam o
   aviso.
+- **Mapas de fundo (v498).** `BASE_LAYERS` (app.js): OpenStreetMap, OpenStreetMap
+  claro (as mesmas telhas com o filtro de CSS `.osm-claro`, números do Bici
+  Busão), Positron e Voyager (CARTO) e Satélite. Regras:
+  - **Mapas de rua (`STREET_BASES`) são um por vez**: ligar um PELO TOQUE desliga
+    os outros (`swapStreetBase`); o Satélite fica fora da troca, menos se cobrir
+    por inteiro o que foi escolhido. O `'osm'` dos presets quer dizer "o mapa de
+    rua da pessoa" (`streetBase()`): cena e tela de início não o trocam.
+  - **CARTO pede chave** (`CARTO_API_KEY`: `.env` ou a variable do repo no GitHub →
+    `deploy-cloudrun.sh` → `GET /config.json` → `cartoMaps`), pública e presa aos
+    domínios no painel deles. Sem ela as duas linhas não aparecem, e uma camada já
+    ligada mostra telhas do OSM no lugar.
+  - **Termos da CARTO:** os créditos dela e do OSM ficam no mapa
+    (`mapCredit.watchTiles(layer, credits)`) e na Arte de anúncio (`cartoCredit`,
+    mesmo com a caixa desligada); o host NÃO entra no `TILE_HOSTS` do SW (máx. 30
+    dias de cache); nada de repassar telhas pelo servidor; o card de rota, que não
+    leva crédito, é composto com telhas do OSM (`cartoMaps.hold`).
+  - Filtro de CSS num contêiner de telhas chega à exportação pelo `collectLeaves`
+    do poster.js; onde falta `ctx.filter` (Safari), `filterRgb` refaz a conta.
 - **Interface v451 (revisão de usabilidade de 12/2026; regras em
   `docs/DESIGN-VISUAL.md`, seção "A interface").** O que quem mexe na interface
   precisa saber:
   - **Barra por destino:** Passeios · Traçar · Galeria · Memória · **Novo**
     (`#novo-modal`: enviar fotos, formulário completo, cadastrar passeio, arte
     de anúncio) · **Mais** (`#subir-modal`: tela de início, Censo, localização,
-    GPX, Ajustes, Ajuda, créditos, esconder a barra). Os ids antigos ficaram (`subir-btn` é o "Mais") — são
+    GPX, Ajustes, Ajuda). Os ids antigos ficaram (`subir-btn` é o "Mais") — são
     referenciados por código e testes.
   - **Lista de passeios, a busca (v487):** quem decide o que aparece é
     `refreshRideList`: na LISTA, período E busca; no MAPA, a busca só vale com a
     lista à vista (`routesSidebarOpen`). O que se acha está em `rideHaystack`.
     Filtro novo entra ali, nunca num `setRouteVisible` solto.
-  - **Coluna de botões do mapa:** busca, zoom, localização, norte. `#header-toggle`
-    só aparece com a barra escondida (Mais › Esconder a barra), pra trazê-la de
-    volta.
+  - **Coluna de botões do mapa:** busca, zoom, localização, norte. A
+    barra de cima está sempre à vista (escondê-la saiu na v497).
   - **Largura das folhas no celular:** de ponta a ponta, por uma regra só
     (`.modal:not(.modal-window) > .modal-content`); a largura que cada
     `.xxx-content` declara é a da janela no desktop.
@@ -2029,7 +2050,7 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   - `sheet` (o resto): folha de 38vh em cima da barra do editor ou da navegação
     (`--pane-bottom`; o perfil some no celular). Puxar pra cima = `.is-tall`; pra
     baixo recolhe, depois fecha.
-  **Ajuste de uma camada só mora no ⋯ › Configurar dela, não em Ajustes (v497)**: um
+  **Ajuste de uma camada só mora no ⋯ › Configurar dela, não em Ajustes (v499)**: um
   `.layer-pane` no `index.html` feito de controles `data-setting="grupo.chave"`
   (`data-unit`/`data-scale` pro número ao lado da régua; `data-keep` = "Restaurar
   padrões" não mexe), mais `gear: '<dica do menu>'` e `edit: () => openLayerPane(id)`

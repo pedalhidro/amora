@@ -2129,6 +2129,16 @@ def health():
     return "ok\n"
 
 
+@app.get("/config.json")
+def public_config():
+    """O que a página precisa saber do ambiente. A chave da CARTO (mapas de fundo
+    Positron e Voyager) é pública por natureza: vai no endereço de cada telha, e
+    quem a protege é a lista de domínios no painel deles. Nada secreto entra aqui."""
+    resp = jsonify(cartoKey=os.environ.get("CARTO_API_KEY", "").strip() or None)
+    resp.headers["Cache-Control"] = "no-cache"
+    return resp
+
+
 @app.post("/reload")
 def reload_caches():
     """Invalida os caches do validador (shapes/ontology) e do catálogo
@@ -6032,7 +6042,7 @@ Quatro camadas do [OpenInfraMap](https://openinframap.org/): **Energia**, **Águ
 
 ## Mapas base e camadas próprias
 
-- **OpenStreetMap** e **Satélite** são os mapas de fundo.
+- **OpenStreetMap**, **OpenStreetMap claro** (em cinza, pro que vai por cima aparecer mais), **Positron** e **Voyager** (da [CARTO](https://carto.com/attribution/), com dados do OpenStreetMap) e **Satélite** são os mapas de fundo.
 - **Custom XYZ** e **Custom WMS** permitem acrescentar ao mapa uma camada de telhas de qualquer endereço.
 
 ## Usar estas camadas em outro lugar
@@ -6045,7 +6055,7 @@ O mapa de fundo **OpenStreetMap**, as camadas **Morros e Águas**, **Cicloinfra 
 
 O amora publica os extratos que ele mesmo lê: vias do mundo todo, cursos d'água, cristas e ciclovias da América do Sul e o oceano do mundo, em FlatGeobuf, em `https://fabdem.pedalhidrografi.co/viario/<nome>.fgb` (`south-america-viario`, `south-america-hidro`, `south-america-cicloinfra`, `south-america-water-areas`, `south-america-water-rivers`, `world-sea`; o resto do mundo em partes, como `world-viario-europe-w`), e a malha viária da Grande São Paulo em `https://telhas.pedalhidrografi.co/viario/sampa-viario-graph.bin`. São bancos de dados derivados do OpenStreetMap e seguem sob a mesma licença: quem usar dá o crédito ao OpenStreetMap e, se alterar os dados, distribui o resultado sob a ODbL. O aviso que acompanha os arquivos fica em `https://fabdem.pedalhidrografi.co/viario/LICENSE.txt`.
 
-As outras fontes de cada camada estão em **Mais › Créditos e licenças**, no mapa.
+As outras fontes de cada camada estão em **Mais › Ajuda**, na parte Créditos e licenças, no mapa.
 """
 
 _ROUTES_INDEX_MAX = 2000   # teto de segurança da listagem do /rotas

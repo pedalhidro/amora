@@ -108,6 +108,9 @@ jobs:
           # Garmin LiveTrack: "Apelido=perfil;…". Segredo só pra não sair no log
           # público do Actions; sem ele, a leitura fica desligada.
           AMORA_LIVETRACK: ${{ secrets.AMORA_LIVETRACK }}
+          # Mapas de fundo da CARTO (Positron, Voyager). Pública, presa aos
+          # domínios no painel deles; sem ela as duas camadas não aparecem.
+          CARTO_API_KEY: ${{ vars.CARTO_API_KEY }}
         # --no-catalog-push: NÃO empurra tours.ttl/identities.ttl (dual-writer;
         # o bucket é vigente). Deploy de código + sync de shapes/ontology só.
         run: bash scripts/deploy-cloudrun.sh --no-catalog-push

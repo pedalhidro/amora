@@ -113,6 +113,8 @@ and `web/photos/` from a backend run.
 `.env` is gitignored. Build steps are the only thing that touches
 credentials.
 
+- `CARTO_API_KEY` (optional) — [free CARTO basemaps key](https://carto.com/basemaps/apikey/),
+  locked to your domains; turns on the Positron and Voyager base maps.
 - `RWGPS_API_KEY` — request one at <https://ridewithgps.com/api>.
 - `RWGPS_AUTH_TOKEN` — auth token for the user account that owns the routes.
   You can get it by `POST`ing email+password to
@@ -156,4 +158,4 @@ contributors, under the [Open Database License](https://opendatacommons.org/lice
 The FlatGeobuf extracts and the road graph that `scripts/build-viario.py`
 publishes are derivative databases under that same licence; the script writes a
 `LICENSE.txt` that is published next to them. Every other source is listed in
-the app, under Mais › Créditos e licenças.
+the app, under Mais › Ajuda (Créditos e licenças).

@@ -286,6 +286,15 @@ if [[ "$DEPLOY_CODE" == 1 ]]; then
     echo "→ Garmin LiveTrack ligado (AMORA_LIVETRACK)."
   fi
 
+  # Mapas de fundo da CARTO (GET /config.json). Pública; vazia = não oferecidos.
+  if [[ -z "${CARTO_API_KEY:-}" && -f "$REPO_ROOT/.env" ]]; then
+    CARTO_API_KEY="$(grep -E '^CARTO_API_KEY=' "$REPO_ROOT/.env" | tail -1 | cut -d= -f2- | tr -d '"' | tr -d "'" || true)"
+  fi
+  if [[ -n "${CARTO_API_KEY:-}" ]]; then
+    RUN_ENV_VARS="$RUN_ENV_VARS,CARTO_API_KEY=$CARTO_API_KEY"
+    echo "→ Mapas de fundo da CARTO ligados (CARTO_API_KEY)."
+  fi
+
   echo "→ Deploy do service $SERVICE (build pelo Cloud Build a partir de $REPO_ROOT/Dockerfile)…"
   $DRY gcloud run deploy "$SERVICE" \
     --source="$REPO_ROOT" \

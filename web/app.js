@@ -103,7 +103,7 @@ const SETTINGS_DEFAULTS = {
   },
   mapDefaults: {
     startZoom: 12,                      // aplicado no load inicial
-    baseLayer: 'osm',                   // 'osm' | 'satellite'
+    baseLayer: 'osm',                   // id de um mapa base (BASE_LAYERS)
   },
   welcome: {
     // Tela de início (ver "Tela de boas-vindas" lá embaixo). As duas chaves
@@ -331,8 +331,7 @@ if (window.ResizeObserver) {
 // Attribution_Guidelines) pede o crédito À VISTA quando o mapa aparece, num
 // canto dele, sem exigir toque — e deixa recolher: no primeiro gesto no mapa
 // (arrastar, zoom, clique) ou depois de cinco segundos. Recolhido, a licença
-// tem que seguir achável: Mais › Créditos e licenças e o pé do painel de
-// camadas. É o que este bloco faz, em cima do controle de atribuição do
+// tem que seguir achável: o pé do painel de camadas e a Ajuda (Mais › Ajuda). É o que este bloco faz, em cima do controle de atribuição do
 // próprio Leaflet (que já sabe o que está no mapa):
 //   • ABERTO ao carregar e sempre que entra uma fonte ainda não mostrada nesta
 //     visita — a linha inteira, OpenStreetMap primeiro;
@@ -350,7 +349,7 @@ if (window.ResizeObserver) {
 // que o dado está sob a Open Database License; o link pra página de copyright
 // é UM jeito de dizer isso, escrever "ODbL" no próprio crédito é outro (é o
 // que a ODbL 4.3 pede: saber de onde veio e sob qual licença). O link segue em
-// Mais › Créditos e licenças, no pé do painel de camadas e na tela de início
+// na Ajuda, no pé do painel de camadas e na tela de início
 // (OSM_CREDIT_LINK), pra quem quer ler a licença.
 // Camada do próprio coletivo (o relevo colorido) não declara crédito no mapa.
 const OSM_COPYRIGHT_URL = 'https://www.openstreetmap.org/copyright';
@@ -360,6 +359,9 @@ const CREDIT_SEP = ' · ';
 // false = recolhe também com as telhas do OSM à vista (a leitura frouxa: a
 // política de telhas manda "seguir a diretriz", e a diretriz deixa recolher).
 const OSM_TILE_CREDIT_STAYS = true;
+// Mapas de fundo da CARTO: os termos deles pedem os dois créditos (OpenStreetMap
+// e CARTO) à vista o tempo todo, no mapa e em imagem.
+const CARTO_CREDIT = '<a href="https://carto.com/attribution/" target="_blank" rel="noopener">CARTO</a>';
 // Metrô e trens, ônibus e bicicletários chegam já preparados pelo busão.
 const BUSAO_CREDIT = '<a href="https://busao.bicisampa.info/" target="_blank" rel="noopener">Bici Busão Sampa</a>';
 const CREDIT_OPEN_MS = 5000;
@@ -374,7 +376,7 @@ const mapCredit = (() => {
   let open = false;
   let shownMs = 0;          // quanto tempo a linha aberta ficou DE FATO à vista
   let timer = null;
-  let osmTilesOn = false;
+  const pinned = new Map(); // camada de telhas → partes que ficam com ela no mapa
   let partsKey = '';        // as partes da última vez, pra avisar quando mudam
   const textOf = (html) => new DOMParser().parseFromString(html, 'text/html').body.textContent.trim();
   // As partes à vista agora: [{html, text}], OpenStreetMap primeiro, sem repetir.
@@ -417,8 +419,8 @@ const mapCredit = (() => {
     if (!open && now.some((p) => !seen.has(p.text))) { open = true; shownMs = 0; }
     if (open && !now.length) open = false;
     if (open && !timer) timer = setTimeout(tick, 500);
-    const stays = OSM_TILE_CREDIT_STAYS && osmTilesOn;
-    const show = open ? now : now.filter((p) => stays && p.html === OSM_CREDIT);
+    const stays = new Set([...pinned].flatMap(([layer, credits]) => (map.hasLayer(layer) ? credits : [])));
+    const show = open ? now : now.filter((p) => stays.has(p.html));
     const html = show.map((p) => p.html).join(CREDIT_SEP);
     if (el.innerHTML !== html) el.innerHTML = html;
     el.classList.toggle('is-open', open);
@@ -463,9 +465,9 @@ const mapCredit = (() => {
     add(html) { ctl.addAttribution(html); },
     remove(html) { ctl.removeAttribution(html); },
     // A camada de telhas cujo crédito FICA enquanto ela está no mapa.
-    watchTiles(layer) {
-      layer.on('add remove', () => { osmTilesOn = map.hasLayer(layer); render(); });
-      osmTilesOn = map.hasLayer(layer);
+    watchTiles(layer, credits = OSM_TILE_CREDIT_STAYS ? [OSM_CREDIT] : []) {
+      pinned.set(layer, credits);
+      layer.on('add remove', render);
       render();
     },
   };
@@ -500,7 +502,7 @@ const poolBadgeSlot = (() => {
 // presença espacial (loop de áudio, vídeo fantasma) não entram aqui.
 const LAYER_PANE = (id) => `phlyr-${id}`;
 const DEFAULT_LAYER_ORDER = [
-  'osm', 'satellite',          // mapas base (fundo)
+  'osm', 'osm-claro', 'carto-voyager', 'carto-positron', 'satellite',   // mapas base (fundo)
   'camera-topo',               // relevo FABDEM (abaixo da topografia colorida)
   'rmsampa',                   // topografia colorida
   'sara1930',                  // SARA 1930 (histórico)
@@ -839,13 +841,21 @@ map.on('popupclose', (e) => {
 // (o WMS do GeoSampa só manda ACAO quando há Origin e sem Vary: Origin — fica
 // sem). Os preconnects do index.html levam crossorigin pelo mesmo motivo.
 const TILE_CORS = '';
-const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  maxZoom: 19,
-  crossOrigin: TILE_CORS,
-  pane: LAYER_PANE('osm'),
-  attribution: OSM_CREDIT,
-});
-mapCredit.watchTiles(osm);
+const osmTiles = (paneId, options) => {
+  const layer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    crossOrigin: TILE_CORS,
+    pane: LAYER_PANE(paneId),
+    attribution: OSM_CREDIT,
+    ...options,
+  });
+  mapCredit.watchTiles(layer);
+  return layer;
+};
+const osm = osmTiles('osm');
+// As mesmas telhas, em cinza e lavadas por CSS (.osm-claro), como no Bici Busão:
+// o que se desenha por cima (rotas, ciclovias) aparece mais.
+const osmClaro = osmTiles('osm-claro', { className: 'osm-claro' });
 const satellite = L.tileLayer(
   'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
   {
@@ -856,8 +866,82 @@ const satellite = L.tileLayer(
       'Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community',
   },
 );
-// Camada base inicial vem do settings.mapDefaults.baseLayer.
-(settings.mapDefaults.baseLayer === 'satellite' ? satellite : osm).addTo(map);
+
+// ─── Mapas de fundo da CARTO: Positron e Voyager ─────────────────────────────
+// Desde 09/2026 toda telha da CARTO pede uma chave (gratuita, presa aos domínios
+// no painel deles). Ela é pública por natureza (vai no endereço de cada telha) e
+// chega do servidor em /config.json (env CARTO_API_KEY). Sem chave as linhas não
+// aparecem no painel; se a camada já estava ligada (neste aparelho, ou num link
+// de rota), telhas do OpenStreetMap ficam no lugar dela.
+// Termos (carto.com/legal/basemap-terms): crédito sempre à vista (CARTO_CREDIT),
+// nada de cache nosso por mais de 30 dias (por isso o host NÃO está no TILE_HOSTS
+// do sw.js) nem de repassar as telhas pelo servidor. E imagem só com o crédito
+// legível: como o card de rota não leva crédito nenhum, ele usa as telhas do OSM
+// (`cartoMaps.hold`).
+const CARTO_KEY_STORE = 'phidro:cartoKey';
+const cartoMaps = (() => {
+  let key = storage.get(CARTO_KEY_STORE) || '';   // a última que o servidor deu
+  let held = false;
+  const all = [];
+  function make(id, style) {
+    const tiles = L.tileLayer(`https://{s}.basemaps.cartocdn.com/${style}/{z}/{x}/{y}{r}.png?key={key}`, {
+      key: () => encodeURIComponent(key),
+      subdomains: 'abcd',
+      maxZoom: 19,
+      maxNativeZoom: 18,
+      crossOrigin: TILE_CORS,
+      pane: LAYER_PANE(id),
+      attribution: [OSM_CREDIT, CARTO_CREDIT].join(CREDIT_SEP),
+    });
+    mapCredit.watchTiles(tiles, [OSM_CREDIT, CARTO_CREDIT]);
+    const standIn = osmTiles(id);
+    let on = false;
+    const ctl = {
+      id,
+      isOn: () => on,
+      sync() {
+        const use = !on ? null : key && !held ? tiles : standIn;
+        for (const l of [tiles, standIn]) if (l !== use && map.hasLayer(l)) map.removeLayer(l);
+        if (use && !map.hasLayer(use)) use.addTo(map);
+      },
+      show() { on = true; ctl.sync(); },
+      hide() { on = false; ctl.sync(); offer(); },
+      setOpacity(frac) { tiles.setOpacity(frac); standIn.setOpacity(frac); },
+    };
+    all.push(ctl);
+    return ctl;
+  }
+  const positron = make('carto-positron', 'light_all');
+  const voyager = make('carto-voyager', 'rastertiles/voyager');
+  // Linha do painel e opção em Ajustes: só com chave. Uma camada já ligada fica à
+  // vista mesmo sem ela, senão não haveria como desligá-la.
+  function offer() {
+    for (const c of all) {
+      document.querySelector(`.layer-panel .layer-row[data-id="${c.id}"]`)
+        ?.classList.toggle('layer-row-hidden', !key && !c.isOn());
+      const opt = document.querySelector(`select[data-setting="mapDefaults.baseLayer"] option[value="${c.id}"]`);
+      if (opt) { opt.hidden = !key; opt.disabled = !key; }
+    }
+  }
+  return {
+    positron, voyager, offer,
+    hold(v) { held = v; for (const c of all) c.sync(); },
+    async loadKey() {
+      let next;
+      try {
+        const res = await fetch('./config.json');
+        if (!res.ok) return;
+        next = (await res.json()).cartoKey || '';
+      } catch { return; }   // sem rede, ou hospedagem sem backend: vale a guardada
+      if (typeof next !== 'string' || next === key) return;
+      key = next;
+      storage.set(CARTO_KEY_STORE, key);
+      // Quem estava no mapa com a chave velha é pedido de novo com a nova.
+      for (const c of all) if (c.isOn()) { c.hide(); c.show(); }
+      offer();
+    },
+  };
+})();
 
 // Em telas retina (devicePixelRatio ≥ 2) os tiles de 256px eram ampliados 2×
 // pra preencher a caixa de 256px de CSS = 512px físicos → borrados. Só ficavam
@@ -886,7 +970,7 @@ const rmsampa = L.tileLayer('https://telhas.pedalhidrografi.co/rmsampa-v2/{z}/{x
   bounds: [[RMSAMPA_EXTENT.south, RMSAMPA_EXTENT.west], [RMSAMPA_EXTENT.north, RMSAMPA_EXTENT.east]],
   pane: LAYER_PANE('rmsampa'),
   // Sem `attribution`: é camada do próprio coletivo (as fontes do relevo estão
-  // em Mais › Créditos e licenças).
+  // na Ajuda, em Créditos e licenças).
 }).addTo(map);
 
 // Historical aerial photo mosaic of São Paulo (SARA Brasil, 1930), served
@@ -2553,14 +2637,40 @@ function syncCameraTopoPlaceholders() {
 // ─── Combined layer panel ────────────────────────────────────────────────────
 // A single flat list of layers — each an independent visibility checkbox plus
 // an opacity slider. There is deliberately NO "base vs overlay" distinction:
-// the basemaps are just two layers like any other (both can be on at once),
+// the basemaps are layers like any other (Satélite over a street map, say),
 // and their stacking — like everyone else's — is controlled by the "Ordem de
 // empilhamento" modal.
-const baseDefault = settings.mapDefaults.baseLayer === 'satellite' ? 'satellite' : 'osm';
 const BASE_LAYERS = [
-  { id: 'osm',       label: 'OpenStreetMap', layer: osm,       defaultVisible: baseDefault === 'osm',       defaultPct: 100 },
-  { id: 'satellite', label: 'Satélite',      layer: satellite, defaultVisible: baseDefault === 'satellite', defaultPct: 100 },
+  { id: 'osm',            label: 'OpenStreetMap',       layer: osm },
+  { id: 'osm-claro',      label: 'OpenStreetMap claro', layer: osmClaro },
+  { id: 'carto-positron', label: 'Positron (CARTO)',    ...cartoMaps.positron },
+  { id: 'carto-voyager',  label: 'Voyager (CARTO)',     ...cartoMaps.voyager },
+  { id: 'satellite',      label: 'Satélite',            layer: satellite },
 ];
+// O fundo inicial vem de Ajustes › Ao abrir o amora › Mapa de fundo.
+const baseDefault = BASE_LAYERS.some((l) => l.id === settings.mapDefaults.baseLayer)
+  ? settings.mapDefaults.baseLayer : 'osm';
+for (const l of BASE_LAYERS) {
+  l.defaultPct = 100;
+  l.defaultVisible = l.id === baseDefault;
+  if (l.defaultVisible) { if (l.show) l.show(); else l.layer.addTo(map); }
+}
+// Mapas de rua: opacos e empilhados, dois ligados mostrariam só o de cima. Ligar
+// um desliga os outros. O Satélite fica fora da troca (dá pra misturá-lo com um
+// deles), a não ser que esteja cobrindo por inteiro o que a pessoa escolheu.
+const STREET_BASES = ['osm', 'osm-claro', 'carto-positron', 'carto-voyager'];
+function swapStreetBase(id) {
+  for (const other of STREET_BASES) if (other !== id) setLayerOn(other, false);
+  if (layerOrder.indexOf('satellite') > layerOrder.indexOf(id)
+      && Number(layerSlider('satellite')?.value) === 100) setLayerOn('satellite', false);
+}
+// O mapa de rua da pessoa: o ligado agora, senão o de antes da cena, senão o de
+// Ajustes. As cenas e a tela de início o mantêm no lugar do 'osm' dos presets.
+function streetBase() {
+  return STREET_BASES.find((id) => layerInput(id)?.checked)
+    || STREET_BASES.find((id) => _sceneActive?.prev?.on?.[id])
+    || (STREET_BASES.includes(settings.mapDefaults.baseLayer) ? settings.mapDefaults.baseLayer : 'osm');
+}
 // FeatureGroup das rotas destacadas (botão "Destacar rota" no modal de rota).
 // Guarda cópias 1,5× mais grossas das rotas escolhidas; a linha "Rota destacada"
 // no painel de camadas (só aparece quando há destaque) tem 🗑 pra limpar.
@@ -2642,10 +2752,10 @@ const mosaicCtl = (() => {
 // empilhou acima dele.
 // Um mapa de fundo opaco empilhado acima esconde o mosaico, e as telhas não
 // recebem eventos: foto que não se vê não abre. (Vias, águas e rotas não tapam.)
-const MOSAIC_COVERS = ['osm', 'satellite', 'camera-topo', 'rmsampa', 'sara1930', 'mapa1850'];
+const MOSAIC_COVERS = ['camera-topo', 'rmsampa', 'sara1930', 'mapa1850'];
 function mosaicBuriedAt(x, y) {
   const z = layerOrder.indexOf('mosaic');
-  return MOSAIC_COVERS.some((id) => layerOrder.indexOf(id) > z
+  return [...BASE_LAYERS.map((l) => l.id), ...MOSAIC_COVERS].some((id) => layerOrder.indexOf(id) > z
     && [...map.getPane(LAYER_PANE(id)).querySelectorAll('.leaflet-layer')].some((el) =>
       Number(el.style.opacity || 1) >= 0.85
       && [...el.querySelectorAll('.leaflet-tile-loaded')].some((t) => {
@@ -2969,7 +3079,7 @@ const LAYER_GROUPS = [
     ids: ['bicicletarios', 'paraciclos', 'onibus-bici', 'metro-trens', 'osm-cicloinfra', 'osm-viario'] },
   { id: 'historicos', label: 'Mapas históricos e especiais',
     ids: ['mapa1850', 'sara1930', 'enchente-1929'] },
-  { id: 'bases', label: 'Mapas base', ids: ['satellite', 'osm'] },
+  { id: 'bases', label: 'Mapas base', ids: ['satellite', 'osm', 'osm-claro', 'carto-positron', 'carto-voyager'] },
   { id: 'custom', label: 'Personalizado', ids: ['custom-xyz', 'custom-wms'] },
 ];
 {
@@ -7332,6 +7442,7 @@ async function openPosterEditor(opts = {}) {
       decodePolyline: decodePolylineSafe,
       creditParts: () => mapCredit.parts(),
       osmCredit: OSM_CREDIT,
+      cartoCredit: CARTO_CREDIT,
       osmCopyrightUrl: OSM_COPYRIGHT_URL,
       readTraceDraft: () => readStoredDraft(TRACE_DRAFT_KEY),
       draftShareState,
@@ -9826,6 +9937,7 @@ layerPanel.onAdd = function () {
       // A PESSOA ligou as fotos (não uma cena, que dispara este mesmo evento):
       // com o Traçar aberto elas voltam ao mapa.
       if (l.id === 'photos' && e.isTrusted && e.target.checked) setMediaOffForTrace(false);
+      if (e.isTrusted && e.target.checked && STREET_BASES.includes(l.id)) swapStreetBase(l.id);
       if (o.show && o.hide) { if (e.target.checked) o.show(); else o.hide(); }
       else if (o.layer) {
         if (e.target.checked) o.layer.addTo(map);
@@ -10030,56 +10142,25 @@ layersBtn?.addEventListener('click', () => {
 // (O antigo modal "Ordem de empilhamento" foi removido — as setas ↑/↓ agora
 // vivem em cada linha do painel de camadas; ver layerPanel.onAdd acima.)
 
-// ─── Esconder a barra ────────────────────────────────────────────────────────
-// Esconde-se em Mais › Esconder a barra; o botão do mapa só existe enquanto a barra está
-// escondida, pra trazê-la de volta (era o 1º da coluna, o lugar mais à mão, pra
-// uma coisa que quase ninguém faz).
-const headerToggle = document.getElementById('header-toggle');
-const HEADER_HIDDEN_KEY = 'phidro:headerHidden';
-// Coluna do alto à esquerda: [mostrar a barra], busca, zoom, localização, norte.
+// ─── Coluna de botões do mapa ────────────────────────────────────────────────
+// "Esconder a barra" saiu na v497, com o botão que a trazia de volta. A chave
+// de quem a tinha escondido é apagada; a barra volta sozinha.
+storage.remove('phidro:headerHidden');
+// Coluna do alto à esquerda: busca, zoom, localização, norte.
 const leafletTopLeft = document.querySelector('.leaflet-top.leaflet-left');
-if (headerToggle && leafletTopLeft) {
-  leafletTopLeft.insertBefore(headerToggle, leafletTopLeft.firstChild);
-  L.DomEvent.disableClickPropagation(headerToggle);
-  L.DomEvent.disableScrollPropagation(headerToggle);
-}
-// O 🔍 da busca de endereços estaciona AQUI, junto com o ☰ — e não lá embaixo,
-// onde vive o resto da busca. Motivo: destino comum. Os dois moram na mesma
-// coluna do Leaflet, e enquanto o estacionamento ficava ~3600 linhas depois,
-// qualquer exceção no meio do arquivo deixava o ☰ estacionado e o 🔍 órfão no
-// fluxo do #map — cravado no canto (0,0), meio engolido pela borda superior do
-// Safari iOS com o header oculto (num iPhone real foi exatamente o que se viu;
-// o gatilho é dependente de estado local, então headless não reproduz). O
-// bloco da busca em si continua lá embaixo e NÃO re-estaciona.
+// O 🔍 da busca de endereços estaciona AQUI, e não lá embaixo, onde vive o
+// resto da busca: uma exceção no meio do arquivo o deixava órfão no fluxo do
+// #map, cravado no canto (0,0) (visto num iPhone real). O bloco da busca
+// continua lá embaixo e NÃO re-estaciona.
 // (getElementById próprio: a const geoSearchBtn lá de baixo está em TDZ aqui.)
 {
   const geoBtn = document.getElementById('geo-search-btn');
   if (geoBtn && leafletTopLeft) {
-    headerToggle ? headerToggle.after(geoBtn) : leafletTopLeft.prepend(geoBtn);
+    leafletTopLeft.prepend(geoBtn);
     L.DomEvent.disableClickPropagation(geoBtn);
     L.DomEvent.disableScrollPropagation(geoBtn);
   }
 }
-function applyHeaderVisibility(hidden) {
-  document.body.classList.toggle('header-hidden', hidden);
-  if (!hidden) fitTopbarActions();   // oculta, a barra não tinha largura pra medir
-}
-function setHeaderHidden(hidden) {
-  applyHeaderVisibility(hidden);
-  storage.set(HEADER_HIDDEN_KEY, hidden ? '1' : '0');
-}
-applyHeaderVisibility(storage.get(HEADER_HIDDEN_KEY) === '1');
-headerToggle?.addEventListener('click', () => {
-  setHeaderHidden(false);
-  document.getElementById('subir-btn')?.focus({ preventScroll: true });   // o botão some debaixo do foco
-});
-document.getElementById('subir-hide-bar')?.addEventListener('click', () => {
-  closeSubirModal();
-  setHeaderHidden(true);
-  // Depois do controlador das folhas, que devolveria o foco pro Mais (já escondido).
-  setTimeout(() => headerToggle?.focus({ preventScroll: true }), 0);
-});
-
 // ─── Sidebar toggle (mobile drawer + desktop hide) ───────────────────────────
 // Two distinct states so behavior matches each viewport:
 //   .sidebar-open   — explicit "show now" on mobile (drawer slide-in).
@@ -10276,9 +10357,7 @@ function fitTopbarActions() {
   const nav = document.querySelector('.topbar-actions');
   if (!nav) return;
   nav.classList.remove('tb-c1', 'tb-c2');
-  // matchMedia direto (não isMobileViewport): o applyHeaderVisibility do boot
-  // chama isto antes de aquele const existir (TDZ derrubava o módulo).
-  if (!window.matchMedia('(max-width: 760px)').matches || document.body.classList.contains('header-hidden')) return;
+  if (!window.matchMedia('(max-width: 760px)').matches) return;
   const kids = [...nav.children].filter((el) => el.getClientRects().length);
   if (kids.length < 2) return;
   const wraps = () => kids[kids.length - 1].getBoundingClientRect().top
@@ -11468,6 +11547,8 @@ let routesOpacityPct = 100;
 // respeitam o flag já ajustado aqui (sem flash). No 1º acesso, sem estado
 // salvo, é no-op.
 restoreLayerState();
+cartoMaps.offer();
+cartoMaps.loadKey();
 
 // ─── Lista de passeios: período + busca ──────────────────────────────────────
 // Um passeio aparece na LISTA se está no período e casa com a busca. No MAPA, a
@@ -16538,9 +16619,8 @@ let geoSearchActiveIdx = -1;   // item destacado via ↑/↓
 let geoSearchMarker = null;    // pino temporário do modo fora-do-editor
 let geoSearchPickTs = 0;       // guarda anti-clique-fantasma (ver onMapClickInDrawing)
 
-// O BOTÃO já foi estacionado na coluna top-left lá em cima, junto com o
-// header-toggle (ver o comentário de "destino comum" naquele bloco) — aqui só
-// resta blindar o PAINEL: em modo de desenho, um clique que vazasse pro mapa
+// O BOTÃO já foi estacionado na coluna top-left lá em cima (ver "Coluna
+// de botões do mapa") — aqui só resta blindar o PAINEL: em modo de desenho, um clique que vazasse pro mapa
 // viraria trackpoint.
 if (geoSearchPanel) {
   L.DomEvent.disableClickPropagation(geoSearchPanel);
@@ -20914,7 +20994,7 @@ function setHelpOpen(open) {
   helpModal.hidden = !open;
 }
 helpClose?.addEventListener('click', () => setHelpOpen(false));
-// "Créditos e licenças" (Mais, pé do painel de camadas): a Ajuda aberta já na
+// "Créditos e licenças" (pé do painel de camadas): a Ajuda aberta já na
 // seção das fontes — o lugar onde a licença do OpenStreetMap fica achável
 // quando o crédito do mapa está recolhido.
 function openCredits() {
@@ -21244,6 +21324,7 @@ async function composeRoutePreview() {
   try {
     await poster.composeMap(map, still.getContext('2d'), ctrl.signal);
     mapEl.before(still);
+    cartoMaps.hold(true);   // o card não leva crédito: sem telhas da CARTO nele
     map.options.zoomSnap = 0.25;
     map._zoomAnimated = false;
     mapEl.style.cssText += `;position:fixed;left:-20000px;top:0;width:${PREVIEW_W}px;height:${PREVIEW_H}px;`;
@@ -21307,6 +21388,7 @@ async function composeRoutePreview() {
   } finally {
     clearTimeout(timer);
     for (const [, layer] of held) layer.hold(false);   // antes de voltar a vista
+    cartoMaps.hold(false);
     mapEl.style.cssText = before.css;
     map.options.zoomSnap = before.zoomSnap;
     map.invalidateSize({ animate: false, pan: false });
@@ -22637,8 +22719,9 @@ function applyScene(key) {
   applyWelcomePreset(key);
 }
 function applyWelcomePreset(intent) {
-  const on = SCENE_LAYERS[intent];
-  if (!on) return;
+  if (!SCENE_LAYERS[intent]) return;
+  const base = streetBase();
+  const on = SCENE_LAYERS[intent].map((id) => (id === 'osm' ? base : id));
   beginScene(intent);
   const keep = new Set([...on, ...TOPO_LAYERS, ...WELCOME_PRESET_KEEP]);
   // Primeiro sai o que não é da intenção (fotos, rotas do censo, mapas

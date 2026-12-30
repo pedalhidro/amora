@@ -74,30 +74,8 @@ body {
   border-bottom: 1px solid var(--ui-border-default);
 }
 
-/* Só com a barra escondida: é o que a traz de volta (Mais › Esconder a barra). */
-.header-toggle {
-  width: 30px;
-  height: 30px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  background: var(--ui-surface-map-button);
-  color: var(--ui-content-plain);
-  cursor: pointer;
-}
-body:not(.header-hidden) .header-toggle { display: none; }
-@media (hover: hover) { .header-toggle:hover { background: var(--ui-surface-map-button-hover); } }
-body.header-hidden .topbar { display: none; }
-/* PWA iOS sem topbar: o status bar (com a hora) fica sobre o map e cobre
-   tudo no topo. Empurra os containers de controle do Leaflet (top-left
-   tem o header-toggle + zoom; top-right tem locate) abaixo da safe-area.
-   No contêiner, e não em cada botão: vale pra coluna inteira. */
-body.header-hidden .leaflet-top {
-  padding-top: env(safe-area-inset-top, 0);
-}
 /* Paisagem com notch (viewport-fit=cover): só a topbar desviava do sensor — o
-   ☰▲, o zoom, o localizar e o 🔍 (ou, do outro lado, as réguas do painel de
+   zoom, o localizar e o 🔍 (ou, do outro lado, as réguas do painel de
    camadas) ficavam debaixo dele. */
 .leaflet-left { padding-left: env(safe-area-inset-left, 0px); }
 .leaflet-right { padding-right: env(safe-area-inset-right, 0px); }
@@ -204,9 +182,14 @@ body.header-hidden .leaflet-top {
   color: var(--ui-content-plain);
   cursor: pointer;
 }
-.map-ctl-btn .icon, .header-toggle .icon, .geo-search-btn .icon { width: 20px; height: 20px; }
+.map-ctl-btn .icon, .geo-search-btn .icon { width: 20px; height: 20px; }
 .map-ctl-btn:hover { background: var(--ui-surface-map-button-hover); }
 .map-ctl-btn[aria-pressed="true"] { color: var(--ui-accent-default); }
+
+/* "OpenStreetMap claro": as telhas do OSM em cinza e lavadas, com os números do
+   Bici Busão. Na arte e no card, quem aplica este filtro é o composeMap
+   (lib/poster.js). */
+.osm-claro { filter: grayscale(1) contrast(0.55) brightness(1.22); }
 
 /* Crédito do mapa ("OpenStreetMap, ODbL" e as outras fontes à vista). Aparece
    aberto quando o mapa carrega e recolhe no primeiro gesto ou em cinco segundos;
@@ -3855,10 +3838,10 @@ code, kbd, .data, .trace-metrics, .range-value, .route-number.sidebar-badge,
    e 8px de respiro do vizinho. */
 @media (pointer: coarse) {
   .primary-btn, .secondary-btn, .modal-content button:not(.close-dot):not(.maximize-dot):not(.linkbtn):not(.param-help-toggle),
-  .modal-content select, .header-toggle, .geo-search-btn, .map-ctl-btn, .toast .toast-action {
+  .modal-content select, .geo-search-btn, .map-ctl-btn, .toast .toast-action {
     min-height: var(--ui-target-min);
   }
-  .header-toggle, .geo-search-btn, .map-ctl-btn { min-width: var(--ui-target-min); height: var(--ui-target-min); }
+  .geo-search-btn, .map-ctl-btn { min-width: var(--ui-target-min); height: var(--ui-target-min); }
   .leaflet-touch .leaflet-bar a {
     width: var(--ui-target-min); height: var(--ui-target-min); line-height: var(--ui-target-min);
   }
