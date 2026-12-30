@@ -2640,6 +2640,19 @@ const mosaicCtl = (() => {
 // foto ganha das linhas que ela cobre (rotas, cicloinfra). Quem está POR CIMA
 // do mosaico segue com o clique — marcadores, popups e as camadas que a pessoa
 // empilhou acima dele.
+// Um mapa de fundo opaco empilhado acima esconde o mosaico, e as telhas não
+// recebem eventos: foto que não se vê não abre. (Vias, águas e rotas não tapam.)
+const MOSAIC_COVERS = ['osm', 'satellite', 'camera-topo', 'rmsampa', 'sara1930', 'mapa1850'];
+function mosaicBuriedAt(x, y) {
+  const z = layerOrder.indexOf('mosaic');
+  return MOSAIC_COVERS.some((id) => layerOrder.indexOf(id) > z
+    && [...map.getPane(LAYER_PANE(id)).querySelectorAll('.leaflet-layer')].some((el) =>
+      Number(el.style.opacity || 1) >= 0.85
+      && [...el.querySelectorAll('.leaflet-tile-loaded')].some((t) => {
+        const r = t.getBoundingClientRect();
+        return x >= r.left && x < r.right && y >= r.top && y < r.bottom;
+      })));
+}
 const MOSAIC_OPEN_DELAY_MS = 280;
 let _mosaicOpenTimer = 0;
 map.getContainer().addEventListener('click', (ev) => {
@@ -2652,6 +2665,7 @@ map.getContainer().addEventListener('click', (ev) => {
   if (t.closest('.leaflet-marker-icon, .leaflet-popup, .leaflet-tooltip')) return;
   const above = /leaflet-phlyr-([a-z0-9-]+)-pane/.exec(t.closest('.leaflet-pane')?.className || '');
   if (above && layerOrder.indexOf(above[1]) > layerOrder.indexOf('mosaic')) return;
+  if (mosaicBuriedAt(ev.clientX, ev.clientY)) return;
   const hit = mosaicCtl.hitTest(map.mouseEventToLatLng(ev));
   if (!hit) { clearTimeout(_mosaicOpenTimer); _mosaicOpenTimer = 0; return; }
   ev.stopPropagation();
