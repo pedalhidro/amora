@@ -436,13 +436,22 @@ def post_live_location():
     queued.sort(key=lambda f: -f[4])          # mais antigo (maior age) primeiro
     fixes = queued + [main_fix]
     name = str(data.get("name") or "").strip()[:40]
+    if not _live_store(token, name, ttl, fixes):
+        return jsonify(error="muitos participantes ao vivo"), 503
+    return jsonify(ok=True)
+
+
+def _live_store(token, name, ttl, fixes):
+    """Acumula fixes [(lat, lng, accuracy|None, heading|None, age_s), …], do
+    mais antigo ao mais novo, no rastro do token; o último vira a posição atual.
+    False = teto de participantes. Usado pelo POST e pelo Garmin LiveTrack."""
     from rwgps import haversine_meters   # cacheado em sys.modules; boot barato
     with _live_positions_lock:
         now = _live_now()           # sob o lock: ordena este POST contra os GETs
         _prune_live(now)
         prev = _live_positions.get(token)
         if prev is None and len(_live_positions) >= LIVE_MAX_PEERS:
-            return jsonify(error="muitos participantes ao vivo"), 503
+            return False
         trail = prev["trail"] if prev else []
         last_ts = trail[-1][2] if trail else (prev["ts"] if prev else 0.0)
         for lat, lng, acc, _hdg, age in fixes:
@@ -467,7 +476,7 @@ def post_live_location():
                 if len(trail) > LIVE_TRAIL_MAX_POINTS:
                     del trail[:len(trail) - LIVE_TRAIL_MAX_POINTS]
             last_ts = ts
-        lat, lng, acc, hdg, _age = main_fix
+        lat, lng, acc, hdg, _age = fixes[-1]
         head = {"name": name, "lat": lat, "lng": lng, "ts": last_ts, "ttl": ttl,
                 "trail": trail}
         if acc is not None:
@@ -475,7 +484,22 @@ def post_live_location():
         if hdg is not None:
             head["heading"] = hdg
         _live_positions[token] = head
-    return jsonify(ok=True)
+    return True
+
+
+# ── Garmin LiveTrack ─────────────────────────────────────────────────────
+# Quem pediu pra aparecer (env AMORA_LIVETRACK) entra em _live_positions como
+# qualquer outra pessoa. Ver backend/livetrack.py.
+def _livetrack_store(token, name, points):
+    now = time.time()
+    fixes = [(lat, lng, None, None, max(0.0, now - ts))
+             for ts, lat, lng in points if now - ts < LIVE_TRAIL_S]
+    if fixes:
+        _live_store(token, name, LIVE_TRAIL_S, fixes)
+
+
+import livetrack  # noqa: E402
+_livetrack = livetrack.from_env(_livetrack_store)
 
 
 @app.get("/live-locations")
@@ -499,6 +523,7 @@ def get_live_locations():
             return jsonify(error="since inválido"), 400
         if not math.isfinite(since) or since < 0:
             return jsonify(error="since inválido"), 400
+    _livetrack.refresh()            # antes do lock: pode esperar a rede
     snap = []
     with _live_positions_lock:
         now = _live_now()

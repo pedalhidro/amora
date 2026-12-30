@@ -37,6 +37,14 @@ Funcionalidade: Localização ao vivo (efêmera, em memória)
     Quando eu peço GET /live-locations
     Então a resposta tem Cache-Control: no-store e sem ETag
 
+  @auto
+  Cenário: Garmin LiveTrack de quem pediu
+    Dado um perfil público em AMORA_LIVETRACK com um pedal em curso
+    Quando alguém lê GET /live-locations
+    Então a pessoa aparece com o apelido combinado e o rastro
+    E o nome completo, os batimentos e o link da sessão não aparecem
+    # sem AMORA_LIVETRACK nenhuma requisição sai pro Garmin
+
   @frontend @manual
   Cenário: Ver e transmitir são independentes e privados por default
     Quando eu abro o app pela primeira vez

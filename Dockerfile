@@ -35,7 +35,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Código do backend.
 COPY backend/main.py backend/storage.py backend/rwgps.py backend/mdhtml.py \
      backend/catalog_inc.py backend/ttl_slice.py backend/creditos.py \
-     backend/garmin.py backend/fit_course.py ./
+     backend/garmin.py backend/fit_course.py backend/livetrack.py ./
 
 # Conteúdo estático do app (HTML/JS/CSS + shapes/ontology/tours).
 # Estado mutável (web/data/uploads.ttl, web/data/data_graphs.ttl,
