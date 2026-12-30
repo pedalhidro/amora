@@ -146,7 +146,7 @@ semana, hora ou ano. Nada de ISO (`2026-10-24`) na tela.
   baixo, tem alça, fecha pela bolinha, por Esc ou puxando a alça para baixo
   (`setupSheetDrag`).
 - **Painel vivo** (`.modal-window`, `openPane(modal)`): o que se ajusta olhando o mapa
-  (Ajustes da rota, Câmera Topográfica, Viário OSM). Nada escurece e o mapa segue respondendo. Em tela
+  (Ajustes da rota e o **Configurar** das camadas). Nada escurece e o mapa segue respondendo. Em tela
   larga encaixa à direita, na vaga da folha do passeio, e pode ser solto; em tela estreita
   é uma folha baixa, que se puxa para cima. Diálogo no meio da tela fica para o que
   interrompe de propósito: confirmar, salvar, preencher um formulário.
@@ -157,6 +157,9 @@ semana, hora ou ano. Nada de ISO (`2026-10-24`) na tela.
 - **Aviso** (`showToast(msg, ms, kind)`): `done`, `working` ou `problem`. Falha diz o que
   não carregou e o que fazer (`failToast` para carga, `problemToast` para ação); o detalhe técnico vai para o console. No
   Traçar, os avisos `working` saem na linha de estado da barra (`#trace-status`).
+- **Ajuste de uma camada só** mora no ⋯ da linha dela, em **Configurar** (`gear` + `edit`
+  em `OVERLAY_LAYERS`), nunca em Mais › Ajustes, que fica com o que vale para o amora
+  inteiro.
 - **Avançado**: o que pouca gente mexe fica num `<details>` com esse nome (Ajustes,
   "Detalhes técnicos" da foto e da pessoa, identificador do passeio).
 - **Crédito do mapa** (`.map-credit`, o controle de atribuição do Leaflet, guiado por
@@ -228,7 +231,7 @@ técnicos".
 | `ui.layer.poster-art` | `650` | Arte do editor. |
 | `ui.layer.poster-ui` | `700` | Alças de edição sobre a arte. |
 | `ui.layer.poster-panel` | `1500` | Painel do editor. |
-| `ui.layer.window` | `4500` | Painel que deixa o mapa vivo (Ajustes da rota, Câmera Topográfica, Viário OSM), abaixo dos modais. |
+| `ui.layer.window` | `4500` | Painel que deixa o mapa vivo (Ajustes da rota e o Configurar das camadas), abaixo dos modais. |
 | `ui.shadow.elevated` | `0px 4px 16px rgb(16 24 32 / 0.14)` | Sombra de elevação comum. |
 | `ui.font.display` | `Fredoka, "Open Sans", system-ui, sans-serif` | Títulos de passeio, de folha e números grandes: a letra dos pôsteres. |
 | `ui.font.text` | `"Open Sans", system-ui, -apple-system, "Segoe UI", sans-serif` | Texto de leitura: histórias, formulários, menus e botões. |

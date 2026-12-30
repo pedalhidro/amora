@@ -828,13 +828,17 @@ Key flows:
     2.500 ≈ 30 MB; 0 = todas, > 130 MB e 10 mil requisições) e
     `settings.mosaic.maxDim` (lado maior em px no zoom 14, 5–100, padrão 20 —
     muda o tamanho da CÉLULA da grade, o lado maior tem sempre 12 células)
-    ficam em Ajustes › Mosaico de fotos; mudar um deles refaz só o encaixe (o
+    ficam no Configurar da camada (`#mosaic-modal`); mudar um deles refaz só o encaixe (o
     atlas é reaproveitado). As miniaturas passam pelo cache de mídia do SW
     (FIFO de 3000 — um mosaico grande o renova inteiro).
   - **Mapa girado:** por padrão as fotos ficam DE PÉ (contra-giradas no
     desenho, redesenho a cada passo do giro; vizinhas se sobrepõem nos cantos
     e o toque vale pra de cima); `settings.mosaic.rotateWithMap` faz girarem
     junto. Desenho e `hitTest` mudam JUNTOS (os dois percorrem `order`).
+  - `L.Layer` não tem `initialize`: camada própria (`L.Layer.extend`) precisa do seu,
+    com `L.setOptions`, senão o `pane` se perde e ela cai no overlayPane, por cima da
+    ordem das camadas (foi o caso do mosaico até a v499). Coberto por um mapa de fundo
+    opaco (`mosaicBuriedAt`), o toque não abre a foto.
   - O canvas não recebe eventos: o toque é um `click` na CAPTURA do contêiner
     do mapa (`mosaicCtl.hitTest`) que abre a mídia na Galeria depois de
     `MOSAIC_OPEN_DELAY_MS` (um 2º clique cancela — o zoom de duplo clique
@@ -981,7 +985,8 @@ Key flows:
   `ph:video360p`/`ph:video720p`) are skipped by the ghost-video player but
   still participate in the audio loop. An independent "Loop de áudio"
   plays the same clips' audio-only tracks with a longer crossfade for
-  ambient use. Both have controls in Ajustes and the layer panel.
+  ambient use. Their settings are in the layer row's ⋯ › Configurar (`#clips-pane`,
+  `#audio-pane`).
   **Audio on the iPhone:** WebKit locks `HTMLMediaElement.volume`, so the
   ghost video and both loop `<audio>` go through ONE AudioContext
   (MediaElementSource → GainNode) — that's what makes fades and the loop
@@ -2045,6 +2050,12 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   - `sheet` (o resto): folha de 38vh em cima da barra do editor ou da navegação
     (`--pane-bottom`; o perfil some no celular). Puxar pra cima = `.is-tall`; pra
     baixo recolhe, depois fecha.
+  **Ajuste de uma camada só mora no ⋯ › Configurar dela, não em Ajustes (v499)**: um
+  `.layer-pane` no `index.html` feito de controles `data-setting="grupo.chave"`
+  (`data-unit`/`data-scale` pro número ao lado da régua; `data-keep` = "Restaurar
+  padrões" não mexe), mais `gear: '<dica do menu>'` e `edit: () => openLayerPane(id)`
+  na entrada dela em `OVERLAY_LAYERS`. `wireSettingsControls` liga todos, os de
+  Ajustes e os dos painéis; em Ajustes fica o que vale pro amora inteiro.
   Painel novo: `class="modal modal-window"`, abrir com `openPane(modal)`, fechar
   com `hidden = true` (um observer desfaz a vaga) — e o conteúdo tem que caber em
   420 px e numa folha baixa, o que importa primeiro. Com ele aberto o editor está

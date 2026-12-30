@@ -353,6 +353,9 @@ export function createMosaic(ctx) {
 
   // ── a camada ─────────────────────────────────────────────────────────────
   const MosaicLayer = L.Layer.extend({
+    // L.Layer não tem `initialize`: sem este, as opções do construtor se perdem e
+    // o canvas cai no overlayPane, por cima de toda a ordem das camadas.
+    initialize(options) { L.setOptions(this, options); },
     onAdd() {
       clearTimeout(releaseTimer);
       // leaflet-zoom-animated: pega a transição de transform do CSS do Leaflet.

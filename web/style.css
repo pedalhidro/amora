@@ -4484,8 +4484,7 @@ body.trace-no-media .layer-row[data-id="photos"] > label > span::after { content
   border-top: 1px solid var(--ui-border-default);
   padding-top: 4px;
 }
-.settings-advanced > summary,
-.settings-more > summary {
+.settings-advanced > summary {
   cursor: pointer;
   color: var(--ui-accent-default);
   font-size: var(--ui-text-label);
@@ -4496,10 +4495,8 @@ body.trace-no-media .layer-row[data-id="photos"] > label > span::after { content
   gap: 6px;
   list-style: none;
 }
-.settings-advanced > summary::-webkit-details-marker,
-.settings-more > summary::-webkit-details-marker { display: none; }
-.settings-advanced > summary::before,
-.settings-more > summary::before {
+.settings-advanced > summary::-webkit-details-marker { display: none; }
+.settings-advanced > summary::before {
   content: '';
   width: 7px;
   height: 7px;
@@ -4509,27 +4506,8 @@ body.trace-no-media .layer-row[data-id="photos"] > label > span::after { content
   transition: transform var(--ui-motion-fast) var(--ui-motion-ease);
   flex: none;
 }
-.settings-advanced[open] > summary::before,
-.settings-more[open] > summary::before { transform: rotate(45deg); }
-.settings-more { display: flex; flex-direction: column; gap: 8px; }
-.settings-more[open] > summary { margin-bottom: 2px; }
-.settings-more > summary { min-height: 0; padding: 4px 0; font-size: var(--ui-text-small); }
+.settings-advanced[open] > summary::before { transform: rotate(45deg); }
 .settings-grid-nested { padding: 4px 0 0; }
-.settings-row > input[type="text"] {
-  grid-column: 1 / 3;
-  width: 100%;
-  background: var(--ui-surface-control);
-  color: var(--ui-content-primary);
-  border: 1px solid var(--ui-border-default);
-  border-radius: var(--ui-radius-small);
-  padding: 6px 8px;
-  font: inherit;
-}
-@media (pointer: coarse) {
-  .settings-more > summary { min-height: var(--ui-target-min); }
-  .settings-row > input[type="text"] { font-size: 16px; min-height: var(--ui-target-min); }
-}
-
 /* ── v451 — ação na faixa do título de uma folha (Galeria › Enviar fotos) ─ */
 .modal-content header .header-action {
   pointer-events: auto;
@@ -4642,7 +4620,7 @@ body.pool-empty .layer-row[data-pool] > label > span::after { content: " · sem 
 body.pool-empty #tour-article :is(img[src*="/photos/"], img[src*="/clips/"]) { display: none; }
 
 /* ═══ v480 — painéis vivos (.modal-window) ═══════════════════════════════════
-   Ajustes da rota, Câmera Topográfica e Viário OSM. Não são diálogos modais:
+   Ajustes da rota e o "Configurar" das camadas. Não são diálogos modais:
    nada fica escurecido, e o mapa segue respondendo. O app.js decide o lugar pelo tamanho
    da tela e o escreve em data-pane (placePanes); aqui só se lê isso. */
 .modal.modal-window {
@@ -4690,9 +4668,9 @@ body.pool-empty #tour-article :is(img[src*="/photos/"], img[src*="/clips/"]) { d
   padding: 64px 12px 12px;
 }
 .modal-window[data-pane="dock"] > .modal-content { width: min(420px, 46vw); max-height: none; }
-/* Duas réguas não precisam da altura toda: sobra mapa. */
-#viario-modal[data-pane="dock"] { align-items: flex-start; }
-#viario-modal[data-pane="dock"] > .modal-content { max-height: 100%; }
+/* Poucas réguas não precisam da altura toda: sobra mapa. */
+:is(#viario-modal, .layer-pane)[data-pane="dock"] { align-items: flex-start; }
+:is(#viario-modal, .layer-pane)[data-pane="dock"] > .modal-content { max-height: 100%; }
 .modal-window[data-pane="float"] > .modal-content { position: absolute; }
 .modal-window:not([data-pane="sheet"]) .modal-content > header {
   pointer-events: auto;
@@ -4739,7 +4717,8 @@ body:is(.pane-docked, .pane-sheet) #route-modal { visibility: hidden; }
 @media (pointer: coarse) { #params-modal .param-help-toggle { min-height: var(--ui-target-min); margin-top: -12px; } }
 .pane-sub { margin: 6px 0 0; font-size: var(--ui-text-label); font-weight: 600; }
 .pane-sub + .muted { margin-bottom: 0; }
-.param-input select {
+.param-input input[type="text"] { width: 170px; }
+.param-input :is(select, input[type="text"]) {
   max-width: 230px;
   background: var(--ui-surface-control);
   color: var(--ui-content-primary);
@@ -4749,7 +4728,11 @@ body:is(.pane-docked, .pane-sheet) #route-modal { visibility: hidden; }
   font: inherit;
   font-size: var(--ui-text-label);
 }
-@media (pointer: coarse) { .param-input select { min-height: var(--ui-target-min); font-size: 16px; } }
+@media (pointer: coarse) { .param-input :is(select, input[type="text"]) { min-height: var(--ui-target-min); font-size: 16px; } }
+/* 16 px no toque: com menos, o Safari dá zoom ao focar. */
+@media (pointer: coarse) { .param-input input[type="number"] { min-height: var(--ui-target-min); font-size: 16px; } }
+/* O 1º título do painel já tem a faixa do nome em cima: sem o risco dele. */
+.layer-pane .params-body > .pane-section:first-child .ds-h3 { margin-top: 0; padding-top: 0; border-top: 0; }
 .params-advanced > .param-row, .params-sub > .param-row { margin: 4px 0; }
 .params-sub { margin: 6px 0; }
 .params-sub > summary {
