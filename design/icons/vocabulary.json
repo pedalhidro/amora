@@ -20,14 +20,6 @@
       "filled": "stack-2",
       "description": "Camadas do mapa. Preenchido: painel aberto."
     },
-    "header-collapse": {
-      "name": "layout-navbar-collapse",
-      "description": "Ocultar o cabeçalho."
-    },
-    "header-expand": {
-      "name": "layout-navbar-expand",
-      "description": "Mostrar o cabeçalho."
-    },
     "undo": {
       "name": "arrow-back-up",
       "description": "Desfazer."
@@ -219,10 +211,6 @@
     "expand": {
       "name": "arrows-maximize",
       "description": "Ver grande: abre a foto ou o vídeo em tela cheia."
-    },
-    "credits": {
-      "name": "copyright",
-      "description": "Créditos e licenças dos dados do mapa."
     }
   }
 }

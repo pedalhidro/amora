@@ -1349,9 +1349,9 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
     reconta as camadas que já estão no mapa (o crédito nunca mais zerava). O nó
     é movido entre os cantos (desktop: embaixo à esquerda; ≤ 760 px: em cima à
     direita, sob o botão de camadas).
-  - Depois de recolhido, a licença tem que continuar achável: **Mais › Créditos
-    e licenças** (`#subir-credits`), o pé do painel de camadas e a linha da tela
-    de início — qualquer elemento com `data-open-credits` abre a Ajuda em
+  - Depois de recolhido, a licença tem que continuar achável: o pé do painel de
+    camadas, a Ajuda e a linha da tela de início (o item em Mais saiu na v497) —
+    qualquer elemento com `data-open-credits` abre a Ajuda em
     `#help-credits` (`openCredits`; o foco cai no título porque ele ganha
     `autofocus` por um instante — o controlador de a11y é quem foca). Fonte nova
     entra na lista do `#help-credits` no `index.html`.
@@ -1493,15 +1493,14 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   - **Barra por destino:** Passeios · Traçar · Galeria · Memória · **Novo**
     (`#novo-modal`: enviar fotos, formulário completo, cadastrar passeio, arte
     de anúncio) · **Mais** (`#subir-modal`: tela de início, Censo, localização,
-    GPX, Ajustes, Ajuda, créditos, esconder a barra). Os ids antigos ficaram (`subir-btn` é o "Mais") — são
+    GPX, Ajustes, Ajuda). Os ids antigos ficaram (`subir-btn` é o "Mais") — são
     referenciados por código e testes.
   - **Lista de passeios, a busca (v487):** quem decide o que aparece é
     `refreshRideList`: na LISTA, período E busca; no MAPA, a busca só vale com a
     lista à vista (`routesSidebarOpen`). O que se acha está em `rideHaystack`.
     Filtro novo entra ali, nunca num `setRouteVisible` solto.
-  - **Coluna de botões do mapa:** busca, zoom, localização, norte. `#header-toggle`
-    só aparece com a barra escondida (Mais › Esconder a barra), pra trazê-la de
-    volta.
+  - **Coluna de botões do mapa:** busca, zoom, localização, norte. A
+    barra de cima está sempre à vista (escondê-la saiu na v497).
   - **Largura das folhas no celular:** de ponta a ponta, por uma regra só
     (`.modal:not(.modal-window) > .modal-content`); a largura que cada
     `.xxx-content` declara é a da janela no desktop.

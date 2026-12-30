@@ -156,4 +156,4 @@ contributors, under the [Open Database License](https://opendatacommons.org/lice
 The FlatGeobuf extracts and the road graph that `scripts/build-viario.py`
 publishes are derivative databases under that same licence; the script writes a
 `LICENSE.txt` that is published next to them. Every other source is listed in
-the app, under Mais › Créditos e licenças.
+the app, under Mais › Ajuda (Créditos e licenças).
