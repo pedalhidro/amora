@@ -1117,6 +1117,9 @@ body.modal-open { overflow: hidden; }
   #tour-article-modal .modal-content {
     max-height: 70vh;
   }
+  /* A colagem e os botões dela cabem sem rolar. */
+  #ride-collage-modal .modal-content { max-height: 92vh; max-height: 92dvh; }
+  .ride-collage-body img { max-height: 56vh; max-height: 56dvh; }
   /* O QR cabe inteiro na folha (pra alguém escanear da tela, sem rolar). */
   #qr-modal .qr-image svg {
     max-width: min(320px, 60vh);
@@ -1461,7 +1464,12 @@ body.layers-hidden .layer-panel { display: none; }
 /* O QR abre POR CIMA da folha Salvar (que continua aberta): os modais têm o
    mesmo z-index e o #qr-modal vem antes no HTML — ficava por baixo, sem
    receber toque/clique. */
-#qr-modal { z-index: var(--ui-layer-modal-raised); }
+#qr-modal, #ride-collage-modal { z-index: var(--ui-layer-modal-raised); }
+.ride-collage-body { padding: 14px 16px 16px; display: grid; gap: 12px; justify-items: center; }
+.ride-collage-body img { width: auto; height: auto; max-width: 100%; max-height: 58vh; border-radius: var(--ui-radius-control); }
+.ride-collage-body img[hidden] { display: none; }
+.ride-collage-body p { margin: 0; text-align: center; font-size: var(--ui-text-label); }
+.ride-collage-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 .qr-body {
   padding: 14px 16px 16px;
   display: grid;
@@ -4030,6 +4038,8 @@ code, kbd, .data, .trace-metrics, .range-value, .route-number.sidebar-badge,
 .route-modal-body { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 480px) {
   .ride-action:not(.ride-more-btn) { flex-direction: column; gap: 2px; padding: 6px 4px; font-size: var(--ui-text-small); min-height: 52px; }
+  .ride-action:not(.ride-more-btn):not(.highlight-ride-btn) { flex-shrink: 0; }
+  .highlight-ride-btn span { white-space: normal; line-height: 1.2; }   /* em 320 px, duas linhas */
 }
 .ride-action:not(.ride-more-btn) { flex: 1 1 auto; }
 

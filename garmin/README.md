@@ -133,9 +133,11 @@ cobra a mais: num pedal de 363 km gravado num Edge 1040, 5 m sem deadband dá
 5. **Baixado:** o percurso fica nos Percursos do aparelho; Select de novo
    abre na navegação nativa.
 
-**No site:** o botão ⌚ no modal do passeio e em cada rota salva
-(📂 Carregar). Sem aparelho pareado ele baixa o percurso em `.fit`, que o
-Garmin Connect importa — funciona sem o app — e oferece "Parear aparelho".
+**No site:** no passeio, **Compartilhar › Arquivo FIT** e **› Enviar para o
+Garmin** (sem aparelho pareado, este pede o código). Em cada rota salva
+(📂 Carregar), o botão ⌚ faz os dois: sem aparelho pareado ele baixa o percurso
+em `.fit`, que o Garmin Connect importa — funciona sem o app — e oferece
+"Parear aparelho".
 Pareado (código de 6 caracteres, guardado em `localStorage
 phidro:garminCode`), ele põe a rota no topo da lista do aparelho; "Trocar
 código" com o campo vazio despareia.

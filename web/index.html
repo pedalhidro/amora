@@ -365,6 +365,24 @@
       </div>
     </div>
 
+    <!-- Compartilhar › Colagem das fotos: a colagem 9:16 de um passeio -->
+    <div id="ride-collage-modal" class="modal" hidden>
+      <div class="modal-content qr-modal-content">
+        <header>
+          <h2>Colagem das fotos</h2>
+          <button class="close" id="ride-collage-close" type="button" aria-label="Fechar">&times;</button>
+        </header>
+        <div class="ride-collage-body">
+          <img id="ride-collage-img" width="1080" height="1920" alt="Colagem das fotos do passeio, com um QR code" hidden>
+          <p class="muted" id="ride-collage-status" role="status"></p>
+          <div class="ride-collage-actions">
+            <button type="button" id="ride-collage-shuffle" class="secondary-btn" hidden>Sortear outras</button>
+            <button type="button" id="ride-collage-save" class="primary-btn" disabled>Salvar ou enviar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Salvar rota: nome (que vira o link), GPX, link/QR do servidor -->
     <div id="save-modal" class="modal" hidden>
       <div class="modal-content save-modal-content">
