@@ -14,7 +14,7 @@
 'use strict';
 // Mesmo ?api= do <script> da galeria: o worker tem que rodar a MESMA
 // media-query.js que a página.
-importScripts('./n3.min.js', './media-query.js?api=3');
+importScripts('./n3.min.js', './media-query.js?api=4');
 
 self.onmessage = function (e) {
   var id = e.data && e.data.id;

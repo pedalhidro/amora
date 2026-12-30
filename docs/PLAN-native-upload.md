@@ -123,10 +123,10 @@ The pains differ per platform:
 
 | | iOS (WKWebView) | Android (Chromium WebView) |
 |---|---|---|
-| Picker | **Looks frozen with videos**: WebKit asks Photos for a *compatible* representation, so iOS transcodes each HEVC clip before handing it over — no progress, picker still open (`WKFileUploadPanel.mm`). That's why `/subir` is photos-only on iOS (`#ios-video-note`). | Works; videos arrive as originals. |
+| Picker | **Looks frozen with videos**: WebKit asks Photos for a *compatible* representation, so iOS transcodes each HEVC clip before handing it over — no progress, picker still open (`WKFileUploadPanel.mm`). That's why `/subir` has a separate video button on iOS (`#ios-video`). | Works; videos arrive as originals. |
 | GPS | Survives in EXIF / moov. | **Probably stripped.** Since Android 10, media read without `ACCESS_MEDIA_LOCATION` + `MediaStore.setRequireOriginal()` comes with location redacted, and the system Photo Picker redacts by default. Photos without GPS never become map markers. **Spike A0 confirms whether today's uploads lose it.** |
 | Uploads die | Screen off / app switch / 4G drop kills the `fetch`; `autoRetry` only resumes with the page visible. | Same, plus Doze and OEM battery killers (Xiaomi, Samsung) freezing the WebView process. |
-| Video conversion | Slow: no VP9/VP8 encoding in WebCodecs → MediaRecorder, real-time. | Already fast: Chromium encodes VP8/VP9 + Opus via WebCodecs → the `mediabunny` path in `media-pipeline.js`. |
+| Video conversion | Fast since v492: H.264 through WebCodecs + the camera's AAC copied. MediaRecorder (real-time) is only the fallback. | Already fast: Chromium encodes VP8/VP9 + Opus via WebCodecs → the `mediabunny` path in `media-pipeline.js`. |
 
 **Step 1 = the same two native capabilities on both:**
 

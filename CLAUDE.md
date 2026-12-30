@@ -59,9 +59,12 @@ one optional hosted deploy target, not a dependency.
   `subir.html` (**envio simplificado**, servido em `/subir` e no modal do
   item **Novo › Enviar fotos e vídeos** da barra (e no botão "Enviar fotos" da
   Galeria) — só autora opcional + imagens (fotos,
-  vídeos, artes — **no iOS/iPadOS só fotos**, stopgap: o seletor de fotos do
-  WebKit transcodifica cada vídeo escolhido antes de soltar os arquivos, sem
-  progresso e com o seletor aberto, e parece travado), que sobem ao serem
+  vídeos, artes — **no iOS/iPadOS em DOIS botões**, "Escolher fotos" e
+  "Escolher vídeos" (`#files-video`): o seletor de fotos do WebKit
+  transcodifica cada vídeo escolhido antes de soltar os arquivos, sem
+  progresso e com o seletor aberto, e a página não tem como pedir o original;
+  separados, as fotos não esperam os vídeos, e o aviso ao lado ensina Opções ›
+  Formato › Atual, que pula a conversão), que sobem ao serem
   escolhidas; tudo o mais é o default do
   `upload_images.html`: mesmos `POST /upload-image` / `/upload-video` (vídeo
   inteiro, sem recorte nem pré-envio), mesma dedup por pHash/vHash; cada
@@ -91,10 +94,15 @@ one optional hosted deploy target, not a dependency.
   ao segundo + mesmo lugar (~1,5 m) + Hamming ≤ 16 (`SAME_SHOT_*` — o pHash
   muda com o motor do navegador: o mesmo original deu 14 bits entre iPhone e
   Chrome). Depois do
-  lote a página mostra o link `/imagens/lista/<slug>` e uma **colagem 9:16 ≤ 500 kB**
-  (canvas 1080×1920 + `compressToTarget`, conteúdo dentro da área segura do
-  story do Instagram: y ∈ [270, 1570]; legenda por célula quando há mais de um
-  passeio; 🎲 sorteio de 6) com share sheet (`navigator.share` com arquivo —
+  lote a página mostra o link de **todas as fotos do passeio**
+  (`/imagens/passeio/<slug>` — `shareTarget`; sem passeio, o do álbum; o álbum
+  do envio fica numa linha menor) e uma **colagem 9:16 ≤ 500 kB**
+  (`drawCollage` em `lib/collage.js`, a MESMA do `upload_images.html`: as fotos
+  cobrem os 1080×1920 inteiros em fileiras justificadas pela proporção de cada
+  uma, e uma etiqueta dentro da área segura do story do Instagram,
+  y ∈ [270, 1570], traz o passeio e o **QR** do mesmo link; ≥ 8 fotos se
+  dividem acima e abaixo da etiqueta pra nenhuma sumir atrás dela —
+  `test/collage.test.mjs`; 🎲 sorteio de 6) com share sheet (`navigator.share` com arquivo —
   no iPhone é o caminho pras Fotos), download e copiar link. O "📍 Ver no
   mapa" da galeria STANDALONE navega pra `/#midia=<hash>`
   (`tryOpenMediaFromHash` → `galleryShowMedia`, que ESPERA os catálogos de
@@ -535,7 +543,8 @@ e chamar esses dois; não escrever HTML de conteúdo à mão. Cobertura: `/`
 `_home_sections_md`), `/passeio/<slug>` (narrativa, ficha, faixa de fotos),
 `/midia/<hash>` (agora **200**, a galeria servida no path — era 303; imagem,
 ficha, JSON-LD ImageObject/VideoObject), `/imagens/lista/<slug>[/<n>]`
-(o álbum, na ordem de `_album_sequence`, JSON-LD ImageGallery), `/imagens.html`
+(o álbum, na ordem de `_album_sequence`, JSON-LD ImageGallery),
+`/imagens/passeio/<slug>` (as mídias do passeio), `/imagens.html`
 (índice: álbuns + mídias por passeio; `?pick=<hash>` = a ficha da mídia),
 `/pessoas.html` e `/pessoas/<slug>` (JSON-LD ProfilePage), `/censo.html`
 (tabela de métricas por passeio), `/route/<slug>` (ficha da rota; perdeu o
@@ -901,7 +910,8 @@ Key flows:
   só o TTL (`staged=1`) — 409 `staging-missing` faz o cliente reenviar com os
   blobs. `processClip` escolhe o motor: **WebCodecs** via a `mediabunny`
   vendorada (`lib/mediabunny.min.mjs`, MPL-2.0, import dinâmico; só quando o
-  browser ENCODA VP9/VP8 + opus — Safari não, cai fora) → `transcodeClip`
+  browser ENCODA VP9/VP8 + opus, ou H.264 no WebKit — ver "Vídeo no iPhone") →
+  `transcodeClip`
   (MediaRecorder, passe único, tempo real) → sequencial. A miniatura sai do
   próprio passe (CanvasSink / canvas no primeiro quadro ≥ 5 % do recorte).
   **720p é opcional por card** (checkbox HD, default = não-touch, persistido
@@ -909,7 +919,16 @@ Key flows:
   existe — `app.js` já cai pro 360p. `?slow=1` força o MediaRecorder (debug).
   Testado headless (Chrome, `scratchpad/e2e.mjs`-style): clipe de 8 s
   preparado+pré-enviado em ~1,5 s, Enviar em 0,3 s.
-  **Vídeo no iPhone (v416).** O MediaRecorder grava WebM quando pode, senão
+  **Vídeo no iPhone, caminho rápido (v492).** Com `VideoEncoder` (iOS 16.4+)
+  `fastTranscodeCodec` devolve `'avc'` e o `transcodeClipFast` gera MP4: vídeo
+  no encoder H.264 do aparelho e áudio **copiado** (os pacotes AAC da câmera) —
+  o `AudioEncoder` só existe no Safari 26, então nunca o exija aqui. O
+  `shiftTolerance` da cópia é load-bearing: o AAC do iPhone começa antes do
+  zero (priming). O 360p sai do 720p recém-feito, não do original (o 4K HEVC é
+  decodificado uma vez só). Vídeo sem trilha (time-lapse) ganha áudio mudo
+  (`silentAac`), porque `ph:audio` é obrigatório. Não toca mídia, logo não
+  pede toque. O Chromium com H.264 exercita o caminho inteiro com `?mp4=1`.
+  **Reserva (v416), quando ele falha ou não existe.** O MediaRecorder grava WebM quando pode, senão
   MP4 (H.264+AAC — o Safari antes do iOS 18.4 não tem writer WebM):
   `recorderFormats()`; cada arquivo E a referência dele no TTL são nomeados
   pelo contêiner REAL do blob (`clipFileName`: `.audio.webm|.m4a`,
@@ -1570,7 +1589,9 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
     aceita arquivo solto em cima. Usam: `upload_tour.html` (`?api=2`) e
     `upload_images.html` (`?api=3`).
   - **Colagem do lote** no `upload_images.html` (`showBatchDone` →
-    `buildBatchCollage`, 1080×1920, área segura do story): aparece quando
+    `buildBatchCollage`, com o `drawCollage` de `lib/collage.js`, o do
+    `/subir`; o QR leva às fotos do passeio, ou à galeria se o lote tem mais de
+    um — `batchTarget`): aparece quando
     todos os cards subiram; um botão só, via `saveFile`.
 - **Câmera Topográfica (`camera-topo`): a cor é aplicada no navegador (v457).**
   O servidor do cameratopo manda os CAMPOS de cada tile, sem cor —
@@ -1785,6 +1806,14 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   Data/hora vazio; `cardDateLiteral`), e `ingest-whatsapp.py` grava o dia do
   passeio como `xsd:date`. O `/subir` não tem campo de data: arquivo sem EXIF
   sobe sem data e sem passeio (corrige-se no ✎ editar). Nunca gravar a hora do passeio como se fosse a da foto.
+- **Fotos do passeio = `/imagens/passeio/<slug>` (v492).** A galeria com a
+  faceta Passeio em UM passeio (`applyTourRoute` / `syncAlbumUrl`): é o link que
+  circula depois de um envio, porque continua valendo pro que os outros
+  mandarem. `tour_photos_page` serve o `imagens.html` com o preview (capa de 3
+  fotos, a mais nova primeiro) e as mídias em Markdown/HTML; o slug8 (o que a
+  página de envio usa — o passeio pode não ter legível) 303a pro legível, e o
+  cliente aceita os dois porque o SW serve a página sem passar pelo servidor.
+  O legível chega ao cliente em `model.tours[iri].slug`.
 - **Álbum = `/imagens/lista/<slug>[/<n>]`.** O backend (`album_page`) serve o
   `imagens.html` nesse path com as tags de **preview de link** (og:/twitter:)
   do álbum ou da n-ésima mídia injetadas depois do `<title>` (o `<title>` fica
@@ -2294,7 +2323,8 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   query-versioned import (`media-pipeline.js?api=N`) falls back offline to
   the precached copy without the query. Navigations to `/`, `/index.html`,
   `/passeio/<slug>` (the app opens tours from the path — the SSR only reaches
-  crawlers and clients without a SW), `/imagens/lista/…`, `/midia/<hash>`,
+  crawlers and clients without a SW), `/imagens/lista/…`,
+  `/imagens/passeio/…`, `/midia/<hash>`,
   `/pessoas/<slug>`, `/subir` and the iframe pages come from the precache; `?format=` bypasses
   the SW. Unversioned caches (`KEEP_CACHES`; anything else is DELETED on
   activate — don't add a page-side Cache Storage): `phidro-data-v1`

@@ -25,7 +25,7 @@
 // origin) e v371/v372 saíram na `deploy` (busca de endereços, ⇄ inverter).
 // v373 fica acima de tudo que já circulou, que é o que importa: se a VERSION
 // não crescer, o service worker serve cache velho.
-const VERSION = 'phidro-v491';
+const VERSION = 'phidro-v492';
 const STATIC_CACHE = `${VERSION}-static`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
 const DATA_CACHE = 'phidro-data-v1';
@@ -125,6 +125,7 @@ const PAGE_ASSETS = [
   './lib/page.css',                 // letras e piso das páginas (todas as daqui)
   './lib/ask.js',                   // pergunta antes de apagar (Galeria e formulários)
   './georef.html',                  // posicionar em lote a mídia sem coordenada de um passeio
+  './lib/collage.js',               // colagem 9:16 do fim do envio (subir e upload_images)
   './lib/media-pipeline.js',        // import do subir.html e do upload_images.html
   './lib/exifr.esm.js',             // autofill de EXIF (app, subir, upload)
   './lib/tom-select.complete.min.js',
@@ -246,7 +247,8 @@ const PAGE_RELS = new Set(PAGE_ASSETS.filter((u) => u.endsWith('.html')).map((u)
 //     (tryOpenTourFromPath) — nada do SSR é usado —, então vem o shell: sem
 //     esperar a rede em 4G fraco e sem o risco de um HTML de um deploy novo
 //     rodar com o JS de um deploy velho logo depois de publicar;
-//   /imagens/lista/<slug>[/<n>] (o álbum), /midia/<hash> (uma mídia),
+//   /imagens/lista/<slug>[/<n>] (o álbum), /imagens/passeio/<slug> (as fotos
+//   de um passeio), /midia/<hash> (uma mídia),
 //     /pessoas/<slug> e /subir: o backend serve imagens.html / pessoas.html /
 //     subir.html nesses caminhos e o cliente lê o path (as tags de preview de
 //     link e o conteúdo no HTML são pros robôs e pra quem não roda JS).
@@ -254,6 +256,7 @@ function shellPageFor(rel) {
   if (rel === '' || rel === 'index.html') return 'index.html';
   if (/^passeio\/[A-Za-z0-9-]+$/.test(rel) && !LEGACY_TOUR_RE.test(rel)) return 'index.html';
   if (/^imagens\/lista\/[^/]+(?:\/\d+)?\/?$/.test(rel)) return 'imagens.html';
+  if (/^imagens\/passeio\/[^/]+\/?$/.test(rel)) return 'imagens.html';
   if (/^midia\/(?:image_|video_)?[0-9a-f]{16}$/.test(rel)) return 'imagens.html';
   if (/^pessoas\/[^/]+$/.test(rel)) return 'pessoas.html';
   if (rel === 'subir') return 'subir.html';

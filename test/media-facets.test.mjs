@@ -32,7 +32,7 @@ ser:S  a schema:EventSeries ; dcterms:title "Pedais Hidrográficos Suados" .
 ser:BT a schema:EventSeries ; dcterms:title "Bicicletografia" .
 
 # só PH
-pas:aaaaaaaa a ph:Tour ; dcterms:title "Tietê" ; dcterms:date "2026-01-10T09:00:00-03:00"^^<http://www.w3.org/2001/XMLSchema#dateTime> ;
+pas:aaaaaaaa a ph:Tour ; dcterms:title "Tietê" ; schema:identifier "tiete" ; dcterms:date "2026-01-10T09:00:00-03:00"^^<http://www.w3.org/2001/XMLSchema#dateTime> ;
   ph:inSeriesEdition <https://id.pedalhidrografi.co/passeio/PH/1> .
 <https://id.pedalhidrografi.co/passeio/PH/1> ph:inEventSeries ser:PH ; ph:sequenceInSeries 1 .
 # PH e BP ao mesmo tempo
@@ -74,6 +74,12 @@ test('cada mídia carrega as séries do passeio dela', () => {
   assert.deepEqual([...rec(2).seriesIris].sort(), [SER + 'BP', SER + 'PH']);
   assert.deepEqual(rec(5).seriesIris, [], 'passeio sem série');
   assert.deepEqual(rec(6).seriesIris, [], 'mídia sem passeio');
+});
+
+test('o passeio carrega o slug legível (/imagens/passeio/<slug>)', () => {
+  const PAS = 'https://id.pedalhidrografi.co/passeio/';
+  assert.equal(model.tours[PAS + 'aaaaaaaa'].slug, 'tiete');
+  assert.equal(model.tours[PAS + 'bbbbbbbb'].slug, null, 'sem schema:identifier');
 });
 
 test('o índice leve e o N3.Store dão os mesmos records', () => {

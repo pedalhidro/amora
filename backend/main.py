@@ -2881,6 +2881,40 @@ def album_page(slug, n=None):
                                 headers={"Cache-Control": "no-cache"}))
 
 
+@app.get("/imagens/passeio/<slug>")
+def tour_photos_page(slug):
+    """Todas as fotos e vídeos de UM passeio — a galeria (imagens.html) já
+    filtrada por ele, com o conteúdo no HTML e as tags de preview (og:*). É o
+    link (e o QR da colagem) que o envio de fotos devolve: continua valendo
+    pro que os outros mandarem depois, ao contrário do álbum do envio. Aceita
+    o slug legível, o slug8 e o id legado; os dois últimos 303am pro legível.
+    Turtle: o recurso é o passeio (/passeio/<slug>). Passeio desconhecido →
+    a galeria inteira (quem avisa é o cliente)."""
+    from urllib.parse import quote
+    fmt = _negotiated_format(request)
+    page = None
+    try:
+        by_pretty, by_id = _tour_pretty_maps()
+        tid = by_pretty.get(slug) or _tour_iri_map().get("byOldId", {}).get(slug, slug)
+        canonical = by_id.get(tid, tid)
+        if fmt == "ttl":
+            return redirect(f"/passeio/{quote(canonical, safe='')}?format=ttl", code=303)
+        if canonical != slug:
+            return redirect(f"/imagens/passeio/{quote(canonical, safe='')}"
+                            + ("?format=md" if fmt == "md" else ""), code=303)
+        md = _render_tour_photos_markdown(tid)
+        if md is not None:
+            page = md if fmt == "md" else _tour_photos_page_html(tid, md)
+    except Exception as e:  # noqa: BLE001 — preview e conteúdo são best-effort
+        print(f"[passeio-fotos] página falhou pra {slug}: {e}")
+    if fmt == "md":
+        return _markdown_response(page) if page is not None else abort(404)
+    if page is None:
+        return send_from_directory(WEB, "imagens.html")
+    return _negotiated(Response(page, mimetype="text/html",
+                                headers={"Cache-Control": "no-cache"}))
+
+
 # ── Álbum: ordem canônica + preview de link (WhatsApp/Telegram/redes) ────
 # O /<n> de /imagens/lista/<slug>/<n> numera as mídias na ordem da VISÃO
 # PADRÃO do álbum na galeria (albumSequence em imagens.html). Os crawlers de
@@ -2943,6 +2977,17 @@ _media_og_cache = {}   # spec → JPEG (LRU simples por ordem de inserção)
 _media_og_lock = threading.Lock()   # guarda o dict (crawlers pedem em paralelo)
 
 
+def _canonical_media_rows(cat, subjects):
+    """[(instante, iri, nó)] das fotos e vídeos entre `subjects`, em
+    canonicalRowOrder: data efetiva desc, sem data no fim, desempate pelo IRI."""
+    from rdflib import Namespace, RDF
+    PH = Namespace(PH_NS)
+    return sorted(((_media_instant(cat, m), str(m), m) for m in set(subjects)
+                   if (m, RDF.type, PH.StillImage) in cat
+                   or (m, RDF.type, PH.MotionImage) in cat),
+                  key=lambda r: (r[0] is None, -(r[0] or 0.0), r[1]))
+
+
 def _album_sequence(cat, list_iri):
     """IRIs (str) das mídias do álbum na ordem canônica — espelho do
     albumSequence de imagens.html: membros da lista (fotos/vídeos) em
@@ -2954,16 +2999,10 @@ def _album_sequence(cat, list_iri):
     passeio datado = 23:59 -03:00 daquele dia."""
     import functools
     from rdflib import Namespace, RDF, URIRef
-    SCHEMA = Namespace(SCHEMA_NS)
     PH = Namespace(PH_NS)
     DCT = Namespace("http://purl.org/dc/terms/")
-    lu = URIRef(list_iri)
-    media = [m for m in set(cat.subjects(SCHEMA.isPartOf, lu))
-             if (m, RDF.type, PH.StillImage) in cat
-             or (m, RDF.type, PH.MotionImage) in cat]
-
-    rows = sorted(((_media_instant(cat, m), str(m), m) for m in media),
-                  key=lambda r: (r[0] is None, -(r[0] or 0.0), r[1]))
+    rows = _canonical_media_rows(
+        cat, cat.subjects(Namespace(SCHEMA_NS).isPartOf, URIRef(list_iri)))
     groups = {}   # chave → [iri], na ordem de 1ª aparição
     for _, iri, m in rows:
         t = cat.value(m, PH.capturedDuring)
@@ -3153,6 +3192,34 @@ def _render_media_og(parts):
     buf = io.BytesIO()
     canvas.save(buf, "JPEG", quality=82, optimize=True, progressive=True)
     return buf.getvalue()
+
+
+def _tour_photos_page_html(tid, md):
+    """imagens.html com as mídias de um passeio (`md`, de
+    _render_tour_photos_markdown): preview de link, <title>, conteúdo e
+    JSON-LD (schema.org ImageGallery)."""
+    from rdflib import Namespace, RDF, URIRef
+    cat = _load_catalog()
+    tour = URIRef(PAS_NS + tid)
+    rows = _canonical_media_rows(cat, cat.subjects(URIRef(PH_NS + "capturedDuring"), tour))
+    videos = sum(1 for r in rows if (r[2], RDF.type, Namespace(PH_NS).MotionImage) in cat)
+    cover = [r[1][len(MED_NS):] for r in rows if _media_og_has_source(cat, r[2])][:3]
+    title = _tour_display_title(cat, tour)
+    slug = _tour_pretty_of(cat, tour) or tid
+    meta = {
+        "title": f"Fotos de {title}",
+        "description": f"{_count_media(len(rows) - videos, videos).capitalize()} "
+                       "deste passeio no acervo do Pedal Hidrográfico",
+        "url": f"{SITE_URL}imagens/passeio/{slug}",
+        "image": f"{SITE_URL}imagens/og/{'-'.join(cover)}.jpg" if cover else None,
+        "alt": f"Fotos de {title}",
+    }
+    ld = {"@context": "https://schema.org", "@type": "ImageGallery",
+          "name": meta["title"], "description": meta["description"],
+          "url": meta["url"], "inLanguage": "pt-BR",
+          "about": {"@type": "Event", "@id": PAS_NS + tid, "name": title,
+                    "url": f"{SITE_URL}passeio/{slug}"}}
+    return _gallery_page(md, meta, ld, turtle=False)
 
 
 @app.get("/imagens/og/<spec>.jpg")
@@ -5600,9 +5667,11 @@ def _tour_media_md(tour_iri):
             f"[{_md_label(nm)}]({SITE_URL}imagens/lista/{quote(slug, safe='')}) ({n})"
             for nm, slug, n in t["albums"])]
     out += ["", " ".join(t["strip"])]
-    if total > len(t["strip"]):
-        out += ["", f"… e mais {total - len(t['strip'])} — nos álbuns acima e na "
-                    f"[galeria]({SITE_URL}imagens.html)."]
+    tid = tour_iri[len(PAS_NS):]
+    slug = _tour_pretty_maps()[1].get(tid, tid)
+    more = f"… e mais {total - len(t['strip'])}. " if total > len(t["strip"]) else ""
+    out += ["", f"{more}[Todas as fotos deste passeio na galeria]"
+                f"({SITE_URL}imagens/passeio/{slug})."]
     return out + [""]
 
 
@@ -6162,6 +6231,56 @@ def _render_people_markdown(wait=True):
 LIST_MD_MAX_MEDIA = 400   # álbum maior que isso: o resto fica no Turtle
 
 
+def _media_md_lines(cat, seq, with_tour=True):
+    """As linhas de uma lista numerada de mídias em Markdown: a miniatura
+    linkada pra página dela, a legenda e (`with_tour`) o passeio."""
+    from rdflib import Namespace, RDF, URIRef
+    PH = Namespace(PH_NS)
+    out = []
+    for k, iri in enumerate(seq, 1):
+        m = URIRef(iri)
+        h = iri[len(MED_NS):]
+        video = (m, RDF.type, PH.MotionImage) in cat
+        line = (f"- {_media_md_thumb(cat, h, video, with_tour=False, with_when=False)} "
+                f"{k}. {_media_caption(cat, m, video, with_tour=False)}")
+        tour = cat.value(m, PH.capturedDuring) if with_tour else None
+        if tour is not None and (tour, RDF.type, PH.Tour) in cat:
+            tid = str(tour)[len(PAS_NS):] if str(tour).startswith(PAS_NS) else str(tour)
+            line += (f" · [{_md_label(_tour_display_title(cat, tour))}]"
+                     f"({SITE_URL}passeio/{_tour_pretty_of(cat, tour) or tid})")
+        out.append(line)
+    return out
+
+
+def _render_tour_photos_markdown(tid):
+    """As fotos e vídeos de um passeio em Markdown (/imagens/passeio/<slug>),
+    na ordem da galeria. None se o passeio não existe."""
+    from rdflib import Namespace, RDF, URIRef
+    PH = Namespace(PH_NS)
+    cat = _load_catalog()
+    tour = URIRef(PAS_NS + tid)
+    if (tour, RDF.type, PH.Tour) not in cat:
+        return None
+    seq = [r[1] for r in _canonical_media_rows(cat, cat.subjects(PH.capturedDuring, tour))
+           if r[1].startswith(MED_NS)]
+    total = len(seq)
+    videos = sum(1 for iri in seq if (URIRef(iri), RDF.type, PH.MotionImage) in cat)
+    page = f"{SITE_URL}passeio/{_tour_pretty_of(cat, tour) or tid}"
+    out = [f"# Fotos de {_md_inline(_tour_display_title(cat, tour))}", "",
+           f"{_count_media(total - videos, videos).capitalize()} deste passeio no acervo do "
+           f"Pedal Hidrográfico · [página do passeio]({page}).", ""]
+    if seq:
+        out += ["## Mídias", "", *_media_md_lines(cat, seq[:LIST_MD_MAX_MEDIA], with_tour=False)]
+    if total > LIST_MD_MAX_MEDIA:
+        out += ["", f"… e mais {total - LIST_MD_MAX_MEDIA} — a lista completa está em "
+                    f"[images.ttl]({SITE_URL}data/images.ttl)."]
+    out += ["", "## Dados", "",
+            f"- **IRI do passeio:** `{PAS_NS}{tid}`",
+            f"- **RDF (Turtle) do passeio:** [{page}?format=ttl]({page}?format=ttl)",
+            f"- [Toda a galeria]({SITE_URL}imagens.html)", ""]
+    return "\n".join(out)
+
+
 def _render_list_markdown(slug, n=None):
     """Lista/álbum em Markdown: nome + as mídias (com schema:isPartOf → a
     lista), na ordem canônica do álbum (_album_sequence — a mesma numeração
@@ -6198,19 +6317,7 @@ def _render_list_markdown(slug, n=None):
                 _media_md_thumb(cat, h, is_video(m)), "",
                 f"{_media_caption(cat, m, is_video(m))} — "
                 f"[página desta mídia]({SITE_URL}midia/{h}).", ""]
-    out += ["## Mídias", ""]
-    for k, iri in enumerate(seq[:LIST_MD_MAX_MEDIA], 1):
-        m = URIRef(iri)
-        h = iri[len(MED_NS):]
-        video = is_video(m)
-        line = (f"- {_media_md_thumb(cat, h, video, with_tour=False, with_when=False)} "
-                f"{k}. {_media_caption(cat, m, video, with_tour=False)}")
-        tour = cat.value(m, PH.capturedDuring)
-        if tour is not None and (tour, RDF.type, PH.Tour) in cat:
-            tid = str(tour)[len(PAS_NS):] if str(tour).startswith(PAS_NS) else str(tour)
-            line += (f" · [{_md_label(_tour_display_title(cat, tour))}]"
-                     f"({SITE_URL}passeio/{_tour_pretty_of(cat, tour) or tid})")
-        out.append(line)
+    out += ["## Mídias", "", *_media_md_lines(cat, seq[:LIST_MD_MAX_MEDIA])]
     if not seq:
         out.append("Lista vazia.")
     elif total > LIST_MD_MAX_MEDIA:

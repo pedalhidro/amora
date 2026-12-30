@@ -374,10 +374,10 @@
         <!-- iPhone/iPad (ver IS_IOS no script): o seletor de Fotos converte
              cada vídeo ANTES de devolver os arquivos, sem progresso — parece
              travado; e a conversão pra envio só roda depois de um toque. -->
-        <small id="ios-video-note" hidden>No iPhone/iPad: o iOS converte cada vídeo antes de entregar
-          (o seletor parece travado) — escolha um ou dois vídeos por vez e aguarde. Depois, a conversão
-          pro envio pode levar o tempo do vídeo: toque em <strong>Enviar</strong> e mantenha esta tela
-          aberta até terminar.</small>
+        <small id="ios-video-note" hidden>No iPhone/iPad: o iOS converte cada vídeo antes de entregar,
+          com o seletor aberto e sem mostrar progresso; aguarde. Para pular essa conversão, no seletor
+          toque em <strong>Opções</strong> e, em Formato, escolha <strong>Atual</strong>. Mantenha esta
+          tela aberta até o envio terminar.</small>
         <small id="catalogStatus">Carregando catálogo…</small>
         <div id="notices" role="status" aria-live="polite" style="margin: .5rem 0;"></div>
         <div style="margin-top: .5rem">
@@ -398,7 +398,8 @@
     <img id="batch-collage" alt="Colagem das imagens enviadas">
     <div class="batch-done-side">
       <strong id="batch-done-title"></strong>
-      <p>Já estão no mapa e na galeria. Leve uma lembrança para o grupo:</p>
+      <p>Já estão no mapa e na galeria. Leve uma lembrança para o grupo; o QR code abre
+        <a id="batch-link" href="#" target="_blank" rel="noopener">as fotos do passeio</a>.</p>
       <div class="batch-done-actions">
         <button type="button" id="batch-share" class="upload-all-btn">Baixar a colagem</button>
       </div>
@@ -463,9 +464,10 @@ import {
   isHeicFile, isVideoFile, localToXsdDateTime, makeLimiter, makeThumbnail,
   transcodeAtShortSide, transcodeClip, transcodeClipFast,
   tryExtractVideoCreationDate, tryExtractVideoGps, videoFirstFrameBlob
-} from './lib/media-pipeline.js?api=4';
+} from './lib/media-pipeline.js?api=5';
 import { fmtDateShort } from './lib/dates.js';
 import { ask } from './lib/ask.js';
+import { drawCollage } from './lib/collage.js';
 // Helpers comuns das páginas (?api=N: idem).
 import {
   escapeHtml, turtleEscape, TTL_PREFIXES, slugifyList, randPersonSlug, IS_IOS,
@@ -1771,7 +1773,7 @@ function friendlyClipError(e) {
   return m;
 }
 // Resultado do sonda do caminho rápido, síncrono (undefined = ainda não
-// sabido; false = só MediaRecorder; 'vp9'|'vp8' = WebCodecs).
+// sabido; false = só MediaRecorder; 'avc'|'vp9'|'vp8' = WebCodecs).
 let _fastCodecKnown;
 function probeFastCodec() { return fastTranscodeCodec().then((c) => (_fastCodecKnown = c)); }
 // WebKit sem WebCodecs completo (iOS/Safari 18): converter exige um toque.
@@ -2950,6 +2952,7 @@ async function uploadImageCard(card) {
         return false;
       }
       card.uploaded = true;
+      keepForCollage(card, variants.large.blob);
       card.retryPending = false;
       setCardStatus(card, `✓ enviada (phash ${data.phash || card.phash})`, 'ok');
       notifyParentChanged('upload-image', data.phash || card.phash);
@@ -3080,6 +3083,7 @@ async function uploadVideoCard(card) {
       return false;
     }
     card.uploaded = true;
+    keepForCollage(card, result.poster);
     card.stagedKey = null;
     card.retryPending = false;
     setCardStatus(card, `✓ enviado (video_${card.clipId}, ${result.engine})`, 'ok');
@@ -3174,57 +3178,61 @@ async function uploadAll() {
 }
 // ── Fecho do lote: colagem 9:16 das miniaturas enviadas ─────────────────────
 // O mesmo gesto do /subir: quem mandou as fotos sai com uma imagem pronta pro
-// grupo. Aqui a colagem é montada com as miniaturas dos cards (já decodificadas
-// na página — nada é baixado de novo), no máximo 12, dentro da área segura do
-// story (y entre 270 e 1570 num quadro 1080×1920).
+// grupo — as fotos cobrindo o quadro inteiro e o QR das fotos do passeio
+// (lib/collage.js). Montada com as imagens grandes que acabaram de subir
+// (`collageBlob`, no máximo COLLAGE_MAX guardadas; nada é baixado de novo). A
+// miniatura do card, de 256 px, é só a reserva: numa célula grande ela borra.
+const COLLAGE_MAX = 12;
+function keepForCollage(card, blob) {
+  if (blob && cards.filter((c) => c.collageBlob && !c.removed).length < COLLAGE_MAX) card.collageBlob = blob;
+}
 let _batchCollage = null;   // { blob, url }
 function hideBatchDone() {
   const box = $('#batch-done');
   if (box) box.hidden = true;
   if (_batchCollage) { URL.revokeObjectURL(_batchCollage.url); _batchCollage = null; }
 }
+// O passeio do lote, se é UM só: título e as fotos dele na galeria. Lote de
+// vários passeios (ou de nenhum) aponta pra galeria inteira.
+function batchTarget(sent) {
+  const sels = sent.map((c) => $('[data-field="tour"]', c.elem));
+  const vals = new Set(sels.map((s) => s?.value || ''));
+  const [val] = vals;
+  const iri = String(val || '').replace(/^<|>$/g, '');
+  const slug = iri.startsWith('pas:') ? iri.slice(4)
+    : iri.startsWith('https://id.pedalhidrografi.co/passeio/') ? iri.slice('https://id.pedalhidrografi.co/passeio/'.length) : '';
+  const origin = 'https://amora.pedalhidrografi.co';   // link que circula: sempre a produção
+  if (vals.size !== 1 || !slug) {
+    return { title: 'Fotos do pedal', url: `${origin}/imagens.html`, hint: 'A galeria do coletivo' };
+  }
+  const label = tourCatalog.find((t) => t.value === val)?.label || sels[0].selectedOptions[0]?.textContent || 'Passeio';
+  // "22 dez 2026 · PH 124 — Rolê": a data vai pra linha de baixo.
+  const [, date = '', title = label] = /^(\d{1,2} \S+ \d{4}) · (.+)$/.exec(label.trim()) || [];
+  return { title: title.trim(), date, url: `${origin}/imagens/passeio/${encodeURIComponent(slug)}`, hint: 'Todas as fotos do passeio' };
+}
 async function buildBatchCollage() {
-  const imgs = cards.filter((c) => c.uploaded && !c.removed)
-    .map((c) => $('.card-thumb', c.elem))
-    .filter((im) => im && im.complete && im.naturalWidth > 0)
-    .slice(0, 12);
-  if (!imgs.length) return null;
-  const W = 1080, H = 1920, TOP = 270, BOTTOM = 1570, PAD = 48, GAP = 14, HEAD = 120;
-  const css = getComputedStyle(document.documentElement);
-  const tone = (name, fallback) => (css.getPropertyValue(name) || '').trim() || fallback;
-  const cv = document.createElement('canvas');
-  cv.width = W; cv.height = H;
-  const ctx = cv.getContext('2d');
-  ctx.fillStyle = tone('--bg', 'white');
-  ctx.fillRect(0, 0, W, H);
-  const n = imgs.length;
-  const cols = n === 1 ? 1 : (n <= 4 ? 2 : 3);
-  const rows = Math.ceil(n / cols);
-  const areaW = W - 2 * PAD, areaH = BOTTOM - TOP - HEAD;
-  const cell = Math.floor(Math.min((areaW - GAP * (cols - 1)) / cols, (areaH - GAP * (rows - 1)) / rows));
-  const gridW = cols * cell + (cols - 1) * GAP, gridH = rows * cell + (rows - 1) * GAP;
-  const x0 = Math.round((W - gridW) / 2), y0 = TOP + HEAD + Math.round((areaH - gridH) / 2);
-  ctx.fillStyle = tone('--text', 'black');
-  ctx.textAlign = 'center';
-  ctx.font = '700 54px system-ui, sans-serif';
-  ctx.fillText('Pedal Hidrográfico', W / 2, TOP + 56);
-  ctx.font = '400 34px system-ui, sans-serif';
-  ctx.fillStyle = tone('--muted', 'gray');
-  ctx.fillText(`${n} ${n === 1 ? 'imagem' : 'imagens'} no acervo · amora.pedalhidrografi.co`, W / 2, TOP + 104);
-  imgs.forEach((im, i) => {
-    const x = x0 + (i % cols) * (cell + GAP), y = y0 + Math.floor(i / cols) * (cell + GAP);
-    const side = Math.min(im.naturalWidth, im.naturalHeight);
-    const sx = (im.naturalWidth - side) / 2, sy = (im.naturalHeight - side) / 2;
-    try { ctx.drawImage(im, sx, sy, side, side, x, y, cell, cell); } catch (_) { /* miniatura ilegível: célula vazia */ }
-  });
-  return new Promise((resolve) => cv.toBlob((b) => resolve(b), 'image/jpeg', 0.86));
+  const sent = cards.filter((c) => c.uploaded && !c.removed);
+  const ready = sent.map((c) => ({ im: $('.card-thumb', c.elem), blob: c.collageBlob, video: c.kind === 'video' }))
+    .filter(({ im }) => im && im.complete && im.naturalWidth > 0);
+  const big = ready.filter((p) => p.blob);
+  const photos = (big.length >= Math.min(ready.length, COLLAGE_MAX) ? big : ready).slice(0, COLLAGE_MAX)
+    .map(({ im, blob, video }) => ({ aspect: im.naturalWidth / im.naturalHeight, video,
+      load: async () => (blob && await createImageBitmap(blob).catch(() => null)) || im }));
+  if (!photos.length) return null;
+  const t = batchTarget(sent);
+  const cv = await drawCollage({ photos, title: t.title, url: t.url, urlHint: t.hint,
+    sub: [t.date, `${sent.length} ${sent.length === 1 ? 'imagem' : 'imagens'}`, 'CC BY-SA'].filter(Boolean).join(' · ') });
+  try { return await new Promise((resolve) => cv.toBlob(resolve, 'image/jpeg', 0.86)); }
+  finally { cv.width = cv.height = 0; }
 }
 async function showBatchDone() {
   const box = $('#batch-done');
   if (!box) return;
-  const sent = cards.filter((c) => c.uploaded && !c.removed).length;
+  const sentCards = cards.filter((c) => c.uploaded && !c.removed), sent = sentCards.length;
   if (!sent) return;
   hideBatchDone();
+  const target = batchTarget(sentCards), link = $('#batch-link');
+  link.href = target.url; link.textContent = target.hint[0].toLowerCase() + target.hint.slice(1);
   $('#batch-done-title').textContent = sent === 1 ? 'Imagem enviada.' : `${sent} imagens enviadas.`;
   let blob = null;
   try { blob = await buildBatchCollage(); } catch (_) { blob = null; }

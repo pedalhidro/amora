@@ -33,7 +33,8 @@ Fatos rápidos:
   `/passeio/<slug>` (narrativa + ficha + fotos), `/memoria` (todos os
   passeios), `/serie/<código>`, `/pessoas.html` e `/pessoas/<slug>`,
   `/imagens.html` (álbuns + mídias por passeio), `/imagens/lista/<slug>` (um
-  álbum), `/midia/<hash>`, `/route/<slug>` (rota salva), `/censo.html` (tabela
+  álbum), `/imagens/passeio/<slug>` (as fotos e vídeos de um passeio),
+  `/midia/<hash>`, `/route/<slug>` (rota salva), `/censo.html` (tabela
   de métricas por passeio) e `/terms`. HTML continua o padrão pra `*/*` e
   `text/html`. As respostas trazem `x-markdown-tokens` (estimativa) e
   `Content-Signal`; as páginas HTML apontam a versão Markdown num header

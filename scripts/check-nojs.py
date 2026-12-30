@@ -69,6 +69,9 @@ def discover():
     person = first(r"\((?:https?://[^/)]+)?(/pessoas/[0-9a-z]{8})\)", people)
     _, _, gallery = get("/imagens.html?format=md", accept="text/markdown")
     album = first(r"\((?:https?://[^/)]+)?(/imagens/lista/[^)]+)\)", gallery)
+    # Um passeio que tem fotos: a lista "por passeio" da galeria.
+    with_photos = first(r"\((?:https?://[^/)]+)?/passeio/([^)]+)\)", gallery)
+    tour_photos = f"/imagens/passeio/{with_photos}" if with_photos else None
     media = None
     if album:
         _, _, album_md = get(album + "?format=md", accept="text/markdown")
@@ -80,7 +83,7 @@ def discover():
     except (ValueError, AttributeError):
         pass
     for label, path in (("passeio", tour), ("série", serie), ("pessoa", person),
-                        ("álbum", album), ("mídia", media), ("rota salva", route)):
+                        ("álbum", album), ("fotos do passeio", tour_photos), ("mídia", media), ("rota salva", route)):
         if path:
             pages.append((label, path))
         else:
