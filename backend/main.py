@@ -4640,7 +4640,7 @@ _ROUTE_VIEW_MAX_CHARS = 4000
 
 def _parse_route_view(v):
     """Camadas guardadas com a rota: {layers: {id: opacidade 0–100}, settings:
-    {grupo: {chave: número|bool|null}}}. Aqui só o formato e o tamanho; quem
+    {grupo: {chave: número|bool|null|nome}}}. Aqui só o formato e o tamanho; quem
     confere ids e faixas é o app (applyRouteView). None = nada a guardar."""
     if not isinstance(v, dict) or not isinstance(v.get("layers"), dict):
         return None
@@ -4653,7 +4653,8 @@ def _parse_route_view(v):
     groups = v.get("settings") if isinstance(v.get("settings"), dict) else {}
     out = {"layers": layers, "settings": {
         g: {k: x for k, x in vals.items()
-            if name.fullmatch(k) and (x is None or isinstance(x, bool) or num(x))}
+            if name.fullmatch(k) and (x is None or isinstance(x, bool) or num(x)
+                                      or (isinstance(x, str) and name.fullmatch(x)))}
         for g, vals in groups.items() if name.fullmatch(g) and isinstance(vals, dict)}}
     return out if len(json.dumps(out)) <= _ROUTE_VIEW_MAX_CHARS else None
 

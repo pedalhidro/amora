@@ -1469,8 +1469,8 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   o mapa até onde eu estou"), o centro da rota do passeio vigente ou, sem nenhum
   dos dois, o centro de onde o mapa está olhando; um fix de GPS que chega
   depois da espera reescolhe. Só fora da cobertura entra a Câmera Topográfica,
-  com min/max/declividade de volta a `null` (auto — a faixa sai da área
-  visível, ver "Câmera Topográfica" abaixo). **"Levar o mapa até onde eu estou"
+  no estado `auto` se estava no `fixed` (a faixa sai da área visível, ver
+  "Câmera Topográfica" abaixo). **"Levar o mapa até onde eu estou"
   nasce LIGADA** (v455, decisão do coletivo; `settings.welcome.gotoLocation`):
   o pedido de permissão do navegador só sai quando a pessoa escolhe uma
   intenção. Como o `saveSettings` grava o objeto inteiro, quem salvou qualquer
@@ -1650,6 +1650,15 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   - O service worker guarda os campos no cache de tiles (`/field/` na regra
     dos `TILE_HOSTS`): recarregar não baixa tile nenhum e, sem rede, o relevo
     já visto aparece, com a faixa tirada dos tiles.
+  - **Quatro estados no checkbox (v495):** desligada → `smart` → `auto` →
+    `fixed` → desligada (`cycleCameraTopo`; só o toque da pessoa anda,
+    `e.isTrusted` — `setLayerOn` liga e desliga sem mexer no estado).
+    `smart`: com o rmsampa ligado e a tela toda em `RMSAMPA_EXTENT`, a camada
+    sai do mapa e não pede tile nem `/stats` (`cameraTopoCovered`,
+    reavaliado no `moveend`). `settings.cameraTopo.mode` guarda o estado; `null`
+    (antes da v495) = `fixed` se há valor fixado, senão `smart`. Os números
+    valem só no `fixed`: leia por `cameraTopoSettings()`, nunca direto. Quem põe
+    ou tira do mapa é só o `syncCameraTopo()`.
   - Quem muda parâmetro chama `refreshCameraTopo()`. "Fixar os valores desta
     área" (modal) grava a MESMA medição nos campos.
 - **"Traçar até aqui" (`routeToRowHtml`).** Popups de ponto clicável (pino da
@@ -1806,6 +1815,11 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   Data/hora vazio; `cardDateLiteral`), e `ingest-whatsapp.py` grava o dia do
   passeio como `xsd:date`. O `/subir` não tem campo de data: arquivo sem EXIF
   sobe sem data e sem passeio (corrige-se no ✎ editar). Nunca gravar a hora do passeio como se fosse a da foto.
+- **"Subir imagens para este passeio" fixa o passeio (v495).**
+  `openUploadModal('subir', { tour })` abre `/subir?passeio=<slug8>` ou, com a
+  página já no iframe, manda `phidro-upload-tour` (navegar descartaria o lote).
+  No `subir.html`, `targetTour()` é lido na escolha e vence o `detectTour`; todo
+  outro caminho abre com `tour: null`, que volta à data de cada arquivo.
 - **Compartilhar do passeio = menu (v494).** `rideShareItems` (app.js): link,
   colagem, GPX (síncrono, dentro do toque), FIT (`/garmin/course/t/…`) e envio
   pro app do Garmin. A colagem (`openRideCollage`, `#ride-collage-modal`) usa o

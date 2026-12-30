@@ -122,7 +122,10 @@ const SETTINGS_DEFAULTS = {
     // declividade). cameratopo.pedalhidrografi.co manda os campos de cada tile
     // e a cor é aplicada no aparelho (lib/ctopo-field.js). null = automático:
     // a faixa sai da área visível do mapa (ver "Auto que segue a tela").
-    minElev: null,     // m
+    // Os estados LIGADOS do checkbox (ver cameraTopoMode): 'smart' | 'auto' |
+    // 'fixed'. null = quem gravou antes de eles existirem.
+    mode: null,
+    minElev: null,     // m — os três valem só no 'fixed'
     maxElev: null,     // m
     maxSlope: null,    // m/m
     slopeGamma: 1.2,   // γ do realce de declividade
@@ -879,6 +882,12 @@ const rmsampa = L.tileLayer('https://telhas.pedalhidrografi.co/rmsampa-v2/{z}/{x
   // Sem `attribution`: é camada do próprio coletivo (as fontes do relevo estão
   // em Mais › Créditos e licenças).
 }).addTo(map);
+// Cobertura dos tiles rmsampa-v2: um retângulo cheio (conferido tile a tile no
+// z12: 221 de 221; bordas medidas no z14). É a camada da casa — vale pra
+// qualquer ponto DENTRO do retângulo, sem folga: até a v448 só valia o miolo
+// (15 % de folga) e só com a localização em mãos, e quase toda abertura caía
+// na Câmera Topográfica. Re-medir se o rmsampa for re-renderizado.
+const RMSAMPA_EXTENT = { west: -47.20, south: -24.11, east: -45.77, north: -23.08 };
 
 // Historical aerial photo mosaic of São Paulo (SARA Brasil, 1930), served
 // from GeoSampa's GeoServer. Leaflet's L.tileLayer.wms requests one tile at
@@ -2036,8 +2045,9 @@ const CTOPO_AUTO_DEBOUNCE_MS = 600;   // depois do moveend, como no cameratopo
 const CTOPO_AUTO_WAIT_MS = 3000;      // ao ligar: quanto os tiles esperam a faixa do /stats
 const CTOPO_STATS_TIMEOUT_MS = 8000;
 let cameraTopoOn = false;
-// A pessoa ligou a camada (o checkbox do painel). Sem créditos públicos ela não
-// vai pro mapa (`cameraTopoOn` fica false) e volta sozinha quando eles voltam.
+// A pessoa ligou a camada (o checkbox do painel). Sem créditos públicos, ou com a
+// Grande Sampa cobrindo a tela no 'smart', ela não vai pro mapa (`cameraTopoOn`
+// fica false) e volta sozinha (syncCameraTopo).
 let cameraTopoWanted = false;
 let ctopoLayer = null;                // a CtopoFieldLayer no mapa (só enquanto ligada)
 let cameraTopoOpacity = settings.cameraTopo.opacityPct / 100;
@@ -2058,15 +2068,80 @@ let ctopoStaleTimer = 0;
 let ctopoScratch = null;              // contexto 2D de 256 × 512: lê os bytes do PNG do campo
 let ctopoImage = null;                // ImageData de 256 × 256, o mesmo em toda pintura
 
-function cameraTopoIsAuto() {
+// Os quatro estados do checkbox da camada: desligada (o próprio checkbox) e
+//   smart — cores automáticas, e o relevo só vai pro mapa quando a tela mostra
+//           algo fora da Topografia Colorida Grande Sampa (se ela está ligada);
+//   auto  — cores automáticas, sempre no mapa;
+//   fixed — a faixa que a pessoa fixou, sempre no mapa (campo em branco ainda
+//           segue a tela).
+const CTOPO_MODES = ['smart', 'auto', 'fixed'];
+function cameraTopoMode() {
   const c = settings.cameraTopo;
+  if (CTOPO_MODES.includes(c.mode)) return c.mode;
+  return c.minElev != null || c.maxElev != null || c.maxSlope != null ? 'fixed' : 'smart';
+}
+// Os ajustes que VALEM: fora do 'fixed' a faixa guardada não conta (fica no
+// settings, pra voltar com ele).
+function cameraTopoSettings() {
+  const c = settings.cameraTopo, mode = cameraTopoMode();
+  return mode === 'fixed' ? { ...c, mode } : { ...c, mode, minElev: null, maxElev: null, maxSlope: null };
+}
+function setCameraTopoMode(mode) {
+  settings.cameraTopo.mode = mode;
+  if (mode === 'fixed') freezeCameraTopoRange();
+  saveSettings();
+  refreshCameraTopo();
+  syncPaneInputs();
+}
+// O toque no checkbox: desligada → smart → auto → fixed → desligada. `checked` =
+// o que o navegador acabou de pôr; devolve como ele fica.
+function cycleCameraTopo(checked) {
+  if (checked) { setCameraTopoMode('smart'); return true; }
+  const next = CTOPO_MODES[CTOPO_MODES.indexOf(cameraTopoMode()) + 1];
+  if (next) setCameraTopoMode(next);
+  return !!next;
+}
+// A tela inteira dentro da Grande Sampa ligada: no 'smart' o relevo daqui não
+// apareceria por baixo dela.
+function cameraTopoCovered() {
+  if (cameraTopoMode() !== 'smart' || !map.hasLayer(rmsampa)) return false;
+  const v = cameraTopoViewBbox(), e = RMSAMPA_EXTENT;
+  return !!v && v[0] >= e.west && v[1] >= e.south && v[2] <= e.east && v[3] <= e.north;
+}
+// Põe a camada no mapa, ou a tira, conforme a escolha da pessoa, os créditos
+// públicos (os campos e o /stats são renderizados na nuvem) e o 'smart'.
+function syncCameraTopo() {
+  const show = cameraTopoWanted && !poolEmpty && !cameraTopoCovered();
+  if (show && !cameraTopoOn) mountCameraTopo();
+  else if (!show && cameraTopoOn) dropCameraTopo();
+  syncCameraTopoRow();
+}
+map.on('moveend rotateend resize', () => { if (cameraTopoWanted) syncCameraTopo(); });
+rmsampa.on('add remove', () => { if (cameraTopoWanted) syncCameraTopo(); });
+// O estado, escrito na linha da camada (o desenho do checkbox sai do data-state).
+function syncCameraTopoRow() {
+  const cb = document.querySelector('.layer-panel .layer-row[data-id="camera-topo"] input[type="checkbox"]');
+  if (!cb) return;
+  const mode = cameraTopoMode();
+  cb.dataset.state = mode;
+  const note = cb.parentElement.querySelector('.layer-state');
+  const text = mode === 'fixed' ? 'Cores fixas' : mode === 'auto' ? 'Auto · sempre'
+    : cameraTopoCovered() ? 'Auto · a Grande Sampa já cobre'
+    : 'Auto · só fora da Grande Sampa';
+  if (note && note.textContent !== text) note.textContent = text;
+  const sel = document.getElementById('ctopo-mode');
+  if (sel) sel.value = cameraTopoWanted ? mode : 'off';
+}
+
+function cameraTopoIsAuto() {
+  const c = cameraTopoSettings();
   return c.minElev == null || c.maxElev == null || c.maxSlope == null;
 }
 
 // Os três números da pintura: o que a pessoa fixou vale; o que está em branco
 // vem da faixa da vista (null = ainda não há).
 function cameraTopoRange() {
-  const c = settings.cameraTopo, a = ctopoAuto;
+  const c = cameraTopoSettings(), a = ctopoAuto;
   let elevMin = c.minElev ?? a?.elevMin ?? null;
   let elevMax = c.maxElev ?? a?.elevMax ?? null;
   // Um extremo fixo e o outro medido podem se cruzar (mínimo fixo em 700 m
@@ -2356,9 +2431,9 @@ function onCtopoTilesLoaded() {
 
 function showCameraTopo() {
   cameraTopoWanted = true;
-  // Créditos públicos esgotados: os campos (/field/) e o /stats são renderizados
-  // na nuvem. A camada fica só marcada; o applyPool a liga quando eles voltam.
-  if (cameraTopoOn || poolEmpty) return;
+  syncCameraTopo();
+}
+function mountCameraTopo() {
   cameraTopoOn = true;
   // Uma faixa medida noutra vista (a camada ficou desligada enquanto o mapa
   // andava) não serve: os tiles esperam a desta.
@@ -2395,9 +2470,9 @@ function showCameraTopo() {
 }
 function hideCameraTopo() {
   cameraTopoWanted = false;
-  dropCameraTopo();
+  syncCameraTopo();
 }
-// Tira a camada do mapa sem mexer na escolha da pessoa (créditos esgotados).
+// Tira a camada do mapa sem mexer na escolha da pessoa.
 function dropCameraTopo() {
   cameraTopoOn = false;
   ctopoShowSeq++;
@@ -2425,11 +2500,42 @@ function setCameraTopoOpacity(frac) {
 // Um parâmetro mudou: repinta com o que há e, com campo em automático, confere
 // a faixa da vista (não pede nada se ela já foi medida).
 function refreshCameraTopo() {
+  syncCameraTopo();
   if (!cameraTopoOn) return;
   if (cameraTopoIsAuto() && ctopoAuto && ctopoAuto.key !== cameraTopoViewKey()) ctopoAuto = null;
   updateCtopoPaint();
   estimateCameraTopoAuto();
   syncCameraTopoPlaceholders();
+}
+// Mede a área visível (o /stats; sem ele, os tiles à vista). null = sem dados de
+// elevação ali; sem rede e sem tiles, LANÇA.
+async function measureCameraTopo() {
+  const bbox = cameraTopoViewBbox();
+  try {
+    return bbox ? await fetchCameraTopoStats(bbox) : null;
+  } catch (e) {
+    const got = cameraTopoRangeFromTiles();
+    if (!got) throw e;
+    return got;
+  }
+}
+function storeCameraTopoRange(got) {
+  Object.assign(settings.cameraTopo, { minElev: got.elevMin, maxElev: got.elevMax, maxSlope: got.slopeMax });
+}
+// "Cores fixas" sem nenhum valor guardado: fixa os da tela — os que o automático
+// já mediu, ou uma medida nova.
+function freezeCameraTopoRange() {
+  const c = settings.cameraTopo;
+  const blank = () => c.minElev == null && c.maxElev == null && c.maxSlope == null;
+  if (!blank() || poolEmpty) return;
+  if (ctopoAuto && ctopoAuto.key === cameraTopoViewKey()) { storeCameraTopoRange(ctopoAuto); return; }
+  measureCameraTopo().then((got) => {
+    if (!got || !blank() || cameraTopoMode() !== 'fixed') return;
+    storeCameraTopoRange(got);
+    saveSettings();
+    refreshCameraTopo();
+    syncPaneInputs();
+  }).catch((e) => console.warn('[camera] medir a área falhou:', e));   // segue a tela até lá
 }
 // Nos campos em branco do painel, o número que o automático está usando agora.
 function syncCameraTopoPlaceholders() {
@@ -2585,6 +2691,7 @@ const OVERLAY_LAYERS = [
     // acabam; o texto completa o aviso ("Créditos … esgotados: <isto> quando
     // alguém recarregar."). A trava em si mora em cada show/refresh.
     pool: 'o Relevo Colorido Câmera Topográfica volta',
+    cycle: cycleCameraTopo,   // o toque passa por quatro estados
     show: () => showCameraTopo(),
     hide: () => hideCameraTopo(),
     setOpacity: (frac) => setCameraTopoOpacity(frac),
@@ -6704,7 +6811,10 @@ let _uploadDirty = false;   // o form avisou (phidro-media-changed) que salvou/e
 // (upload_images.html, default — menu Ações; com ?edit=<iri> é o ✎ Editar dos
 // popups) ou o simplificado (`subir`, botão 📤 da barra). Os dois avisam o app
 // por postMessage (phidro-media-changed), então o reload ao fechar é o mesmo.
-function openUploadModal(page = 'upload_images.html') {
+// `tour` (slug8) = o /subir manda tudo pra ESSE passeio, qualquer que seja a data
+// das imagens; null = cada uma acha o seu pela data. Com a página já carregada vai
+// por mensagem: navegar descartaria um lote em curso.
+function openUploadModal(page = 'upload_images.html', { tour = null } = {}) {
   if (!uploadModal) return;
   // Créditos públicos esgotados: nada de envio novo (armazenar e converter
   // mídia é o que mais gasta). O ✎ Editar (?edit=) passa: só mexe na ficha, os
@@ -6729,9 +6839,11 @@ function openUploadModal(page = 'upload_images.html') {
     // pendência (um lote do /subir ainda enviando, cards não enviados).
     // Cancelou: mostra o que já está lá.
     if (confirmFormNavigate(uploadIframe)) {
-      uploadIframe.src = './' + page;
+      uploadIframe.src = './' + page + (tour ? `?passeio=${encodeURIComponent(tour)}` : '');
       shown = norm(want.pathname);
     }
+  } else if (page === 'subir') {
+    uploadIframe.contentWindow.postMessage({ type: 'phidro-upload-tour', tour }, window.location.origin);
   }
   uploadModal.hidden = false;
   subirImagensBtn?.setAttribute('aria-pressed', String(shown === '/subir'));
@@ -9620,11 +9732,13 @@ layerPanel.onAdd = function () {
       : '';
     row.innerHTML = buttons
       + `<label><input type="checkbox" data-id="${l.id}" ${l.defaultVisible ? 'checked' : ''} />`
-      + `<span>${l.label}</span></label>`
+      + `<span>${l.label}${l.cycle ? '<small class="layer-state" aria-live="polite"></small>' : ''}</span></label>`
       + opacity + more + slider0;
 
     row.querySelector('input[type="checkbox"]').addEventListener('change', (e) => {
       const o = byId(l.id); if (!o) return;
+      // Só o toque da PESSOA anda de estado; cena, link e boot ligam e desligam.
+      if (o.cycle && e.isTrusted) e.target.checked = o.cycle(e.target.checked);
       // Sem créditos públicos a camada fica marcada e em espera (a trava é do
       // show/refresh dela): quem a liga agora fica sabendo por quê. No boot,
       // restaurando as camadas lembradas, quem avisa é a faixa dos créditos.
@@ -12083,7 +12197,7 @@ function openRouteModal(id) {
   });
   const moreBtn = routeModalMeta.querySelector('.ride-more-btn');
   moreBtn.addEventListener('click', () => {
-    const items = [{ icon: 'upload', label: 'Subir imagens para este passeio', onSelect: () => openUploadModal('subir') }];
+    const items = [{ icon: 'upload', label: 'Subir imagens para este passeio', onSelect: () => openUploadModal('subir', { tour: tourId }) }];
     if (entry.provider !== 'amora') {
       items.push({
         icon: 'external', label: 'Abrir a rota no RideWithGPS',
@@ -18706,13 +18820,14 @@ const ctopoGamma    = document.getElementById('ctopo-gamma');
 const ctopoCycles   = document.getElementById('ctopo-cycles');
 
 function fillCameraTopoInputs() {
-  const c = settings.cameraTopo;
+  const c = cameraTopoSettings();
   ctopoMinElev.value  = c.minElev  != null ? c.minElev : '';
   ctopoMaxElev.value  = c.maxElev  != null ? c.maxElev : '';
   ctopoMaxSlope.value = c.maxSlope != null ? +(c.maxSlope * 100).toFixed(1) : '';
   ctopoGamma.value    = c.slopeGamma ?? 1.2;
   ctopoCycles.value   = c.cycles ?? 1;
   syncCameraTopoPlaceholders();
+  syncCameraTopoRow();   // e o "Quando aparece"
 }
 function openCameraTopoModal() {
   if (!ctopoModal.hidden) return;   // já aberto: não troca o que está sendo digitado
@@ -18729,17 +18844,22 @@ function ctopoReadNum(input) {
 }
 function applyCameraTopoInputs() {
   const c = settings.cameraTopo;
-  const before = JSON.stringify([c.minElev, c.maxElev, c.maxSlope, c.slopeGamma, c.cycles]);
-  c.minElev = ctopoReadNum(ctopoMinElev);
-  c.maxElev = ctopoReadNum(ctopoMaxElev);
-  const sl = ctopoReadNum(ctopoMaxSlope);
-  c.maxSlope = sl != null ? sl / 100 : null;   // % → m/m
+  const now = () => { const v = cameraTopoSettings(); return JSON.stringify([v.mode, v.minElev, v.maxElev, v.maxSlope, v.slopeGamma, v.cycles]); };
+  const before = now();
+  const lo = ctopoReadNum(ctopoMinElev), hi = ctopoReadNum(ctopoMaxElev), sl = ctopoReadNum(ctopoMaxSlope);
+  const typed = lo != null || hi != null || sl != null;
+  // Valor digitado = cores fixas; apagou todos = de volta ao automático. No
+  // automático com tudo em branco, a faixa guardada fica como está.
+  if (typed || cameraTopoMode() === 'fixed') {
+    c.minElev = lo; c.maxElev = hi; c.maxSlope = sl != null ? sl / 100 : null;   // % → m/m
+    c.mode = typed ? 'fixed' : 'auto';
+  }
   const g = ctopoReadNum(ctopoGamma);
   c.slopeGamma = g != null && g > 0 ? g : 1.2;
   const cyc = ctopoReadNum(ctopoCycles);
   c.cycles = cyc != null && cyc >= 1 ? Math.min(16, Math.round(cyc)) : 1;
   // Nada mudou (campo re-confirmado) → não recarrega os tiles.
-  if (JSON.stringify([c.minElev, c.maxElev, c.maxSlope, c.slopeGamma, c.cycles]) === before) return;
+  if (now() === before) return;
   saveSettings();
   refreshCameraTopo();
 }
@@ -18751,12 +18871,18 @@ if (ctopoModal) {
     el.addEventListener('change', applyCameraTopoInputs);
     el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } });
   }
+  // Os mesmos quatro estados do checkbox, por nome.
+  document.getElementById('ctopo-mode')?.addEventListener('change', (e) => {
+    const v = e.target.value;
+    if (v !== 'off') setCameraTopoMode(v);
+    setLayerOn('camera-topo', v !== 'off');
+  });
   document.getElementById('ctopo-close')?.addEventListener('click', closeCameraTopoModal);
   ctopoModal.addEventListener('click', (e) => { if (e.target === ctopoModal) closeCameraTopoModal(); });
   document.getElementById('ctopo-reset')?.addEventListener('click', () => {
     const d = SETTINGS_DEFAULTS.cameraTopo;
     Object.assign(settings.cameraTopo, {
-      minElev: d.minElev, maxElev: d.maxElev, maxSlope: d.maxSlope,
+      mode: d.mode, minElev: d.minElev, maxElev: d.maxElev, maxSlope: d.maxSlope,
       slopeGamma: d.slopeGamma, cycles: d.cycles,
     });
     saveSettings();
@@ -18772,16 +18898,10 @@ if (ctopoModal) {
     const prev = btn.textContent;
     btn.disabled = true; btn.textContent = 'Medindo…';
     try {
-      const bbox = cameraTopoViewBbox();
-      let got = null;
-      try {
-        got = bbox ? await fetchCameraTopoStats(bbox) : null;
-      } catch (e) {
-        got = cameraTopoRangeFromTiles();
-        if (!got) throw e;
-      }
+      const got = await measureCameraTopo();
       if (got) {
-        Object.assign(settings.cameraTopo, { minElev: got.elevMin, maxElev: got.elevMax, maxSlope: got.slopeMax });
+        storeCameraTopoRange(got);
+        settings.cameraTopo.mode = 'fixed';
         saveSettings();
         fillCameraTopoInputs();
         refreshCameraTopo();
@@ -22177,12 +22297,6 @@ let _syncModalBackdrop = null;   // setupModalA11y expõe o seu syncBackdrop aqu
 // Tudo passa pelos checkboxes/sliders do painel de camadas, então persiste
 // como um clique — o "sem intenção" da próxima visita reabre com o que ficou.
 
-// Cobertura dos tiles rmsampa-v2: um retângulo cheio (conferido tile a tile no
-// z12: 221 de 221; bordas medidas no z14). É a camada da casa — vale pra
-// qualquer ponto DENTRO do retângulo, sem folga: até a v448 só valia o miolo
-// (15 % de folga) e só com a localização em mãos, e quase toda abertura caía
-// na Câmera Topográfica. Re-medir se o rmsampa for re-renderizado.
-const RMSAMPA_EXTENT = { west: -47.20, south: -24.11, east: -45.77, north: -23.08 };
 function inRmsampa(latlng) {
   if (!latlng) return false;
   const e = RMSAMPA_EXTENT;
@@ -22235,20 +22349,11 @@ function setLayerPct(id, pct) {
 }
 
 // UM relevo a 50 %: rmsampa (Grande Sampa) ou a Câmera Topográfica em modo
-// auto — min/max de elevação e declividade máxima voltam a `null`, e a faixa
-// passa a sair da área visível (ver "Auto que segue a tela").
+// auto — a faixa sai da área visível (ver "Auto que segue a tela").
 function applyWelcomeTopo(useRmsampa, pct = WELCOME_TOPO_PCT) {
   const on = useRmsampa ? 'rmsampa' : 'camera-topo';
   const off = useRmsampa ? 'camera-topo' : 'rmsampa';
-  if (!useRmsampa) {
-    const c = settings.cameraTopo;
-    if (c.minElev != null || c.maxElev != null || c.maxSlope != null) {
-      c.minElev = null; c.maxElev = null; c.maxSlope = null;
-      saveSettings();
-      refreshCameraTopo();
-      syncPaneInputs();
-    }
-  }
+  if (!useRmsampa && cameraTopoMode() === 'fixed') setCameraTopoMode('auto');
   setLayerOn(off, false);
   setLayerPct(on, pct);
   setLayerOn(on, true);
@@ -22272,8 +22377,8 @@ function snapshotLayers() {
     const sl = document.querySelector(`.layer-panel input.opacity-slider[data-id="${CSS.escape(id)}"]`);
     if (sl) pct[id] = Number(sl.value);
   }
-  const c = settings.cameraTopo || {};
-  return { on, pct, cam: { minElev: c.minElev ?? null, maxElev: c.maxElev ?? null, maxSlope: c.maxSlope ?? null } };
+  const c = settings.cameraTopo;
+  return { on, pct, cam: { mode: c.mode, minElev: c.minElev, maxElev: c.maxElev, maxSlope: c.maxSlope } };
 }
 function beginScene(key) {
   // As camadas de um link saem primeiro: a cena parte do mapa da pessoa.
@@ -22298,8 +22403,8 @@ function endScene({ restore = true, silent = false } = {}) {
   }
   const { on, pct, cam } = sc.prev;
   const c = settings.cameraTopo;
-  if (c && cam && (c.minElev !== cam.minElev || c.maxElev !== cam.maxElev || c.maxSlope !== cam.maxSlope)) {
-    c.minElev = cam.minElev; c.maxElev = cam.maxElev; c.maxSlope = cam.maxSlope;
+  if (cam && ['mode', 'minElev', 'maxElev', 'maxSlope'].some((k) => c[k] !== (cam[k] ?? null))) {
+    for (const k of ['mode', 'minElev', 'maxElev', 'maxSlope']) c[k] = cam[k] ?? null;
     saveSettings();
     refreshCameraTopo();
     syncPaneInputs();
@@ -22343,6 +22448,7 @@ const orNull = (ok) => (v) => v === null || ok(v);
 const ROUTE_VIEW_SETTINGS = {
   'osm-viario': ['viario', { widthM: inRange(1, 30), minPx: inRange(0, 3) }],
   'camera-topo': ['cameraTopo', {
+    mode: (v) => CTOPO_MODES.includes(v),
     minElev: orNull(inRange(-12000, 9000)), maxElev: orNull(inRange(-12000, 9000)),
     maxSlope: orNull(inRange(1e-4, 100)), slopeGamma: inRange(0.0625, 16), cycles: inRange(1, 16),
   }],
@@ -22350,6 +22456,8 @@ const ROUTE_VIEW_SETTINGS = {
 };
 const layerInput = (id) => document.querySelector(`.layer-panel .layer-row[data-id="${CSS.escape(id)}"] input[type="checkbox"]`);
 const layerSlider = (id) => document.querySelector(`.layer-panel input.opacity-slider[data-id="${CSS.escape(id)}"]`);
+// Os ajustes de um grupo como estão VALENDO (o da Câmera depende do estado dela).
+const viewGroup = (group) => (group === 'cameraTopo' ? cameraTopoSettings() : settings[group] || {});
 const viewLayers = () => [...BASE_LAYERS, ...OVERLAY_LAYERS].filter((l) => !ROUTE_VIEW_SKIP.has(l.id));
 
 function snapshotRouteView() {
@@ -22360,7 +22468,7 @@ function snapshotRouteView() {
     const spec = ROUTE_VIEW_SETTINGS[l.id];
     if (!spec) continue;
     const [group, keys] = spec;
-    saved[group] = Object.fromEntries(Object.keys(keys).map((k) => [k, settings[group]?.[k] ?? null]));
+    saved[group] = Object.fromEntries(Object.keys(keys).map((k) => [k, viewGroup(group)[k] ?? null]));
   }
   return { layers, settings: saved };
 }
@@ -22387,6 +22495,9 @@ function applyRouteView(view) {
       if (v !== undefined && ok(v)) (next[group] ||= {})[k] = v;
     }
   }
+  // Rota salva antes de os estados existirem: a camada aparecia sempre.
+  const cam = next.cameraTopo;
+  if (cam) cam.mode ||= cam.minElev != null || cam.maxElev != null || cam.maxSlope != null ? 'fixed' : 'auto';
   // Já é o mapa da pessoa (o link é dela, p.ex.): nada a fazer.
   const same = viewLayers().every((l) => {
     const cb = layerInput(l.id);
@@ -22395,7 +22506,7 @@ function applyRouteView(view) {
     const slider = layerSlider(l.id);
     return !cb.checked || !slider || Number(slider.value) === view.layers[l.id];
   }) && Object.entries(next).every(([g, values]) =>
-    Object.entries(values).every(([k, v]) => (settings[g]?.[k] ?? null) === v));
+    Object.entries(values).every(([k, v]) => (viewGroup(g)[k] ?? null) === v));
   if (same) return;
 
   const prev = snapshotLayers();
@@ -22837,7 +22948,7 @@ function applyPool(level) {
   poolEmpty = empty;
   _poolElevNoted = false;
   // Relevo da Câmera Topográfica: sai do mapa, ou volta se a pessoa o tinha ligado.
-  if (empty) { if (cameraTopoOn) dropCameraTopo(); } else if (cameraTopoWanted) showCameraTopo();
+  syncCameraTopo();
   // Camadas de FGB: as ligadas limpam o desenho, ou recarregam a vista.
   for (const l of [hidroLayer, cicloinfraLayer, viarioLayer]) l.refresh();
   // Fotos e vídeos à vista: o preview e a Galeria abertos fecham; as bolinhas, o

@@ -772,7 +772,16 @@
           <button class="close" id="ctopo-close" type="button" aria-label="Fechar">&times;</button>
         </header>
         <div class="params-body">
-          <p class="muted">Campo em branco segue a área que está na tela.</p>
+          <label class="param-row">
+            <span class="param-label">Quando aparece</span>
+            <span class="param-input"><select id="ctopo-mode">
+              <option value="smart">Automático: só fora da Grande Sampa</option>
+              <option value="auto">Automático, sempre</option>
+              <option value="fixed">Cores fixas, sempre</option>
+              <option value="off">Desligada</option>
+            </select></span>
+          </label>
+          <p class="muted">Nos dois automáticos, as cores seguem a área que está na tela. Digitar um valor fixa as cores; campo em branco continua seguindo a tela.</p>
           <label class="param-row" title="Elevação mapeada pro início da paleta (em branco = pela área visível)">
             <span class="param-label">Elevação mín.</span>
             <span class="param-input"><input type="number" id="ctopo-min-elev" step="10" placeholder="auto"> m</span>
@@ -800,6 +809,7 @@
           <details class="params-explain">
             <summary>De onde vem este relevo</summary>
             <p class="muted">Relevo do FABDEM: elevação na paleta cmocean.phase multiplicada pela declividade. Os dados vêm de <code>cameratopo.pedalhidrografi.co</code> e a cor é aplicada aqui no aparelho: mudar um valor repinta na hora, sem baixar nada de novo. "Fixar os valores desta área" preenche os campos, e a faixa para de acompanhar o mapa.</p>
+            <p class="muted">"Só fora da Grande Sampa": com a camada Topografia Colorida Grande Sampa ligada, este relevo só entra quando a tela mostra algum pedaço que ela não cobre. Com ela desligada, ele aparece sempre.</p>
           </details>
         </div>
       </div>

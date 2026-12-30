@@ -2237,6 +2237,31 @@ body.trace-preview .tp-label { display: none !important; }
 .layer-row label input[type="radio"] {
   accent-color: var(--ui-accent-default);
 }
+/* :where — os 22 px dos outros checkboxes no toque valem aqui também. */
+.layer-row label :where(input[data-state]) { width: 13px; height: 13px; }
+/* Checkbox de quatro estados (camada com `cycle`): estrelas = automático só onde
+   falta, ✓ = automático sempre, cadeado = cores fixas. O nome do estado vai
+   escrito embaixo (.layer-state). */
+.layer-row label input[data-state]:checked {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  border-radius: 3px;
+  display: inline-grid;
+  background: var(--ui-accent-default);
+}
+.layer-row label input[data-state]:checked::before {
+  content: '';
+  background: var(--ui-content-on-color);
+  -webkit-mask: center / 88% no-repeat;
+  mask: center / 88% no-repeat;
+}
+.layer-row label input[data-state="smart"]:checked::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath fill='currentColor' stroke-width='1.5' d='M10 3l2.2 6.8l6.8 2.2l-6.8 2.2l-2.2 6.8l-2.2 -6.8l-6.8 -2.2l6.8 -2.2zM19 2l1 2.8l2.8 1l-2.8 1l-1 2.8l-1 -2.8l-2.8 -1l2.8 -1z'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath fill='currentColor' stroke-width='1.5' d='M10 3l2.2 6.8l6.8 2.2l-6.8 2.2l-2.2 6.8l-2.2 -6.8l-6.8 -2.2l6.8 -2.2zM19 2l1 2.8l2.8 1l-2.8 1l-1 2.8l-1 -2.8l-2.8 -1l2.8 -1z'/%3E%3C/svg%3E"); }
+.layer-row label input[data-state="auto"]:checked::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5l10 -10'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5l10 -10'/%3E%3C/svg%3E"); }
+.layer-row label input[data-state="fixed"]:checked::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath fill='currentColor' d='M6 12h12v8h-12z'/%3E%3Cpath d='M8 11v-4a4 4 0 1 1 8 0v4'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath fill='currentColor' d='M6 12h12v8h-12z'/%3E%3Cpath d='M8 11v-4a4 4 0 1 1 8 0v4'/%3E%3C/svg%3E"); }
+.layer-row label input[data-state]:focus-visible { outline: 2px solid var(--ui-accent-default); outline-offset: 2px; }
+.layer-state { display: none; color: var(--ui-content-muted); font-size: var(--ui-text-small); }
+.layer-row label:has(input:checked) .layer-state { display: block; overflow: hidden; text-overflow: ellipsis; }
 .layer-row .opacity-slider {
   display: none;
   grid-column: 1 / -1;

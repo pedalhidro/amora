@@ -22,6 +22,10 @@
     color: var(--text); background: var(--bg);
   }
   h1 { font-size: 1.4rem; margin: .5rem 0 .25rem; }
+  #tour-target { margin: 0 0 1.25rem; padding: .6rem .75rem; border-left: 3px solid var(--accent); background: var(--panel); font-size: .9rem; line-height: 1.4; }
+  #tour-target[hidden] { display: none; }
+  #tour-target button { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer; }
+  @media (pointer: coarse) { #tour-target button { display: block; min-height: 44px; } }
   p.lede { color: var(--muted); margin: 0 0 1.25rem; font-size: .9rem; line-height: 1.4; }
   a { color: var(--accent); }
   label.field { display: block; margin: 0 0 1rem; font-size: .9rem; }
@@ -154,6 +158,9 @@
 Data, lugar e passeio saem do próprio arquivo; sem localização nele, a foto não aparece
 no mapa. Licença CC BY-SA 4.0, original preservado.</p>
 
+<p id="tour-target" hidden>As imagens vão para o passeio <strong id="tour-target-name"></strong>, qualquer que seja a data delas.
+  <button type="button" id="tour-target-clear">Escolher pela data de cada uma</button></p>
+
 <label class="field" for="author">
   <span>Autora <small>(opcional — quem fez a imagem)</small></span>
   <input type="text" id="author" list="people" autocomplete="off"
@@ -189,6 +196,13 @@ no mapa. Licença CC BY-SA 4.0, original preservado.</p>
     document.getElementById('picker').firstChild.data = 'Escolher fotos ';
     document.getElementById('ios-video').hidden = false;
   }
+  // O passeio pra onde tudo vai (ver targetTour), com a página já aberta.
+  window._phidroTour = new URLSearchParams(location.search).get('passeio');
+  window.addEventListener('message', function (e) {
+    if (e.origin !== location.origin || !e.data || e.data.type !== 'phidro-upload-tour') return;
+    window._phidroTour = e.data.tour;
+    if (window._phidroTourChanged) window._phidroTourChanged();
+  });
   // Escolha feita ANTES do módulo carregar (ele espera o import do pipeline):
   // guarda aqui e o módulo processa ao subir (mesmo padrão do form completo).
   window._phidroEarlyPicks = [];
@@ -682,6 +696,27 @@ function detectTour(ms) {
   matches.sort((a, b) => Math.abs(ms - a.ms) - Math.abs(ms - b.ms));
   return matches[0];
 }
+// "Subir imagens para este passeio" (app.js › openUploadModal): o passeio aberto
+// manda, no lugar da data de cada arquivo. O slug8 vem em ?passeio= ou, com a
+// página já no ar, por mensagem — quem o guarda é o script clássico lá em cima,
+// que ouve desde o começo. É lido na ESCOLHA das imagens (item.tourSlug):
+// trocar de passeio não muda o que já está subindo.
+function targetTour(slug) {
+  if (!/^[0-9a-z]{4,40}$/.test(slug || '')) return null;
+  const iri = PAS_NS + slug;
+  // Sem catálogo (rede ruim) vale o endereço, sem título nem data; com ele, um
+  // passeio que não existe não vale nada.
+  return tourCatalog.find((t) => t.iri === iri) || (tourCatalog.length ? null : { iri, ms: NaN, title: 'Passeio escolhido' });
+}
+function renderTargetTour() {
+  const t = targetTour(window._phidroTour);
+  $('#tour-target').hidden = !t;
+  $('#tour-target-name').textContent = t?.title || '';
+}
+window._phidroTourChanged = renderTargetTour;
+renderTargetTour();
+catalogReady.then(renderTargetTour);
+$('#tour-target-clear').addEventListener('click', () => { window._phidroTour = null; renderTargetTour(); });
 function tourSuffix(item) { return item.tour ? ` · ${escapeHtml(item.tour.title)}` : ''; }
 
 // ===================== Dedup ===========================================
@@ -719,7 +754,7 @@ function accept(item) {
   }
   if (!item.album) {   // re-tentativa mantém autora, passeio e álbum do 1º aceite
     item.author = resolveAuthor(item.authorName);
-    item.tour = catalogOk ? detectTour(item.dateMs) : null;
+    item.tour = targetTour(item.tourSlug) || (catalogOk ? detectTour(item.dateMs) : null);
     item.album = albumFor(item);
   }
   renderFlags(item);
@@ -753,13 +788,14 @@ function fmtRange(msA, msB) {
   if (a === b) return a;
   return new Date(msA).getFullYear() === new Date(msB).getFullYear() ? `${fmtDay(msA)}–${b}` : `${a}–${b}`;
 }
+const tourDay = (t) => (Number.isFinite(t.ms) ? fmtDate(t.ms) : '');
 function albumFor(item) {
   const who = (item.author?.name || '').trim();
   const key = `${item.tour?.iri || '-'}|${normName(who)}`;
   let a = albums.get(key);
   if (!a) {
     let title, dateText;
-    if (item.tour) { title = item.tour.title; dateText = fmtDate(item.tour.ms); }
+    if (item.tour) { title = item.tour.title; dateText = tourDay(item.tour); }
     else {
       title = 'Envio';
       if (Number.isFinite(item.dateMs)) dateText = fmtDate(item.dateMs);
@@ -778,7 +814,7 @@ function albumFor(item) {
 // o que a etiqueta da colagem diz.
 function describeItems(items) {
   const tour = items.find((i) => i.tour)?.tour;
-  if (tour) return { title: tour.title, dateText: fmtDate(tour.ms) };
+  if (tour) return { title: tour.title, dateText: tourDay(tour) };
   const ms = items.map((i) => i.dateMs).filter(Number.isFinite);
   return { title: 'Envio', dateText: ms.length ? fmtRange(Math.min(...ms), Math.max(...ms)) : fmtDate(Date.now()) };
 }
@@ -2167,7 +2203,7 @@ function handlePickedFiles(files, pickIds = []) {
   runSkip += skipped;
   const authorName = readAuthorName();   // lido UMA vez por escolha (o campo pode mudar no meio)
   for (const f of media) {
-    const item = { kind: isVideoFile(f) ? 'video' : 'image', file: f, srcFile: f, name: f.name, authorName, pickId: pickOf.get(f) };
+    const item = { kind: isVideoFile(f) ? 'video' : 'image', file: f, srcFile: f, name: f.name, authorName, tourSlug: window._phidroTour, pickId: pickOf.get(f) };
     item.li = makeCell(f.name);
     items.push(item);
     setState(item, 'queued', 'na fila…');
