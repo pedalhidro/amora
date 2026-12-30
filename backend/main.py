@@ -6055,7 +6055,7 @@ O mapa de fundo **OpenStreetMap**, as camadas **Morros e Águas**, **Cicloinfra 
 
 O amora publica os extratos que ele mesmo lê: vias do mundo todo, cursos d'água, cristas e ciclovias da América do Sul e o oceano do mundo, em FlatGeobuf, em `https://fabdem.pedalhidrografi.co/viario/<nome>.fgb` (`south-america-viario`, `south-america-hidro`, `south-america-cicloinfra`, `south-america-water-areas`, `south-america-water-rivers`, `world-sea`; o resto do mundo em partes, como `world-viario-europe-w`), e a malha viária da Grande São Paulo em `https://telhas.pedalhidrografi.co/viario/sampa-viario-graph.bin`. São bancos de dados derivados do OpenStreetMap e seguem sob a mesma licença: quem usar dá o crédito ao OpenStreetMap e, se alterar os dados, distribui o resultado sob a ODbL. O aviso que acompanha os arquivos fica em `https://fabdem.pedalhidrografi.co/viario/LICENSE.txt`.
 
-As outras fontes de cada camada estão em **Mais › Créditos e licenças**, no mapa.
+As outras fontes de cada camada estão em **Mais › Ajuda**, na parte Créditos e licenças, no mapa.
 """
 
 _ROUTES_INDEX_MAX = 2000   # teto de segurança da listagem do /rotas
