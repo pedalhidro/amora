@@ -158,7 +158,8 @@ one optional hosted deploy target, not a dependency.
 - `scripts/` — `build-routes.py` (**full rebuild** of `routes.json` from
   `web/data/tours.ttl` + RideWithGPS — NOT the normal path: the backend keeps
   `routes.json` incrementally on every Tour CRUD; this is for bake/recovery
-  only, then push via `deploy-cloudrun.sh --state`), `build-clips.py`
+  only, then push via `deploy-cloudrun.sh --state`), `migrar-rwgps.py` (rotas do
+  RideWithGPS → rotas salvas do amora, pela API), `build-clips.py`
   (re-encodes raw videos in `web/clips/raw/` to 360p/720p mp4 + `.m4a` audio +
   thumbnail and writes the triples directly into `web/data/uploads.ttl` as
   `ph:Video` — local **batch** tool; the one remaining local catalog-writer,
@@ -1469,8 +1470,8 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   o mapa até onde eu estou"), o centro da rota do passeio vigente ou, sem nenhum
   dos dois, o centro de onde o mapa está olhando; um fix de GPS que chega
   depois da espera reescolhe. Só fora da cobertura entra a Câmera Topográfica,
-  com min/max/declividade de volta a `null` (auto — a faixa sai da área
-  visível, ver "Câmera Topográfica" abaixo). **"Levar o mapa até onde eu estou"
+  no estado `auto` se estava no `fixed` (a faixa sai da área visível, ver
+  "Câmera Topográfica" abaixo). **"Levar o mapa até onde eu estou"
   nasce LIGADA** (v455, decisão do coletivo; `settings.welcome.gotoLocation`):
   o pedido de permissão do navegador só sai quando a pessoa escolhe uma
   intenção. Como o `saveSettings` grava o objeto inteiro, quem salvou qualquer
@@ -1650,6 +1651,15 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   - O service worker guarda os campos no cache de tiles (`/field/` na regra
     dos `TILE_HOSTS`): recarregar não baixa tile nenhum e, sem rede, o relevo
     já visto aparece, com a faixa tirada dos tiles.
+  - **Quatro estados no checkbox (v495):** desligada → `smart` → `auto` →
+    `fixed` → desligada (`cycleCameraTopo`; só o toque da pessoa anda,
+    `e.isTrusted` — `setLayerOn` liga e desliga sem mexer no estado).
+    `smart`: com o rmsampa ligado e a tela toda em `RMSAMPA_EXTENT`, a camada
+    sai do mapa e não pede tile nem `/stats` (`cameraTopoCovered`,
+    reavaliado no `moveend`). `settings.cameraTopo.mode` guarda o estado; `null`
+    (antes da v495) = `fixed` se há valor fixado, senão `smart`. Os números
+    valem só no `fixed`: leia por `cameraTopoSettings()`, nunca direto. Quem põe
+    ou tira do mapa é só o `syncCameraTopo()`.
   - Quem muda parâmetro chama `refreshCameraTopo()`. "Fixar os valores desta
     área" (modal) grava a MESMA medição nos campos.
 - **"Traçar até aqui" (`routeToRowHtml`).** Popups de ponto clicável (pino da
@@ -1806,6 +1816,23 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   Data/hora vazio; `cardDateLiteral`), e `ingest-whatsapp.py` grava o dia do
   passeio como `xsd:date`. O `/subir` não tem campo de data: arquivo sem EXIF
   sobe sem data e sem passeio (corrige-se no ✎ editar). Nunca gravar a hora do passeio como se fosse a da foto.
+- **Rotas do RideWithGPS trazidas pro amora (v495).** `scripts/migrar-rwgps.py`
+  (simula por padrão; `--gravar` escreve pelo backend, `/save-route` +
+  `/upload-tour` patch) transforma cada rota do RideWithGPS usada num passeio
+  numa rota salva: traçado inteiro no `sg`, até 60 pontos de arrastar, e os
+  pontos de interesse em `state.pois` (`[lat, lng, nome, símbolo]`), AO LADO da
+  rota — um wp fora da linha vira desvio no editor. O editor só os mostra
+  (`_sidePois`, por id de rota salva) e os devolve ao salvar; o `/save-route`
+  guarda os que já tinha se o estado vier sem a chave (`pois: []` tira). O
+  traçado do `routes.json` fica com os 400 pontos que mais definem a forma
+  (`downsample_and_round`), não um a cada N. `source: {url, date}` na entrada guarda a origem: é o que
+  torna rodar de novo inofensivo, data a rota pelo passeio na lista do Carregar e
+  a deixa fora da camada "Rotas salvas no Amora" (já está na do Censo).
+- **"Subir imagens para este passeio" fixa o passeio (v495).**
+  `openUploadModal('subir', { tour })` abre `/subir?passeio=<slug8>` ou, com a
+  página já no iframe, manda `phidro-upload-tour` (navegar descartaria o lote).
+  No `subir.html`, `targetTour()` é lido na escolha e vence o `detectTour`; todo
+  outro caminho abre com `tour: null`, que volta à data de cada arquivo.
 - **Compartilhar do passeio = menu (v494).** `rideShareItems` (app.js): link,
   colagem, GPX (síncrono, dentro do toque), FIT (`/garmin/course/t/…`) e envio
   pro app do Garmin. A colagem (`openRideCollage`, `#ride-collage-modal`) usa o

@@ -22,6 +22,7 @@ serviço):
 
 from __future__ import annotations
 
+import heapq
 import json
 import math
 import os
@@ -431,16 +432,47 @@ def compute_route_stats(points: list[dict]) -> dict:
     }
 
 
+def planar(pts):
+    k = 111320.0
+    c = math.cos(math.radians(pts[0][0]))
+    return [((lo - pts[0][1]) * k * c, (la - pts[0][0]) * k) for la, lo in pts]
+
+
+def seg_dist(p, a, b):
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    n = dx * dx + dy * dy
+    t = 0 if n == 0 else max(0, min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / n))
+    return math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy)
+
+
+def important(xy, keep, tol=0.0, limit=None):
+    """Douglas–Peucker a partir dos índices `keep`: entra sempre o que mais desvia,
+    até `limit` pontos ou até ninguém desviar mais que `tol`."""
+    keep, heap = set(keep), []
+
+    def push(a, b):
+        best = max(((seg_dist(xy[i], xy[a], xy[b]), i) for i in range(a + 1, b)), default=None)
+        if best and best[0] > tol:
+            heapq.heappush(heap, (-best[0], best[1], a, b))
+    ks = sorted(keep)
+    for a, b in zip(ks, ks[1:]):
+        push(a, b)
+    while heap and (limit is None or len(keep) < limit):
+        _d, i, a, b = heapq.heappop(heap)
+        keep.add(i)
+        push(a, i)
+        push(i, b)
+    return sorted(keep)
+
+
 def downsample_and_round(points):
+    """≤ MAX_POINTS_PER_ROUTE pontos, os que mais definem a forma. (Um a cada N
+    cortava esquina: com o traçado já simplificado, dezenas de metros.)"""
     if not points:
         return points
     out = points
     if len(out) > MAX_POINTS_PER_ROUTE:
-        stride = math.ceil(len(out) / MAX_POINTS_PER_ROUTE)
-        sampled = [out[i] for i in range(0, len(out), stride)]
-        if sampled[-1] is not out[-1]:
-            sampled.append(out[-1])
-        out = sampled
+        out = [out[i] for i in important(planar(out), {0, len(out) - 1}, limit=MAX_POINTS_PER_ROUTE)]
     f = 10 ** COORD_PRECISION
     return [[round(la * f) / f, round(lo * f) / f] for la, lo in out]
 
@@ -514,6 +546,17 @@ def amora_route_geometry(state: dict) -> dict:
                 # `sym` já é o vocabulário Garmin do editor — o cliente
                 # (rwgpsToGarminSym) o usa como está; `type` fica vazio.
                 "sym":  sym,
+                "type": "",
+            })
+    # Pontos AO LADO da rota ([lat, lng, nome, símbolo]): não são do traçado.
+    for p in state.get("pois") or []:
+        if (isinstance(p, list) and len(p) >= 2
+                and all(isinstance(x, (int, float)) and math.isfinite(x) for x in p[:2])):
+            pois.append({
+                "lat":  round(float(p[0]), COORD_PRECISION),
+                "lng":  round(float(p[1]), COORD_PRECISION),
+                "name": str(p[2] or "") if len(p) >= 3 else "",
+                "sym":  str(p[3]) if len(p) >= 4 and p[3] else "Flag, Blue",
                 "type": "",
             })
     return {"latlngs": latlngs, "pois": pois}
