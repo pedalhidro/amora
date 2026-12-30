@@ -2623,7 +2623,7 @@ const mosaicCtl = (() => {
       inst?.layer.setOpacity(frac);
     },
     hitTest: (latlng) => (on && inst && map.hasLayer(inst.layer) ? inst.hitTest(latlng) : null),
-    // Ajustes mudaram. O giro é lido a cada desenho; amostra e tamanho refazem
+    // Os ajustes da camada mudaram. O giro é lido a cada desenho; amostra e tamanho refazem
     // o encaixe — com espera, porque o controle deslizante dispara a cada passo.
     applySettings() {
       if (!inst) return;
@@ -2689,7 +2689,7 @@ const OVERLAY_LAYERS = [
     // Sampa ela não pede nada. Quem a põe no mapa no boot é o restoreLayerState.
     defaultVisible: true,
     defaultPct: settings.cameraTopo.opacityPct,
-    gear: true,
+    gear: 'Quando aparece e as cores',   // a dica do "Configurar" no ⋯
     // `pool`: a camada gasta créditos públicos e fica em espera quando eles
     // acabam; o texto completa o aviso ("Créditos … esgotados: <isto> quando
     // alguém recarregar."). A trava em si mora em cada show/refresh.
@@ -2816,7 +2816,7 @@ const OVERLAY_LAYERS = [
     label: 'Viário OSM',
     defaultVisible: false,
     defaultPct: 100,
-    gear: true,
+    gear: 'Largura das ruas',
     edit: () => openViarioModal(),
     pool: 'a camada Viário OSM volta',
     show: () => viarioLayer.show(),
@@ -2834,6 +2834,8 @@ const OVERLAY_LAYERS = [
     pool: 'as fotos e os vídeos voltam',
     show: () => showPhotos(),
     hide: () => hidePhotos(),
+    gear: 'Nitidez, cone de visada, tamanho e animação',
+    edit: () => openLayerPane('photos-pane'),
     setOpacity: (frac) => setPhotosOpacity(frac),
   },
   // Mosaico de fotos: o acervo inteiro em blocos pequenos sobre o mapa (ver
@@ -2847,6 +2849,8 @@ const OVERLAY_LAYERS = [
     show: () => mosaicCtl.show(),
     hide: () => mosaicCtl.hide(),
     setOpacity: (frac) => mosaicCtl.setOpacity(frac),
+    gear: 'Quantas fotos, tamanho e giro',
+    edit: () => openLayerPane('mosaic-modal'),
   },
   // Vídeo animado — o checkbox espelha `settings.clipsGhost.enabled`
   // (start/stop da reprodução); o slider controla a opacidade visual do
@@ -2869,6 +2873,8 @@ const OVERLAY_LAYERS = [
       applyClipsGhostSettings();
     },
     setOpacity: (frac) => { clipsGhostUserOpacity = frac; setClipsGhostOpacity(frac); },
+    gear: 'Duração, transição e qualidade',
+    edit: () => openLayerPane('clips-pane'),
   },
   // Pessoas ao vivo — exibe quem está compartilhando localização + a
   // trajetória das últimas 3h. O checkbox espelha `settings.liveLocation.view`
@@ -2883,6 +2889,8 @@ const OVERLAY_LAYERS = [
     show: () => setLiveViewEnabled(true),
     hide: () => setLiveViewEnabled(false),
     setOpacity: (frac) => setLiveBandOpacity(frac),
+    gear: 'Apelido e intervalos',
+    edit: () => openLayerPane('live-pane'),
   },
   // Loop de áudio — o checkbox espelha `settings.audioLoop.enabled`; o
   // slider controla o volume máximo das trilhas durante o crossfade.
@@ -2903,6 +2911,8 @@ const OVERLAY_LAYERS = [
       applyAudioLoopSettings();
     },
     setOpacity: (frac) => setAudioLoopUserVolume(frac),
+    gear: 'Duração e transição das trilhas',
+    edit: () => openLayerPane('audio-pane'),
   },
   // User-defined tile sources. The URL is prompted on demand and persisted
   // in localStorage so the layer is restored on reload.
@@ -4271,6 +4281,7 @@ async function toggleAnimation() {
   settings.spotlight.enabled = enabling;
   saveSettings();
   applyPhotoAnim();
+  syncPaneInputs();
   if (enabling && poolEmpty && settings.clipsGhost?.enabled !== false) poolNotice('o vídeo animado volta');
   if (enabling) await startClipsGhost();
   else stopClipsGhost();
@@ -7481,34 +7492,33 @@ function applyAllSettings() {
 // Cone de visada: a opacidade pega efeito via CSS var (live), mas o
 // enable/disable e a escala reconstroem o ícone — então recarregamos as
 // fotos quando esses dois mudam. Igual ao truque do useLarge.
-let _lastFovEnabled = null;
-let _lastFovScale = null;
+let _lastFovEnabled = settings.fovCone?.enabled !== false;
+let _lastFovScale = Number.isFinite(settings.fovCone?.sizeScale) ? settings.fovCone.sizeScale : 1;
+// Refazer os marcadores relê o catálogo: espera a régua parar.
+let _photoRebuildTimer = 0;
+function schedulePhotoRebuild() {
+  clearTimeout(_photoRebuildTimer);
+  _photoRebuildTimer = setTimeout(() => { if (photoMarkers.length) reloadPhotos(); }, 300);
+}
 function applyFovConeSettings() {
   const op = Number.isFinite(settings.fovCone?.opacity) ? settings.fovCone.opacity : 0.45;
   document.documentElement.style.setProperty('--photo-cone-opacity', String(op));
   const enabled = settings.fovCone?.enabled !== false;
   const scale = Number.isFinite(settings.fovCone?.sizeScale) ? settings.fovCone.sizeScale : 1;
-  const structuralChange = (_lastFovEnabled !== null && _lastFovEnabled !== enabled)
-                        || (_lastFovScale   !== null && _lastFovScale   !== scale);
+  const structuralChange = _lastFovEnabled !== enabled || _lastFovScale !== scale;
   _lastFovEnabled = enabled;
   _lastFovScale   = scale;
-  if (structuralChange
-      && typeof reloadPhotos === 'function'
-      && typeof photoMarkers !== 'undefined' && photoMarkers.length) {
-    reloadPhotos();
-  }
+  if (structuralChange) schedulePhotoRebuild();
 }
 // `images.useLarge` é lido em tempo de criação dos markers — pra refletir
 // uma mudança no toggle, precisamos reconstruir. `reloadPhotos` faz isso.
 // Só dispara um reload se o valor REALMENTE mudou desde a última aplicação.
-let _lastUseLarge = null;
+let _lastUseLarge = settings.images?.useLarge === true;
 function applyImagesSettings() {
   const v = settings.images?.useLarge === true;
   if (_lastUseLarge === v) return;
   _lastUseLarge = v;
-  if (typeof reloadPhotos === 'function' && typeof photoMarkers !== 'undefined' && photoMarkers.length) {
-    reloadPhotos();
-  }
+  schedulePhotoRebuild();
 }
 // Empurra os params do marker de clipe como custom properties no <html>;
 // o CSS lê `--clip-marker-size`, `--clip-marker-border`, `--clip-min-scale`,
@@ -7798,36 +7808,78 @@ function setSettingPath(path, value) {
   for (let i = 0; i < parts.length - 1; i++) o = o[parts[i]];
   o[parts[parts.length - 1]] = value;
 }
+// Todo controle com `data-setting="grupo.chave"`: os de Ajustes e os dos painéis
+// das camadas (`.layer-pane`). O <output> ao lado de uma régua mostra o valor com
+// `data-unit`, multiplicado por `data-scale` (ms → s).
+const settingsControls = (root = document) => root.querySelectorAll('[data-setting]');
 function syncSettingsControl(el) {
   const val = getSettingPath(el.dataset.setting);
-  if (el.type === 'checkbox') {
-    el.checked = !!val;
-  } else if (el.type === 'range' || el.type === 'number') {
-    el.value = String(val);
-    const out = el.parentElement?.querySelector('output');
-    if (out) out.textContent = el.value;
-  } else {
-    el.value = String(val);
-  }
+  if (el.type === 'checkbox') { el.checked = !!val; return; }
+  const text = String(val ?? '');
+  if (el.value !== text) el.value = text;   // sem mexer no cursor de quem digita
+  syncSettingsOutput(el);
+}
+function syncSettingsOutput(el) {
+  const out = el.type === 'range' ? el.parentElement?.querySelector('output') : null;
+  if (!out) return;
+  const n = +(Number(el.value) * Number(el.dataset.scale || 1)).toFixed(2);
+  out.textContent = String(n).replace('.', ',') + (el.dataset.unit || '');
 }
 function wireSettingsControls() {
-  if (!settingsModal) return;
-  for (const el of settingsModal.querySelectorAll('[data-setting]')) {
+  for (const el of settingsControls()) {
     syncSettingsControl(el);
-    el.addEventListener('input', () => {
+    // Número digitado vale ao terminar: "2500" passaria por 2, 25 e 250 (e o
+    // campo vazio, no meio do caminho, por nada).
+    const number = el.type === 'number';
+    el.addEventListener(number ? 'change' : 'input', () => {
       const path = el.dataset.setting;
-      let v;
+      let v = el.value;
       if (el.type === 'checkbox') v = el.checked;
-      else if (el.type === 'range' || el.type === 'number') v = parseFloat(el.value);
-      else v = el.value;
+      else if (number || el.type === 'range') {
+        v = parseFloat(v);
+        if (!Number.isFinite(v)) v = path.split('.').reduce((o, k) => o[k], SETTINGS_DEFAULTS);
+        v = Math.min(Number(el.max), Math.max(Number(el.min), v));
+      }
       setSettingPath(path, v);
-      const out = el.parentElement?.querySelector('output');
-      if (out && el.type === 'range') out.textContent = el.value;
+      syncSettingsControl(el);
       saveSettings();
       applyAllSettings();
     });
+    if (number) el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } });
   }
 }
+
+// Painéis das camadas (Configurar, no ⋯ da linha): painéis vivos feitos só de
+// controles com `data-setting`. Camada nova com ajustes: um `.layer-pane` no
+// index.html e `gear` + `edit` na entrada dela em OVERLAY_LAYERS.
+function syncLayerPane(pane) {
+  for (const el of settingsControls(pane)) syncSettingsControl(el);
+}
+function openLayerPane(id) {
+  const pane = document.getElementById(id);
+  syncLayerPane(pane);
+  openPane(pane);
+}
+for (const pane of document.querySelectorAll('.layer-pane')) {
+  pane.querySelector('.close').addEventListener('click', () => { pane.hidden = true; });
+  pane.addEventListener('click', (e) => { if (e.target === pane) pane.hidden = true; });   // a bolinha
+  pane.querySelector('[data-pane-reset]').addEventListener('click', () => {
+    for (const el of settingsControls(pane)) {
+      if ('keep' in el.dataset) continue;   // o que é da pessoa, ou liga e desliga
+      const path = el.dataset.setting;
+      setSettingPath(path, path.split('.').reduce((o, k) => o[k], SETTINGS_DEFAULTS));
+    }
+    syncLayerPane(pane);
+    saveSettings();
+    applyAllSettings();
+  });
+}
+document.getElementById('settings-open-layers')?.addEventListener('click', () => {
+  closeSettings();
+  closeOtherMobileDialogs('layers');
+  applyLayersVisibility(false);
+  try { localStorage.setItem(LAYERS_HIDDEN_KEY, '0'); } catch {}
+});
 
 // "Contar meu uso" fica fora do objeto de ajustes: é deste aparelho, e o
 // contador (lib/atencao.js) lê a própria chave.
@@ -7843,9 +7895,7 @@ function openSettings() {
     r.checked = (r.value === photoSource);
   }
   updatePhotoSourceStatus(_photoStatusText || 'Carregando…');
-  for (const el of settingsModal.querySelectorAll('[data-setting]')) {
-    syncSettingsControl(el);
-  }
+  for (const el of settingsControls(settingsModal)) syncSettingsControl(el);
   if (contarUsoEl) contarUsoEl.checked = window.Atencao?.counted() ?? false;
   settingsModal.hidden = false;
 }
@@ -7986,10 +8036,9 @@ async function importSettingsJsonLd(file) {
   if (newPhotoSource && newPhotoSource !== photoSource) {
     setPhotoSource(newPhotoSource);
   }
-  for (const el of settingsModal?.querySelectorAll('[data-setting]') || []) {
-    syncSettingsControl(el);
-  }
+  for (const el of settingsControls()) syncSettingsControl(el);
   applyAllSettings();
+  refreshCameraTopo();
   applyCustomLayers(customLayers);
   // Aplica estados das camadas DEPOIS — os controles podem ter sido
   // recriados pela inicialização de camadas customizáveis acima.
@@ -8011,15 +8060,14 @@ settingsImportInput?.addEventListener('change', async () => {
 document.getElementById('settings-reset-btn')?.addEventListener('click', async () => {
   if (!await confirmSheet({
     title: 'Voltar todos os ajustes ao padrão?',
-    text: 'Vale para tudo o que está nesta tela. As suas rotas e as camadas ligadas não mudam.',
+    text: 'Vale para esta tela e para o Configurar de cada camada. As suas rotas e as camadas ligadas não mudam.',
     confirmLabel: 'Voltar ao padrão',
   })) return;
   Object.assign(settings, JSON.parse(JSON.stringify(SETTINGS_DEFAULTS)));
   saveSettings();
-  for (const el of settingsModal?.querySelectorAll('[data-setting]') || []) {
-    syncSettingsControl(el);
-  }
+  for (const el of settingsControls()) syncSettingsControl(el);
   applyAllSettings();
+  refreshCameraTopo();
   showToast('Padrões restaurados.');
 });
 
@@ -9058,7 +9106,7 @@ function onLiveChipClick(ev) {
     _liveResumeOffer = false;
     if (!settings.liveLocation) settings.liveLocation = {};
     settings.liveLocation.enabled = true;   // mesmo apelido/retenção de antes
-    saveSettings(); applyLiveLocation(); _syncShareCheckbox();
+    saveSettings(); applyLiveLocation();
   } else if (act === 'settings') {
     _liveNativeDenied = false;
     window.Capacitor?.Plugins?.BackgroundGeolocation?.openSettings?.()?.catch?.(() => {});
@@ -9317,7 +9365,6 @@ function disableLiveSharing() {
   settings.liveLocation.enabled = false;
   saveSettings();
   applyLiveLocation();
-  _syncShareCheckbox();
 }
 
 // Opacidade dos pontos do rastro (slider da camada Pessoas ao vivo). Atualiza
@@ -9412,7 +9459,6 @@ function applyLiveLocation() {
           _liveSharing = false;
           settings.liveLocation.enabled = false;
           saveSettings();
-          _syncShareCheckbox();
           updateShareLocBtn();
           syncLiveTick();
           showToast('Não foi possível iniciar o compartilhamento ao vivo.');
@@ -9429,15 +9475,11 @@ function applyLiveLocation() {
 
 // Ícone 📍 (linha "Pessoas ao vivo") — liga/desliga a transmissão da própria
 // posição (settings.liveLocation.enabled). O estado fica espelhado no
-// aria-pressed e no checkbox de Ajustes. getElementById (sem TDZ) pra poder
+// aria-pressed. getElementById (sem TDZ) pra poder
 // ser chamado de dentro do applyLiveLocation do boot.
 function updateShareLocBtn() {
   const btn = document.getElementById('share-loc-btn');
   if (btn) btn.setAttribute('aria-pressed', String(!!settings.liveLocation?.enabled));
-}
-function _syncShareCheckbox() {
-  const cb = document.querySelector('[data-setting="liveLocation.enabled"]');
-  if (cb) cb.checked = !!settings.liveLocation?.enabled;
 }
 // Clique no 📍 (wired em makeRow; também o item do ☰ Ações): se já transmite,
 // confirma antes de parar — o botão é pequeno e fica colado nos ▲▼ da camada,
@@ -9501,9 +9543,7 @@ function confirmShareName() {
   settings.liveLocation.enabled = true;
   saveSettings();
   applyLiveLocation();   // síncrono: o pedido de wake lock sai dentro deste toque
-  _syncShareCheckbox();
-  const dn = document.querySelector('[data-setting="liveLocation.displayName"]');
-  if (dn) dn.value = settings.liveLocation.displayName;
+  syncPaneInputs();   // o apelido, no painel de Pessoas ao vivo
   closeShareNameModal();
 }
 document.getElementById('share-name-close')?.addEventListener('click', closeShareNameModal);
@@ -9812,7 +9852,7 @@ layerPanel.onAdd = function () {
         if (l.id === 'live-people') items.push({ icon: 'location', label: pressed('#share-loc-btn') ? 'Você está aparecendo no mapa' : 'Aparecer no mapa', hint: pressed('#share-loc-btn') ? 'Toque pra ajustar ou parar' : 'Compartilhar onde você está, com um apelido', onSelect: onShareLocClick });
         if (l.id === 'photos' || l.id === 'clips-ghost') items.push({ icon: 'sparkles', label: pressed('.layer-anim-toggle') ? 'Desligar a animação' : 'Ligar a animação', hint: 'As fotos piscam e um vídeo toca sobre o mapa', onSelect: toggleAnimation });
         if (l.editable) items.push({ icon: 'edit', label: 'Trocar o endereço da camada', onSelect: () => { if (l.edit) l.edit(); } });
-        else if (l.gear) items.push({ icon: 'settings', label: 'Configurar', onSelect: () => { if (l.edit) l.edit(); } });
+        else if (l.gear) items.push({ icon: 'settings', label: 'Configurar', hint: l.gear, onSelect: () => { if (l.edit) l.edit(); } });
         if (l.trash) items.push({ icon: 'trash', label: 'Remover o destaque', danger: true, onSelect: () => { if (l.trashAction) l.trashAction(); } });
         openActionMenu(moreBtn, items);
       });
@@ -10904,8 +10944,8 @@ window.addEventListener('resize', () => {
 });
 
 // ─── Painéis vivos (.modal-window) ───────────────────────────────────────────
-// Folha que se ajusta OLHANDO o mapa (Ajustes da rota, Câmera Topográfica,
-// Viário OSM): não é um diálogo modal (ver isBlocking) — nada escurece, e o mapa, a barra do
+// Folha que se ajusta OLHANDO o mapa (Ajustes da rota e o "Configurar" das
+// camadas): não é um diálogo modal (ver isBlocking) — nada escurece, e o mapa, a barra do
 // editor e o painel de camadas seguem respondendo. Quem decide o lugar é o
 // tamanho da tela, em `data-pane` (o CSS só lê isso):
 //   dock  — tela larga: encaixado à direita, na vaga da folha do passeio (no
@@ -10999,6 +11039,7 @@ function openPane(modal) {
 function syncPaneInputs() {
   if (!document.getElementById('camera-topo-modal').hidden) fillCameraTopoInputs();
   if (!document.getElementById('viario-modal').hidden) fillViarioInputs();
+  document.querySelectorAll('.layer-pane:not([hidden])').forEach(syncLayerPane);
 }
 // Fecha os painéis encaixados e as folhas. Os soltos ficam: não disputam lugar.
 function closePanes() {
@@ -12845,7 +12886,7 @@ document.addEventListener('keydown', (e) => {
   // Os painéis vivos deixam o editor vivo: desfazer/refazer valem com eles
   // abertos, menos com o cursor num campo (ali o Ctrl+Z é do texto). O Esc
   // fecha o painel, pelo handler global do fim do arquivo.
-  if (e.target.matches?.('.modal-window input[type="number"], .modal-window select')) return;
+  if (e.target.matches?.('.modal-window :is(input[type="number"], input[type="text"], select)')) return;
   const saveModalOpen = document.getElementById('save-modal') && !document.getElementById('save-modal').hidden;
   if (saveModalOpen) return; // Enter is the name input's; Esc is the global one
   if (!drawingMode) return;
