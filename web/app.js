@@ -9809,6 +9809,8 @@ layerPanel.onAdd = function () {
   }
   // A lista plana do modo Ordenar: as MESMAS linhas, movidas pra cá.
   const stackBox = L.DomUtil.create('div', 'layer-stack', rowsBox);
+  const stackHint = L.DomUtil.create('p', 'layer-stack-hint', stackBox);
+  stackHint.textContent = 'Segure e arraste, ou use as setas. A camada de cima cobre as de baixo.';
 
   // Cenas: quatro mapas prontos no alto do painel — o que a maioria quer, sem
   // montar camada por camada. São os presets da tela de início (SCENE_LAYERS);
@@ -9839,12 +9841,162 @@ layerPanel.onAdd = function () {
   // Reordena o empilhamento movendo `id` em layerOrder (+1 = pro topo/frente).
   function moveLayer(id, delta) {
     const i = layerOrder.indexOf(id);
-    const j = i + delta;
+    let j = i + delta;
+    // Linha escondida ("Rota destacada" sem destaque) não conta como um degrau.
+    while (rowEls[layerOrder[j]]?.classList.contains('layer-row-hidden')) j += delta;
     if (j < 0 || j >= layerOrder.length) return;
-    [layerOrder[i], layerOrder[j]] = [layerOrder[j], layerOrder[i]];
+    layerOrder.splice(i, 1);
+    layerOrder.splice(j, 0, id);
     applyLayerOrder();
     layoutRows();
   }
+
+  // Segurar e arrastar uma linha no modo Ordenar. Mouse: arrastar já basta.
+  // Toque: segurar LAYER_HOLD_MS em qualquer ponto da linha (antes disso o
+  // gesto é a rolagem da lista), ou puxar pela alça, que não espera. São
+  // eventos de TOQUE, não de ponteiro: o navegador cancela os pointermove
+  // quando acha que é rolagem; o touchmove não-passivo a segura. Enquanto se
+  // arrasta nada muda de lugar no DOM (só transform): tirar da árvore o nó
+  // debaixo do dedo mataria o gesto. A ordem só é gravada ao soltar.
+  const LAYER_HOLD_MS = 280;
+  const LAYER_HOLD_SLOP = 8;
+  (function setupLayerDrag() {
+    let press = null;   // apertou, ainda não levantou: {row, x, y, timer}
+    let drag = null;
+    const dropPress = () => { if (press) clearTimeout(press.timer); press = null; };
+
+    function lift(row, y) {
+      dropPress();
+      const rows = [...stackBox.querySelectorAll('.layer-row:not(.layer-row-hidden)')];
+      const top0 = stackBox.getBoundingClientRect().top;
+      const slots = rows.map((el) => {
+        const r = el.getBoundingClientRect();
+        return { el, top: r.top - top0, h: r.height };
+      });
+      const from = rows.indexOf(row);
+      if (from < 0) return;
+      drag = { row, slots, from, to: from, y, grab: y - top0 - slots[from].top, raf: 0 };
+      stackBox.classList.add('is-dragging');
+      row.classList.add('is-lifted');
+      drag.raf = requestAnimationFrame(autoScroll);
+    }
+    function place() {
+      const { slots, from, row } = drag;
+      const me = slots[from];
+      const last = slots[slots.length - 1];
+      // Preso à lista: passar do fim faria a caixa crescer e rolar sem parar.
+      const top = Math.min(Math.max(drag.y - stackBox.getBoundingClientRect().top - drag.grab, slots[0].top),
+        last.top + last.h - me.h);
+      const mid = top + me.h / 2;
+      let to = from;
+      while (to > 0 && mid < slots[to - 1].top + slots[to - 1].h / 2) to--;
+      while (to < slots.length - 1 && mid > slots[to + 1].top + slots[to + 1].h / 2) to++;
+      drag.to = to;
+      row.style.transform = `translateY(${top - me.top}px)`;
+      slots.forEach(({ el }, i) => {
+        if (i === from) return;
+        const shift = i > from && i <= to ? -me.h : i < from && i >= to ? me.h : 0;
+        el.style.transform = shift ? `translateY(${shift}px)` : '';
+      });
+    }
+    // Perto da borda a lista rola sozinha (a pilha é maior que o painel). O pé é
+    // o alto do "Pronto", que fica por cima do fim da caixa.
+    function autoScroll() {
+      if (!drag) return;
+      const box = scrollBox.getBoundingClientRect();
+      const foot = Math.min(box.bottom, orderToggle.getBoundingClientRect().top);
+      const EDGE = 36;
+      const over = drag.y < box.top + EDGE ? drag.y - box.top - EDGE
+        : drag.y > foot - EDGE ? drag.y - foot + EDGE : 0;
+      if (over) {
+        const before = scrollBox.scrollTop;
+        scrollBox.scrollTop += Math.sign(over) * Math.min(12, 1 + Math.abs(over) / 4);
+        if (scrollBox.scrollTop !== before) place();
+      }
+      drag.raf = requestAnimationFrame(autoScroll);
+    }
+    function finish(commit) {
+      dropPress();
+      if (!drag) return;
+      const { row, slots, from, to, raf } = drag;
+      drag = null;
+      cancelAnimationFrame(raf);
+      stackBox.classList.remove('is-dragging');
+      row.classList.remove('is-lifted');
+      for (const { el } of slots) el.style.transform = '';
+      if (!commit || to === from) return;
+      // Ao lado de quem ela foi solta: as linhas escondidas ficam onde estavam.
+      const id = row.dataset.id;
+      const besideId = slots[to].el.dataset.id;
+      layerOrder = layerOrder.filter((x) => x !== id);
+      // A tela vai do topo pro fundo, o layerOrder do fundo pro topo.
+      layerOrder.splice(layerOrder.indexOf(besideId) + (to < from ? 1 : 0), 0, id);
+      applyLayerOrder();
+      layoutRows();
+    }
+    // O clique que vem depois de soltar cairia no checkbox da linha.
+    function swallowClick() {
+      const eat = (e) => { e.preventDefault(); e.stopPropagation(); };
+      window.addEventListener('click', eat, { capture: true, once: true });
+      setTimeout(() => window.removeEventListener('click', eat, true), 0);
+    }
+    const rowAt = (t) => (div.classList.contains('is-ordering') && !t.closest('button') ? t.closest('.layer-row') : null);
+
+    stackBox.addEventListener('mousedown', (e) => {
+      const row = e.button === 0 && rowAt(e.target);
+      if (!row) return;
+      press = { row, x: e.clientX, y: e.clientY };
+      const move = (ev) => {
+        if (!(ev.buttons & 1)) { end(false); return; }   // soltou fora da janela
+        if (press && Math.hypot(ev.clientX - press.x, ev.clientY - press.y) > 4) lift(press.row, press.y);
+        if (!drag) return;
+        ev.preventDefault();
+        drag.y = ev.clientY;
+        place();
+      };
+      const up = () => { if (drag) swallowClick(); end(true); };
+      const blur = () => end(false);
+      const end = (commit) => {
+        window.removeEventListener('mousemove', move, true);
+        window.removeEventListener('mouseup', up, true);
+        window.removeEventListener('blur', blur);
+        finish(commit);
+      };
+      window.addEventListener('mousemove', move, true);
+      window.addEventListener('mouseup', up, true);
+      window.addEventListener('blur', blur);
+    });
+
+    stackBox.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) { finish(false); return; }   // 2º dedo desiste
+      const row = rowAt(e.target);
+      if (!row) return;
+      const { clientX: x, clientY: y } = e.touches[0];
+      if (e.target.closest('.layer-grip')) { lift(row, y); return; }
+      dropPress();
+      press = { row, x, y, timer: setTimeout(() => { lift(row, y); navigator.vibrate?.(10); }, LAYER_HOLD_MS) };
+    }, { passive: true });
+    stackBox.addEventListener('touchmove', (e) => {
+      const t = e.touches[0];
+      if (press && Math.hypot(t.clientX - press.x, t.clientY - press.y) > LAYER_HOLD_SLOP) dropPress();
+      if (!drag) return;
+      if (e.cancelable) e.preventDefault();
+      drag.y = t.clientY;
+      place();
+    }, { passive: false });
+    stackBox.addEventListener('touchend', (e) => {
+      if (drag && e.cancelable) e.preventDefault();   // sem o clique que viria depois
+      finish(true);
+    });
+    stackBox.addEventListener('touchcancel', () => finish(false));
+    stackBox.addEventListener('contextmenu', (e) => { if (drag || press?.timer) e.preventDefault(); });
+    // Esc desiste do arraste, e só dele (o app fecharia o painel ou o editor).
+    window.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !drag) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      finish(false);
+    }, true);
+  })();
 
   // Recoloca as linhas (movendo os nós, sem recriar — preserva checkbox/slider
   // e seus handlers): nos grupos, ou na pilha plana enquanto ordena.
@@ -9921,7 +10073,8 @@ layerPanel.onAdd = function () {
     row.innerHTML = buttons
       + `<label><input type="checkbox" data-id="${l.id}" ${l.defaultVisible ? 'checked' : ''} />`
       + `<span>${l.label}${l.cycle ? '<small class="layer-state" aria-live="polite"></small>' : ''}</span></label>`
-      + opacity + more + slider0;
+      + opacity + more + slider0
+      + (reorderable ? `<span class="layer-grip" title="Arraste pra mudar de lugar" aria-hidden="true">${uiIcon('grip')}</span>` : '');
 
     row.querySelector('input[type="checkbox"]').addEventListener('change', (e) => {
       const o = byId(l.id); if (!o) return;
@@ -10002,8 +10155,13 @@ layerPanel.onAdd = function () {
     onAct('.layer-action-edit', () => { if (l.edit) l.edit(); });
     onAct('.layer-action-trash', () => { if (l.trashAction) l.trashAction(); });
     if (reorderable) {
-      row.querySelector('.layer-move-up').addEventListener('click', () => moveLayer(l.id, +1));
-      row.querySelector('.layer-move-down').addEventListener('click', () => moveLayer(l.id, -1));
+      for (const [sel, delta] of [['.layer-move-up', +1], ['.layer-move-down', -1]]) {
+        const btn = row.querySelector(sel);
+        btn.addEventListener('click', () => {
+          moveLayer(l.id, delta);
+          btn.focus({ preventScroll: true });   // mover o nó tira o foco: o teclado perdia o lugar
+        });
+      }
     }
     return row;
   }
