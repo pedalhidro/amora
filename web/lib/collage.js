@@ -12,6 +12,9 @@ export const SAFE_TOP = 270, SAFE_BOTTOM = 1570;
 const PAD = 48, GAP = 4;
 const MONO = "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace";
 
+// Panorama e tira vertical não mandam na fileira: levam mais corte.
+const tame = (v) => Math.min(1.9, Math.max(0.55, Number.isFinite(v) && v > 0 ? v : 1));
+
 // n proporções (largura/altura) → n retângulos que cobrem [0,W]×[0,H] sem
 // sobra, na ordem dada. Pra cada número de fileiras plausível, a partição
 // (programação dinâmica) que deixa as alturas naturais mais parecidas com
@@ -20,8 +23,7 @@ const MONO = "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace";
 export function justifiedRows(aspects, W, H, gap = GAP) {
   const n = aspects.length;
   if (!n) return [];
-  // Panorama e tira vertical não mandam na fileira: levam mais corte.
-  const a = aspects.map((v) => Math.min(1.9, Math.max(0.55, Number.isFinite(v) && v > 0 ? v : 1)));
+  const a = aspects.map(tame);
   const sum = [0];
   for (const v of a) sum.push(sum[sum.length - 1] + v);
   const ideal = Math.sqrt((sum[n] * H) / W);
@@ -69,25 +71,69 @@ export function justifiedRows(aspects, W, H, gap = GAP) {
   return cells;
 }
 
-// As células da colagem, sabendo que a etiqueta cobre a faixa [top, bottom].
-// Com poucas fotos as células são altas e ninguém some atrás dela. Com muitas,
-// uma fileira inteira sumiria: as fotos se dividem entre a parte de cima e a
-// de baixo, e só as fileiras vizinhas continuam por trás da etiqueta.
-export function collageCells(aspects, label, W = COLLAGE_W, H = COLLAGE_H, gap = GAP) {
+// Um lado da etiqueta: as fotos `aspects` (na ordem, da borda da imagem pra ela)
+// em `visible` px de altura, com a última fileira indo mais `behind` px por trás
+// da etiqueta. `k` = quantas fotos nessa fileira (null = a que sair): poucas, e
+// ela fica alta, com a maior parte pra fora. y conta da borda da imagem. null se
+// não cabe.
+function sideCells(aspects, k, visible, behind, W, gap) {
   const n = aspects.length;
-  if (n < 8) return justifiedRows(aspects, W, H, gap);
-  const below = H - label.bottom;
-  const nBelow = Math.min(n - 1, Math.max(1, Math.round((n * below) / (label.top + below))));
-  const up = justifiedRows(aspects.slice(0, n - nBelow), W, label.top, gap);
-  const down = justifiedRows(aspects.slice(n - nBelow), W, below, gap);
-  const mid = Math.round((label.top + label.bottom) / 2);
-  const lastY = Math.max(...up.map((c) => c.y));
-  for (const c of up) if (c.y === lastY) c.h = mid - c.y;
-  for (const c of down) {
-    if (c.y === 0) { c.y = mid + gap; c.h = label.bottom + c.h - c.y; }
-    else c.y += label.bottom;
+  if (k == null) {
+    const cells = justifiedRows(aspects, W, visible, gap), lastY = Math.max(...cells.map((c) => c.y));
+    for (const c of cells) if (c.y === lastY) c.h += behind;
+    return cells;
   }
-  return [...up, ...down];
+  if (k >= n) return null;
+  const near = aspects.slice(n - k).map(tame), sum = near.reduce((s, a) => s + a, 0);
+  const h = Math.round(Math.min(W / sum, visible * 0.75 + behind)), rest = visible - (h - behind) - gap;
+  if (h <= behind || rest < 60) return null;
+  let acc = 0;
+  const usable = W - gap * (k - 1);
+  return [...justifiedRows(aspects.slice(0, n - k), W, rest, gap), ...near.map((a, i) => {
+    const x0 = Math.round((acc / sum) * usable) + gap * i;
+    acc += a;
+    return { x: x0, y: rest + gap, w: Math.round((acc / sum) * usable) + gap * i - x0, h };
+  })];
+}
+// As fotos divididas em volta da etiqueta, `nBelow` embaixo: todas as
+// combinações dos dois lados. O de baixo é o de cima de ponta-cabeça.
+function splitOptions(aspects, nBelow, label, W, H, gap) {
+  const n = aspects.length, mid = Math.round((label.top + label.bottom) / 2);
+  const rows = [null, 1, 2, 3];
+  const ups = rows.map((k) => sideCells(aspects.slice(0, n - nBelow), k, label.top, mid - label.top, W, gap));
+  const downs = rows.map((k) => sideCells(aspects.slice(n - nBelow).reverse(), k, H - label.bottom, label.bottom - mid - gap, W, gap)
+    ?.map((c) => ({ x: W - c.x - c.w, y: H - c.y - c.h, w: c.w, h: c.h })).reverse());
+  return ups.flatMap((u) => (u ? downs.filter(Boolean).map((d) => [...u, ...d]) : []));
+}
+// Quanto de uma foto se vê na célula `c`: o que sobra do corte (cover) vezes a
+// parte da célula que a etiqueta não cobre.
+export function uncovered(c, label) {
+  const ox = Math.max(0, Math.min(c.x + c.w, label.x + label.w) - Math.max(c.x, label.x));
+  const oy = Math.max(0, Math.min(c.y + c.h, label.bottom) - Math.max(c.y, label.top));
+  return 1 - (ox * oy) / (c.w * c.h);
+}
+function shown(aspect, c, label) {
+  const a = Number.isFinite(aspect) && aspect > 0 ? aspect : 1, r = (c.w / c.h) / a;
+  return Math.min(r, 1 / r) * uncovered(c, label);
+}
+// As células da colagem, sabendo que a etiqueta (x, w, top, bottom) cobre um
+// pedaço da imagem. Candidatos: a imagem inteira numa grade só, ou as fotos
+// divididas em volta da etiqueta. Vence o que mostra mais — na média e, com o
+// mesmo peso, na foto que se sai pior (senão uma fileira some atrás dela).
+export function collageCells(aspects, label, W = COLLAGE_W, H = COLLAGE_H, gap = GAP) {
+  const n = aspects.length, below = H - label.bottom;
+  const options = [justifiedRows(aspects, W, H, gap)];
+  const fair = Math.round((n * below) / (label.top + below)), span = n > 30 ? 1 : 3;
+  for (let k = Math.max(1, fair - span); k <= Math.min(n - 1, fair + span); k++) {
+    options.push(...splitOptions(aspects, k, label, W, H, gap));
+  }
+  let best = null;
+  for (const cells of options) {
+    const q = cells.map((c, i) => shown(aspects[i], c, label));
+    const score = q.reduce((s, v) => s + v, 0) / n + Math.min(...q);
+    if (!best || score > best.score) best = { score, cells };
+  }
+  return best ? best.cells : [];
 }
 
 // Quebra o texto em até `max` linhas; o que não couber vira "…". `measure`
