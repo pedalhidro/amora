@@ -1460,18 +1460,13 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   vista fica onde está e uma faixa avisa). Passeio só com o dia tem `dateMs` à
   meia-noite de SP, então a janela dele vai do meio-dia da véspera ao meio-dia
   do dia. As três primeiras aplicam `WELCOME_PRESETS` — **exclusivo**, como no
-  busão: ficam ligadas SÓ as camadas da intenção + UM relevo a 50 %, e todas
+  busão: ficam ligadas SÓ as camadas da intenção + o relevo a 50 %, e todas
   as outras do painel saem (fotos, Rotas do Censo, históricos…; exceções em
   `WELCOME_PRESET_KEEP`: "Rota destacada", onde o passeio vigente é desenhado,
   e as chaves de reprodução "Vídeo animado"/"Loop de áudio"). O relevo
-  (`applyWelcomeTopo`) é o rmsampa SEMPRE que o lugar em foco está dentro de
-  `RMSAMPA_EXTENT` (`inRmsampa`, sem folga — decisão do coletivo na v449: a
-  Câmera entrava em quase toda abertura): o foco é a localização (com "Levar
-  o mapa até onde eu estou"), o centro da rota do passeio vigente ou, sem nenhum
-  dos dois, o centro de onde o mapa está olhando; um fix de GPS que chega
-  depois da espera reescolhe. Só fora da cobertura entra a Câmera Topográfica,
-  no estado `auto` se estava no `fixed` (a faixa sai da área visível, ver
-  "Câmera Topográfica" abaixo). **"Levar o mapa até onde eu estou"
+  (`applyWelcomeTopo`, v496) são as duas topografias ligadas, com a Câmera
+  Topográfica no `smart`: ela só vai pro mapa quando a tela mostra algo fora de
+  `RMSAMPA_EXTENT` (ver "Câmera Topográfica" abaixo). **"Levar o mapa até onde eu estou"
   nasce LIGADA** (v455, decisão do coletivo; `settings.welcome.gotoLocation`):
   o pedido de permissão do navegador só sai quando a pessoa escolhe uma
   intenção. Como o `saveSettings` grava o objeto inteiro, quem salvou qualquer
@@ -1660,6 +1655,10 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
     (antes da v495) = `fixed` se há valor fixado, senão `smart`. Os números
     valem só no `fixed`: leia por `cameraTopoSettings()`, nunca direto. Quem põe
     ou tira do mapa é só o `syncCameraTopo()`.
+    **Ligada por padrão, no `smart` (v496, decisão do coletivo)**, no 1º acesso,
+    nas cenas e na tela de início. Quem tinha "desligada" gravado passa ao padrão
+    uma vez (`migrateCameraTopoDefault`), menos quem está sem o rmsampa ou a
+    desligou pela caixinha (estado `fixed`).
   - Quem muda parâmetro chama `refreshCameraTopo()`. "Fixar os valores desta
     área" (modal) grava a MESMA medição nos campos.
 - **"Traçar até aqui" (`routeToRowHtml`).** Popups de ponto clicável (pino da

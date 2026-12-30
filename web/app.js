@@ -868,6 +868,11 @@ const satellite = L.tileLayer(
 // maxZoom 19→18, sumindo a camada nos zooms mais fechados, e deixa maxNativeZoom em
 // 16, fazendo o caminho retina pedir z17 inexistente e 404ar; por isso é manual.)
 const rmsampaRetina = L.Browser.retina;
+// Cobertura dos tiles rmsampa-v2: um retângulo cheio (conferido tile a tile no
+// z12: 221 de 221; bordas medidas no z14), sem folga. Fora dela a camada não pede
+// tile (`bounds`), e é ela que decide quando a Câmera Topográfica entra no 'smart'
+// (cameraTopoCovered). Re-medir se o rmsampa for re-renderizado.
+const RMSAMPA_EXTENT = { west: -47.20, south: -24.11, east: -45.77, north: -23.08 };
 const rmsampa = L.tileLayer('https://telhas.pedalhidrografi.co/rmsampa-v2/{z}/{x}/{y}.png', {
   maxZoom: 19,
   // O servidor só tem tiles até z=16; acima disso o Leaflet escala o tile do
@@ -878,16 +883,11 @@ const rmsampa = L.tileLayer('https://telhas.pedalhidrografi.co/rmsampa-v2/{z}/{x
   zoomOffset: rmsampaRetina ? 1 : 0,
   opacity: 0.85,
   crossOrigin: TILE_CORS,
+  bounds: [[RMSAMPA_EXTENT.south, RMSAMPA_EXTENT.west], [RMSAMPA_EXTENT.north, RMSAMPA_EXTENT.east]],
   pane: LAYER_PANE('rmsampa'),
   // Sem `attribution`: é camada do próprio coletivo (as fontes do relevo estão
   // em Mais › Créditos e licenças).
 }).addTo(map);
-// Cobertura dos tiles rmsampa-v2: um retângulo cheio (conferido tile a tile no
-// z12: 221 de 221; bordas medidas no z14). É a camada da casa — vale pra
-// qualquer ponto DENTRO do retângulo, sem folga: até a v448 só valia o miolo
-// (15 % de folga) e só com a localização em mãos, e quase toda abertura caía
-// na Câmera Topográfica. Re-medir se o rmsampa for re-renderizado.
-const RMSAMPA_EXTENT = { west: -47.20, south: -24.11, east: -45.77, north: -23.08 };
 
 // Historical aerial photo mosaic of São Paulo (SARA Brasil, 1930), served
 // from GeoSampa's GeoServer. Leaflet's L.tileLayer.wms requests one tile at
@@ -2685,7 +2685,9 @@ const OVERLAY_LAYERS = [
   {
     id: 'camera-topo',
     label: 'Relevo Colorido Câmera Topográfica',
-    defaultVisible: false,
+    // Ligada por padrão, no 'smart' (decisão do coletivo, v496): dentro da Grande
+    // Sampa ela não pede nada. Quem a põe no mapa no boot é o restoreLayerState.
+    defaultVisible: true,
     defaultPct: settings.cameraTopo.opacityPct,
     gear: true,
     // `pool`: a camada gasta créditos públicos e fica em espera quando eles
@@ -9538,7 +9540,8 @@ applyLiveLocation();
 // ─── Persistência das camadas (visibilidade + opacidade) ─────────────────
 // O estado do painel de camadas persiste entre sessões. O estado natural de
 // boot de cada camada == seu `defaultVisible` (rmsampa entra via .addTo,
-// fotos via showPhotos(), o resto começa oculto), então no restore só
+// fotos via showPhotos(), a Câmera Topográfica no fim do restore, o resto começa
+// oculto), então no restore só
 // precisamos forçar as camadas que diferem do default.
 const LAYER_STATE_KEY = 'phidro:layerState';   // { [id]: { on, pct } }
 const LAYER_GROUPS_KEY = 'phidro:layerGroups'; // { [grupo]: aberto? }
@@ -9567,6 +9570,7 @@ function restoreLayerState() {
   const panel = document.querySelector('.layer-panel');
   if (!panel) return;
   const saved = readLayerState();
+  const migrated = migrateCameraTopoDefault(saved);
   _restoringLayers = true;
   try {
     for (const l of [...BASE_LAYERS, ...OVERLAY_LAYERS]) {
@@ -9587,7 +9591,25 @@ function restoreLayerState() {
         cb.dispatchEvent(new Event('change', { bubbles: true }));
       }
     }
+    // Ligada por padrão, mas ninguém a pôs no mapa até aqui.
+    if (!cameraTopoWanted && panel.querySelector('.layer-row input[data-id="camera-topo"]')?.checked) showCameraTopo();
   } finally { _restoringLayers = false; }
+  if (migrated) persistLayerState();
+}
+// Até a v495 a Câmera Topográfica nascia desligada, e as cenas e a tela de início
+// a desligavam dentro da Grande Sampa: o "desligada" gravado quase nunca foi
+// escolha de alguém. Uma vez por navegador ela passa ao padrão novo, menos pra
+// quem não usa relevo (a Grande Sampa também desligada) ou a desligou pelo
+// checkbox (que chega ao "desligada" passando pelo 'fixed').
+const CTOPO_DEFAULT_KEY = 'phidro:cameraTopoDefault';
+function migrateCameraTopoDefault(saved) {
+  if (storage.get(CTOPO_DEFAULT_KEY)) return false;
+  storage.set(CTOPO_DEFAULT_KEY, '1');
+  const s = saved['camera-topo'];
+  if (!s || s.on !== false || saved.rmsampa?.on === false || settings.cameraTopo.mode === 'fixed') return false;
+  s.on = true;
+  if (cameraTopoMode() !== 'smart') { settings.cameraTopo.mode = 'smart'; saveSettings(); }
+  return true;
 }
 
 const layerPanel = L.control({ position: 'topright' });
@@ -22318,23 +22340,14 @@ let _syncModalBackdrop = null;   // setupModalA11y expõe o seu syncBackdrop aqu
 //             quer transmitir a própria posição (opt-in, pelo modal de sempre);
 //   parking → liga Bicicletários, Paraciclos e Onde comer;
 //   none    → não mexe em nada: o mapa abre como estava.
-// trace/tour/parking ligam também as camadas de WELCOME_PRESETS e UM relevo a
-// 50 % (applyWelcomeTopo): a "Topografia Colorida Grande Sampa" SEMPRE que o
-// lugar em foco está dentro da cobertura dela — a localização (com "Ir para
-// minha localização"), o centro da rota do passeio vigente ou, sem nenhum dos
-// dois, o centro de onde o mapa está olhando; só fora dela entra o "Relevo
-// Colorido Câmera Topográfica" em modo auto, que cobre qualquer lugar.
+// trace/tour/parking ligam também as camadas de WELCOME_PRESETS e o relevo a
+// 50 % (applyWelcomeTopo): a "Topografia Colorida Grande Sampa" e, no 'smart', o
+// "Relevo Colorido Câmera Topográfica", que só entra quando a tela mostra algo
+// fora da cobertura dela (cameraTopoCovered).
 // O preset é EXCLUSIVO (como o do busão): só as camadas da intenção ficam
 // ligadas; as outras do painel saem (ver WELCOME_PRESET_KEEP pras exceções).
 // Tudo passa pelos checkboxes/sliders do painel de camadas, então persiste
 // como um clique — o "sem intenção" da próxima visita reabre com o que ficou.
-
-function inRmsampa(latlng) {
-  if (!latlng) return false;
-  const e = RMSAMPA_EXTENT;
-  return latlng.lng >= e.west && latlng.lng <= e.east
-    && latlng.lat >= e.south && latlng.lat <= e.north;
-}
 
 const WELCOME_TOPO_PCT = 50;
 // Viário OSM + OpenStreetMap. "Morros e Águas" (osm-overpass) saiu daqui na
@@ -22342,7 +22355,7 @@ const WELCOME_TOPO_PCT = 50;
 // intenções a DESLIGAM.
 const WELCOME_BASE_LAYERS = ['osm-viario', 'osm'];
 // O preset é EXCLUSIVO, como o do busão: ficam ligadas SÓ as camadas da
-// intenção (estas + o relevo escolhido) e todas as outras do painel saem.
+// intenção (estas + o relevo) e todas as outras do painel saem.
 const WELCOME_PRESETS = {
   trace:   [...WELCOME_BASE_LAYERS],
   tour:    [...WELCOME_BASE_LAYERS, 'live-people'],
@@ -22362,7 +22375,7 @@ const SCENE_TOPO_PCT = { relief: 100 };   // as outras: WELCOME_TOPO_PCT
 // / "Loop de áudio" são as chaves de reprodução da Animação.
 const WELCOME_PRESET_KEEP = new Set(['route-highlight', 'clips-ghost', 'audio-loop']);
 const WELCOME_GOTO_ZOOM = 15;          // rua a rua; paraciclos aparecem a partir do 14
-const WELCOME_LOCATE_WAIT_MS = 8000;   // espera pelo 1º fix antes de escolher o relevo
+const WELCOME_LOCATE_WAIT_MS = 8000;   // espera pelo 1º fix antes de ligar as camadas
 const WELCOME_ROUTES_WAIT_MS = 15000;
 
 // Liga/desliga e ajusta a opacidade pelo PAINEL (mesmo caminho de um clique:
@@ -22380,15 +22393,15 @@ function setLayerPct(id, pct) {
   slider.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
-// UM relevo a 50 %: rmsampa (Grande Sampa) ou a Câmera Topográfica em modo
-// auto — a faixa sai da área visível (ver "Auto que segue a tela").
-function applyWelcomeTopo(useRmsampa, pct = WELCOME_TOPO_PCT) {
-  const on = useRmsampa ? 'rmsampa' : 'camera-topo';
-  const off = useRmsampa ? 'camera-topo' : 'rmsampa';
-  if (!useRmsampa && cameraTopoMode() === 'fixed') setCameraTopoMode('auto');
-  setLayerOn(off, false);
-  setLayerPct(on, pct);
-  setLayerOn(on, true);
+// O relevo de uma cena: a Grande Sampa e, fora dela, a Câmera Topográfica no
+// 'smart' (ela se tira do mapa sozinha onde a outra já cobre a tela).
+const TOPO_LAYERS = ['rmsampa', 'camera-topo'];
+function applyWelcomeTopo(pct = WELCOME_TOPO_PCT) {
+  if (cameraTopoMode() !== 'smart') setCameraTopoMode('smart');
+  for (const id of TOPO_LAYERS) {
+    setLayerPct(id, pct);
+    setLayerOn(id, true);
+  }
 }
 // ── Cena ativa: o chip no mapa que desfaz ───────────────────────────────────
 // Uma cena (as intenções da tela de início e as do painel de camadas) troca o
@@ -22405,7 +22418,7 @@ function snapshotLayers() {
     if (cb) on[l.id] = cb.checked;
   }
   const pct = {};
-  for (const id of ['rmsampa', 'camera-topo']) {
+  for (const id of TOPO_LAYERS) {
     const sl = document.querySelector(`.layer-panel input.opacity-slider[data-id="${CSS.escape(id)}"]`);
     if (sl) pct[id] = Number(sl.value);
   }
@@ -22566,19 +22579,19 @@ function applyRouteView(view) {
 // Cena pelo painel de camadas: tocar na cena ativa a desfaz.
 function applyScene(key) {
   if (_sceneActive?.key === key) { endScene(); return; }
-  applyWelcomePreset(key, inRmsampa(map.getCenter()));
+  applyWelcomePreset(key);
 }
-function applyWelcomePreset(intent, useRmsampa) {
+function applyWelcomePreset(intent) {
   const on = SCENE_LAYERS[intent];
   if (!on) return;
   beginScene(intent);
-  const keep = new Set([...on, useRmsampa ? 'rmsampa' : 'camera-topo', ...WELCOME_PRESET_KEEP]);
+  const keep = new Set([...on, ...TOPO_LAYERS, ...WELCOME_PRESET_KEEP]);
   // Primeiro sai o que não é da intenção (fotos, rotas do censo, mapas
   // históricos…), depois entra o que é.
   for (const l of [...BASE_LAYERS, ...OVERLAY_LAYERS]) {
     if (!keep.has(l.id)) setLayerOn(l.id, false);
   }
-  applyWelcomeTopo(useRmsampa, SCENE_TOPO_PCT[intent] ?? WELCOME_TOPO_PCT);
+  applyWelcomeTopo(SCENE_TOPO_PCT[intent] ?? WELCOME_TOPO_PCT);
   for (const id of on) setLayerOn(id, true);
 }
 
@@ -22716,14 +22729,12 @@ async function runWelcomeIntent(intent) {
   const goto = intent !== 'tour' && !!settings.welcome?.gotoLocation;
   const locating = goto ? welcomeLocate() : null;   // síncrono, ainda dentro do toque
   // Resposta que chega DEPOIS da espera (o pedido de permissão do navegador
-  // fica aberto o tempo que a pessoa levar): com fix o mapa voa pra lá — e,
-  // nas intenções que escolhem relevo, ele acompanha o lugar novo (o que foi
-  // escolhido antes valia pra vista de abertura); negada, o aviso.
+  // fica aberto o tempo que a pessoa levar): com fix o mapa voa pra lá; negada, o
+  // aviso.
   const flyWhenFound = (res) => {
     if (res?.denied) { welcomeGeoDenied(); return; }
     if (!res?.latlng) return;
     map.flyTo(res.latlng, Math.max(map.getZoom(), WELCOME_GOTO_ZOOM));
-    if (intent !== 'none') applyWelcomeTopo(inRmsampa(res.latlng));
   };
   if (intent === 'none') {
     locating?.then(flyWhenFound);
@@ -22732,7 +22743,6 @@ async function runWelcomeIntent(intent) {
 
   // 1) Onde o mapa vai olhar — ANTES de ligar camadas (o Viário consulta a
   //    vista: não vale buscar a de abertura pra jogar fora).
-  let focus = null;       // ponto que decide o relevo
   let tour = null;
   let geoDenied = false;
   if (goto) {
@@ -22740,12 +22750,11 @@ async function runWelcomeIntent(intent) {
     const res = await Promise.race([locating, welcomeSleep(WELCOME_LOCATE_WAIT_MS, null)]);
     if (res?.latlng) {
       map.setView(res.latlng, Math.max(map.getZoom(), WELCOME_GOTO_ZOOM), { animate: false });
-      focus = res.latlng;
     } else if (res?.denied) {
       geoDenied = true;
     } else if (res === null) {
       // O GPS ainda não respondeu: segue com a vista que há e voa pra lá
-      // quando o fix chegar (flyWhenFound reescolhe o relevo).
+      // quando o fix chegar.
       showToast('Ainda sem sinal de GPS — o mapa vai até você quando ele chegar.', 5000);
       locating.then(flyWhenFound);
     }
@@ -22755,7 +22764,6 @@ async function runWelcomeIntent(intent) {
     tour = currentTourRoute();
     if (tour) {
       map.fitBounds(tour.r.bounds, { padding: [40, 40], animate: false });
-      focus = tour.r.bounds.getCenter();
     }
   } else if (intent === 'trace') {
     // enterDrawingMode esmaece/desarma as rotas que já estão no mapa — espera
@@ -22763,9 +22771,8 @@ async function runWelcomeIntent(intent) {
     await Promise.race([routesReady, welcomeSleep(4000)]);
   }
 
-  // 2) Camadas da intenção + o relevo do lugar em foco. Sem localização nem
-  //    rota, o foco é o centro de onde o mapa está olhando.
-  applyWelcomePreset(intent, inRmsampa(focus || map.getCenter()));
+  // 2) Camadas da intenção + o relevo.
+  applyWelcomePreset(intent);
   // Permissão de localização negada: onde liberar — em faixa, porque o toast
   // do controle é coberto na hora pelos toasts de carga das camadas.
   if (geoDenied) welcomeGeoDenied();
