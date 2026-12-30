@@ -2952,6 +2952,7 @@ async function uploadImageCard(card) {
         return false;
       }
       card.uploaded = true;
+      keepForCollage(card, variants.large.blob);
       card.retryPending = false;
       setCardStatus(card, `✓ enviada (phash ${data.phash || card.phash})`, 'ok');
       notifyParentChanged('upload-image', data.phash || card.phash);
@@ -3082,6 +3083,7 @@ async function uploadVideoCard(card) {
       return false;
     }
     card.uploaded = true;
+    keepForCollage(card, result.poster);
     card.stagedKey = null;
     card.retryPending = false;
     setCardStatus(card, `✓ enviado (video_${card.clipId}, ${result.engine})`, 'ok');
@@ -3177,8 +3179,13 @@ async function uploadAll() {
 // ── Fecho do lote: colagem 9:16 das miniaturas enviadas ─────────────────────
 // O mesmo gesto do /subir: quem mandou as fotos sai com uma imagem pronta pro
 // grupo — as fotos cobrindo o quadro inteiro e o QR das fotos do passeio
-// (lib/collage.js). Montada com as imagens dos cards (já decodificadas na
-// página — nada é baixado de novo), no máximo 12.
+// (lib/collage.js). Montada com as imagens grandes que acabaram de subir
+// (`collageBlob`, no máximo COLLAGE_MAX guardadas; nada é baixado de novo). A
+// miniatura do card, de 256 px, é só a reserva: numa célula grande ela borra.
+const COLLAGE_MAX = 12;
+function keepForCollage(card, blob) {
+  if (blob && cards.filter((c) => c.collageBlob && !c.removed).length < COLLAGE_MAX) card.collageBlob = blob;
+}
 let _batchCollage = null;   // { blob, url }
 function hideBatchDone() {
   const box = $('#batch-done');
@@ -3205,10 +3212,12 @@ function batchTarget(sent) {
 }
 async function buildBatchCollage() {
   const sent = cards.filter((c) => c.uploaded && !c.removed);
-  const photos = sent.map((c) => ({ im: $('.card-thumb', c.elem), video: c.kind === 'video' }))
-    .filter(({ im }) => im && im.complete && im.naturalWidth > 0)
-    .slice(0, 12)
-    .map(({ im, video }) => ({ aspect: im.naturalWidth / im.naturalHeight, video, load: async () => im }));
+  const ready = sent.map((c) => ({ im: $('.card-thumb', c.elem), blob: c.collageBlob, video: c.kind === 'video' }))
+    .filter(({ im }) => im && im.complete && im.naturalWidth > 0);
+  const big = ready.filter((p) => p.blob);
+  const photos = (big.length >= Math.min(ready.length, COLLAGE_MAX) ? big : ready).slice(0, COLLAGE_MAX)
+    .map(({ im, blob, video }) => ({ aspect: im.naturalWidth / im.naturalHeight, video,
+      load: async () => (blob && await createImageBitmap(blob).catch(() => null)) || im }));
   if (!photos.length) return null;
   const t = batchTarget(sent);
   const cv = await drawCollage({ photos, title: t.title, url: t.url, urlHint: t.hint,
