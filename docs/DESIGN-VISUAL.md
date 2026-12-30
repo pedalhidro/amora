@@ -171,7 +171,7 @@ semana, hora ou ano. Nada de ISO (`2026-10-24`) na tela.
   papel do link (diz de onde vem o dado e sob qual licença). 10 px é a única exceção ao
   piso de 13 px, por decisão do coletivo (o menor que ainda se lê; abaixo disso deixa de
   ser o "legível" que a diretriz pede). Camada do próprio coletivo não leva crédito no
-  mapa. O link da licença mora em **Mais › Créditos e licenças**, no pé do painel de
+  mapa. O link da licença mora em **Ajuda › Créditos e licenças**, no pé do painel de
   camadas e na tela de início, para quem quer ler. Em
   imagem (arte de anúncio, cartão de link) o crédito vai escrito, com o endereço da
   licença, porque ali não dá para clicar.

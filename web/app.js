@@ -331,8 +331,7 @@ if (window.ResizeObserver) {
 // Attribution_Guidelines) pede o crédito À VISTA quando o mapa aparece, num
 // canto dele, sem exigir toque — e deixa recolher: no primeiro gesto no mapa
 // (arrastar, zoom, clique) ou depois de cinco segundos. Recolhido, a licença
-// tem que seguir achável: Mais › Créditos e licenças e o pé do painel de
-// camadas. É o que este bloco faz, em cima do controle de atribuição do
+// tem que seguir achável: o pé do painel de camadas e a Ajuda (Mais › Ajuda). É o que este bloco faz, em cima do controle de atribuição do
 // próprio Leaflet (que já sabe o que está no mapa):
 //   • ABERTO ao carregar e sempre que entra uma fonte ainda não mostrada nesta
 //     visita — a linha inteira, OpenStreetMap primeiro;
@@ -350,7 +349,7 @@ if (window.ResizeObserver) {
 // que o dado está sob a Open Database License; o link pra página de copyright
 // é UM jeito de dizer isso, escrever "ODbL" no próprio crédito é outro (é o
 // que a ODbL 4.3 pede: saber de onde veio e sob qual licença). O link segue em
-// Mais › Créditos e licenças, no pé do painel de camadas e na tela de início
+// na Ajuda, no pé do painel de camadas e na tela de início
 // (OSM_CREDIT_LINK), pra quem quer ler a licença.
 // Camada do próprio coletivo (o relevo colorido) não declara crédito no mapa.
 const OSM_COPYRIGHT_URL = 'https://www.openstreetmap.org/copyright';
@@ -886,7 +885,7 @@ const rmsampa = L.tileLayer('https://telhas.pedalhidrografi.co/rmsampa-v2/{z}/{x
   bounds: [[RMSAMPA_EXTENT.south, RMSAMPA_EXTENT.west], [RMSAMPA_EXTENT.north, RMSAMPA_EXTENT.east]],
   pane: LAYER_PANE('rmsampa'),
   // Sem `attribution`: é camada do próprio coletivo (as fontes do relevo estão
-  // em Mais › Créditos e licenças).
+  // na Ajuda, em Créditos e licenças).
 }).addTo(map);
 
 // Historical aerial photo mosaic of São Paulo (SARA Brasil, 1930), served
@@ -9976,56 +9975,25 @@ layersBtn?.addEventListener('click', () => {
 // (O antigo modal "Ordem de empilhamento" foi removido — as setas ↑/↓ agora
 // vivem em cada linha do painel de camadas; ver layerPanel.onAdd acima.)
 
-// ─── Esconder a barra ────────────────────────────────────────────────────────
-// Esconde-se em Mais › Esconder a barra; o botão do mapa só existe enquanto a barra está
-// escondida, pra trazê-la de volta (era o 1º da coluna, o lugar mais à mão, pra
-// uma coisa que quase ninguém faz).
-const headerToggle = document.getElementById('header-toggle');
-const HEADER_HIDDEN_KEY = 'phidro:headerHidden';
-// Coluna do alto à esquerda: [mostrar a barra], busca, zoom, localização, norte.
+// ─── Coluna de botões do mapa ────────────────────────────────────────────────
+// "Esconder a barra" saiu na v497, com o botão que a trazia de volta. A chave
+// de quem a tinha escondido é apagada; a barra volta sozinha.
+storage.remove('phidro:headerHidden');
+// Coluna do alto à esquerda: busca, zoom, localização, norte.
 const leafletTopLeft = document.querySelector('.leaflet-top.leaflet-left');
-if (headerToggle && leafletTopLeft) {
-  leafletTopLeft.insertBefore(headerToggle, leafletTopLeft.firstChild);
-  L.DomEvent.disableClickPropagation(headerToggle);
-  L.DomEvent.disableScrollPropagation(headerToggle);
-}
-// O 🔍 da busca de endereços estaciona AQUI, junto com o ☰ — e não lá embaixo,
-// onde vive o resto da busca. Motivo: destino comum. Os dois moram na mesma
-// coluna do Leaflet, e enquanto o estacionamento ficava ~3600 linhas depois,
-// qualquer exceção no meio do arquivo deixava o ☰ estacionado e o 🔍 órfão no
-// fluxo do #map — cravado no canto (0,0), meio engolido pela borda superior do
-// Safari iOS com o header oculto (num iPhone real foi exatamente o que se viu;
-// o gatilho é dependente de estado local, então headless não reproduz). O
-// bloco da busca em si continua lá embaixo e NÃO re-estaciona.
+// O 🔍 da busca de endereços estaciona AQUI, e não lá embaixo, onde vive o
+// resto da busca: uma exceção no meio do arquivo o deixava órfão no fluxo do
+// #map, cravado no canto (0,0) (visto num iPhone real). O bloco da busca
+// continua lá embaixo e NÃO re-estaciona.
 // (getElementById próprio: a const geoSearchBtn lá de baixo está em TDZ aqui.)
 {
   const geoBtn = document.getElementById('geo-search-btn');
   if (geoBtn && leafletTopLeft) {
-    headerToggle ? headerToggle.after(geoBtn) : leafletTopLeft.prepend(geoBtn);
+    leafletTopLeft.prepend(geoBtn);
     L.DomEvent.disableClickPropagation(geoBtn);
     L.DomEvent.disableScrollPropagation(geoBtn);
   }
 }
-function applyHeaderVisibility(hidden) {
-  document.body.classList.toggle('header-hidden', hidden);
-  if (!hidden) fitTopbarActions();   // oculta, a barra não tinha largura pra medir
-}
-function setHeaderHidden(hidden) {
-  applyHeaderVisibility(hidden);
-  storage.set(HEADER_HIDDEN_KEY, hidden ? '1' : '0');
-}
-applyHeaderVisibility(storage.get(HEADER_HIDDEN_KEY) === '1');
-headerToggle?.addEventListener('click', () => {
-  setHeaderHidden(false);
-  document.getElementById('subir-btn')?.focus({ preventScroll: true });   // o botão some debaixo do foco
-});
-document.getElementById('subir-hide-bar')?.addEventListener('click', () => {
-  closeSubirModal();
-  setHeaderHidden(true);
-  // Depois do controlador das folhas, que devolveria o foco pro Mais (já escondido).
-  setTimeout(() => headerToggle?.focus({ preventScroll: true }), 0);
-});
-
 // ─── Sidebar toggle (mobile drawer + desktop hide) ───────────────────────────
 // Two distinct states so behavior matches each viewport:
 //   .sidebar-open   — explicit "show now" on mobile (drawer slide-in).
@@ -10222,9 +10190,7 @@ function fitTopbarActions() {
   const nav = document.querySelector('.topbar-actions');
   if (!nav) return;
   nav.classList.remove('tb-c1', 'tb-c2');
-  // matchMedia direto (não isMobileViewport): o applyHeaderVisibility do boot
-  // chama isto antes de aquele const existir (TDZ derrubava o módulo).
-  if (!window.matchMedia('(max-width: 760px)').matches || document.body.classList.contains('header-hidden')) return;
+  if (!window.matchMedia('(max-width: 760px)').matches) return;
   const kids = [...nav.children].filter((el) => el.getClientRects().length);
   if (kids.length < 2) return;
   const wraps = () => kids[kids.length - 1].getBoundingClientRect().top
@@ -16483,9 +16449,8 @@ let geoSearchActiveIdx = -1;   // item destacado via ↑/↓
 let geoSearchMarker = null;    // pino temporário do modo fora-do-editor
 let geoSearchPickTs = 0;       // guarda anti-clique-fantasma (ver onMapClickInDrawing)
 
-// O BOTÃO já foi estacionado na coluna top-left lá em cima, junto com o
-// header-toggle (ver o comentário de "destino comum" naquele bloco) — aqui só
-// resta blindar o PAINEL: em modo de desenho, um clique que vazasse pro mapa
+// O BOTÃO já foi estacionado na coluna top-left lá em cima (ver "Coluna
+// de botões do mapa") — aqui só resta blindar o PAINEL: em modo de desenho, um clique que vazasse pro mapa
 // viraria trackpoint.
 if (geoSearchPanel) {
   L.DomEvent.disableClickPropagation(geoSearchPanel);
@@ -20859,7 +20824,7 @@ function setHelpOpen(open) {
   helpModal.hidden = !open;
 }
 helpClose?.addEventListener('click', () => setHelpOpen(false));
-// "Créditos e licenças" (Mais, pé do painel de camadas): a Ajuda aberta já na
+// "Créditos e licenças" (pé do painel de camadas): a Ajuda aberta já na
 // seção das fontes — o lugar onde a licença do OpenStreetMap fica achável
 // quando o crédito do mapa está recolhido.
 function openCredits() {
