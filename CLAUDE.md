@@ -158,7 +158,8 @@ one optional hosted deploy target, not a dependency.
 - `scripts/` — `build-routes.py` (**full rebuild** of `routes.json` from
   `web/data/tours.ttl` + RideWithGPS — NOT the normal path: the backend keeps
   `routes.json` incrementally on every Tour CRUD; this is for bake/recovery
-  only, then push via `deploy-cloudrun.sh --state`), `build-clips.py`
+  only, then push via `deploy-cloudrun.sh --state`), `migrar-rwgps.py` (rotas do
+  RideWithGPS → rotas salvas do amora, pela API), `build-clips.py`
   (re-encodes raw videos in `web/clips/raw/` to 360p/720p mp4 + `.m4a` audio +
   thumbnail and writes the triples directly into `web/data/uploads.ttl` as
   `ph:Video` — local **batch** tool; the one remaining local catalog-writer,
@@ -1815,6 +1816,16 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
   Data/hora vazio; `cardDateLiteral`), e `ingest-whatsapp.py` grava o dia do
   passeio como `xsd:date`. O `/subir` não tem campo de data: arquivo sem EXIF
   sobe sem data e sem passeio (corrige-se no ✎ editar). Nunca gravar a hora do passeio como se fosse a da foto.
+- **Rotas do RideWithGPS trazidas pro amora (v495).** `scripts/migrar-rwgps.py`
+  (simula por padrão; `--gravar` escreve pelo backend, `/save-route` +
+  `/upload-tour` patch) transforma cada rota do RideWithGPS usada num passeio
+  numa rota salva: traçado inteiro no `sg`, até 60 pontos de arrastar, e os
+  pontos de interesse em `state.pois` (`[lat, lng, nome, símbolo]`), AO LADO da
+  rota — um wp fora da linha vira desvio no editor. O editor só os mostra
+  (`_sidePois`, por id de rota salva) e os devolve ao salvar; o `/save-route`
+  guarda os que já tinha se o estado vier sem a chave (`pois: []` tira). `source: {url, date}` na entrada guarda a origem: é o que
+  torna rodar de novo inofensivo, data a rota pelo passeio na lista do Carregar e
+  a deixa fora da camada "Rotas salvas no Amora" (já está na do Censo).
 - **"Subir imagens para este passeio" fixa o passeio (v495).**
   `openUploadModal('subir', { tour })` abre `/subir?passeio=<slug8>` ou, com a
   página já no iframe, manda `phidro-upload-tour` (navegar descartaria o lote).

@@ -4003,6 +4003,7 @@ def list_saved_routes():
             "stats": r.get("stats") if isinstance(r.get("stats"), dict) else None,
             "preview": preview,
             "distMeters": dist,
+            **({"source": r["source"]} if isinstance(r.get("source"), dict) else {}),
         })
     items.sort(key=lambda x: x.get("updated") or x.get("created") or "", reverse=True)
     text = json.dumps({"routes": items}, ensure_ascii=False)
@@ -4659,10 +4660,26 @@ def _parse_route_view(v):
     return out if len(json.dumps(out)) <= _ROUTE_VIEW_MAX_CHARS else None
 
 
+def _parse_route_source(v):
+    """Origem de uma rota importada (scripts/migrar-rwgps.py): {url, date?
+    AAAA-MM-DD}. None = rota desenhada aqui."""
+    if not isinstance(v, dict) or not re.fullmatch(
+            r"https://ridewithgps\.com/routes/\d{1,12}", str(v.get("url") or "")):
+        return None
+    out = {"url": v["url"]}
+    try:
+        day = datetime.strptime(str(v.get("date") or ""), "%Y-%m-%d")
+        out["date"] = day.replace(tzinfo=timezone.utc).isoformat()
+    except ValueError:
+        pass
+    return out
+
+
 @app.post("/save-route")
 def save_route():
     """Upsert de uma rota salva. Body JSON: {name, state, stats?, id?, preview?,
-    view?} (`preview` = o fundo do card de link, ver _parse_route_preview;
+    view?, source?} (`source` = de onde a rota foi importada, ver
+    _parse_route_source; `preview` = o fundo do card de link, ver _parse_route_preview;
     `view` = as camadas com que o link abre, ver _parse_route_view).
     Devolve {id, slug}. `state` é o objeto de snapshotForShare() do editor
     (wp + sg + rm + n); `stats` (ascentM/descentM/energyKj) vem do editor —
@@ -4709,6 +4726,12 @@ def save_route():
                     error=f'já existe uma rota chamada "{other.get("name") or slug}"',
                     slug=slug, id=other_id, name=other.get("name") or slug), 409
         existing = routes.get(rid)
+        # Pontos ao lado da rota: um editor que não os conhece (rascunho reaberto,
+        # app antigo) não os apaga. Tirar é mandar `pois: []`.
+        old_pois = ((existing.get("state") or {}).get("pois")
+                    if isinstance(existing, dict) else None)
+        if "pois" not in state and old_pois:
+            state["pois"] = old_pois
         now = datetime.now(timezone.utc).isoformat()
         # Stats do editor — só números finitos entram. energyKj alimenta o
         # badge do card OG e a faixa de intensidade (De boa…Insano).
@@ -4728,6 +4751,14 @@ def save_route():
             "created": (existing or {}).get("created") if isinstance(existing, dict) else None,
             "updated": now,
         }
+        # Trazida de outro serviço: de onde veio e, na 1ª vez, a data do passeio
+        # no lugar da de hoje (senão a importação enterra as rotas recentes).
+        source = _parse_route_source(data.get("source")) or (
+            existing.get("source") if isinstance(existing, dict) else None)
+        if source:
+            routes[rid]["source"] = source
+            if not isinstance(existing, dict):
+                routes[rid]["created"] = routes[rid]["updated"] = source.get("date") or now
         if not routes[rid]["created"]:
             routes[rid]["created"] = now
         # Prévia nova vale; sem ela, a antiga só se o traçado é o mesmo (senão o

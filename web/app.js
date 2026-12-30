@@ -1708,7 +1708,8 @@ function loadSavedRoutesLayer() {
     if (gen !== _savedRoutesLayerGen) return;
     savedRoutesLayer.clearLayers();
     const pane = LAYER_PANE('saved-routes');
-    const routes = (data.routes || []).filter((r) => r.preview?.length >= 2);
+    // `source` = rota de passeio trazida do RideWithGPS: já está na camada do Censo.
+    const routes = (data.routes || []).filter((r) => r.preview?.length >= 2 && !r.source);
     for (const r of routes) L.polyline(r.preview, { pane, color: tokens.map.line.casing, weight: 6, opacity: 0.8, interactive: false }).addTo(savedRoutesLayer);
     for (const r of routes) {
       const line = L.polyline(r.preview, { pane, color: SAVED_ROUTE_COLOR, weight: 3.5, opacity: 1 });
@@ -12968,6 +12969,7 @@ function exitDrawingMode() {
   if (drawingMode) mapCredit.remove(OSM_CREDIT);
   drawingMode = false;
   previewMode = false;
+  syncSidePois();
   document.body.classList.remove('drawing', 'trace-preview');
   setListAsideForTrace(false);
   setMediaOffForTrace(false);
@@ -16096,7 +16098,31 @@ function assembleLatLngs() {
   return latlngs;
 }
 
+// Pontos AO LADO da rota (`pois` do estado salvo: [lat, lng, nome, símbolo]) — um
+// córrego, um mirante fora do caminho. Um ponto do traçado puxaria a linha até
+// ele. Vêm com a rota salva e voltam com ela no Salvar; no editor só aparecem.
+const _sidePois = new Map();       // id da rota salva → lista
+const sidePoiLayer = L.layerGroup();
+const sidePois = () => (currentSavedRouteId && _sidePois.get(currentSavedRouteId)) || [];
+function keepSidePois(rid, list) {
+  const ok = (Array.isArray(list) ? list : []).filter((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]))
+    .map(([lat, lng, name, sym]) => [lat, lng, String(name || ''), String(sym || 'Flag, Blue')]);
+  if (rid && ok.length) _sidePois.set(rid, ok); else _sidePois.delete(rid);
+}
+function syncSidePois() {
+  const list = drawingMode ? sidePois() : [];
+  if (sidePoiLayer._shown === list || (!list.length && !sidePoiLayer._shown)) return;
+  sidePoiLayer._shown = list.length ? list : null;
+  sidePoiLayer.clearLayers();
+  for (const [lat, lng, name, sym] of list) {
+    const m = L.marker([lat, lng], { icon: tpIcon(true, sym), keyboard: false });
+    m.bindTooltip(escapeHtml(name || symLabel(sym)), { direction: 'top', offset: [0, -10] });
+    m.addTo(sidePoiLayer);
+  }
+  if (list.length) sidePoiLayer.addTo(map); else sidePoiLayer.remove();
+}
 function redrawAndMetrics() {
+  syncSidePois();
   updateDraftPolyline();
   updateMetrics();
   scheduleElevationFetch();
@@ -19350,6 +19376,7 @@ function readStoredDraft(key) {
 // quando o id/nome mudam FORA de um pushHistory (salvar, adotar a rota de um
 // link), senão um desfazer dentro da mesma linhagem desvincularia a rota.
 function syncLineageMeta() {
+  syncSidePois();
   _lineageMeta.set(_draftLineage, { sid: currentSavedRouteId || null, n: defaultSaveName || '', rm: routingMode });
 }
 
@@ -19608,7 +19635,8 @@ function performSave(name) {
         name: t.name || 'POI',
         sym: t.sym || 'Flag, Blue',
       };
-    });
+    })
+    .concat(sidePois().map(([lat, lng, name, sym]) => ({ lat, lon: lng, name: name || 'POI', sym })));
   // Snapshot of the user's editable waypoints (lat/lng + name/POI/sym),
   // independent from the routed track. Embedded in extensions so re-editing
   // round-trips cleanly without inflating the visible marker count.
@@ -19825,6 +19853,7 @@ function snapshotForShare(name) {
       return out;
     }),
   };
+  if (sidePois().length) state.pois = sidePois();
   // Geometria e modo por trecho: sg[k]/sm[k] são do caminho que CHEGA em
   // wp[k+1]. Trecho em reta (de propósito, fallback de roteamento que falhou
   // ou ainda em voo na hora do share) vai como reta — o que o remetente vê é
@@ -19888,6 +19917,7 @@ async function applyShareState(state) {
   }
 
   const stashed = prepareEditorReplace();
+  if (state.id) keepSidePois(state.id, state.pois);
   for (const t of trackpoints) map.removeLayer(t.marker);
   trackpoints = [];
   pendingRouteSeq++;
@@ -20273,7 +20303,7 @@ function packRouteDesc(entry, m, distKm, numbersStr) {
   if (m.energyKj) parts.push(`Energia: ${m.energyKj} kJ${m.intensity ? ` (${m.intensity})` : ''}`);
   if (m.moving) parts.push(`Duração: ${fmtIsoDur(m.moving)}`);
   if (m.attendees) parts.push(`Participantes: ${m.attendees}`);
-  if (entry.id) parts.push(`RWGPS: ${entry.id}`);
+  if (entry.id) parts.push(entry.provider === 'amora' ? `https://amora.pedalhidrografi.co/route/${entry.id}` : `RWGPS: ${entry.id}`);
   if (entry.tourIri) parts.push(`Passeio: ${entry.tourIri}`);
   return parts.join(' | ');
 }
@@ -21257,6 +21287,7 @@ async function saveRouteToServer() {
       confirmLabel: 'Atualizar a rota',
     });
     if (!ok) return null;
+    state.pois ||= [];   // o traçado é outro: os pontos ao lado do antigo saem (sem isto o servidor os guarda)
     ({ res, data } = await post(data.id));   // re-salva EM CIMA da existente
   }
   if (res.status === 409) {
@@ -21264,6 +21295,7 @@ async function saveRouteToServer() {
     return null;
   }
   if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  if (state.pois) keepSidePois(data.id, state.pois);
   currentSavedRouteId = data.id;
   defaultSaveName = name;
   syncLineageMeta();          // desfazer na mesma linhagem mantém o vínculo

@@ -516,6 +516,17 @@ def amora_route_geometry(state: dict) -> dict:
                 "sym":  sym,
                 "type": "",
             })
+    # Pontos AO LADO da rota ([lat, lng, nome, símbolo]): não são do traçado.
+    for p in state.get("pois") or []:
+        if (isinstance(p, list) and len(p) >= 2
+                and all(isinstance(x, (int, float)) and math.isfinite(x) for x in p[:2])):
+            pois.append({
+                "lat":  round(float(p[0]), COORD_PRECISION),
+                "lng":  round(float(p[1]), COORD_PRECISION),
+                "name": str(p[2] or "") if len(p) >= 3 else "",
+                "sym":  str(p[3]) if len(p) >= 4 and p[3] else "Flag, Blue",
+                "type": "",
+            })
     return {"latlngs": latlngs, "pois": pois}
 
 
