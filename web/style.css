@@ -1769,6 +1769,30 @@ body.trace-preview .tp-label { display: none !important; }
 @media (hover: hover) { .geo-search-btn:hover { background: var(--ui-surface-map-button-hover); } }
 .geo-search-btn[aria-pressed='true'] { background: var(--ui-surface-map-button-pressed); }
 
+/* O olho (app.js, "O olho: só o mapa"). O mapa sai do grid e cobre a janela; o
+   resto fica montado onde está, só fora de vista. O olho não sai do lugar
+   (--immersive-top = a altura da barra que ficava em cima) e perde o fundo:
+   branco com contorno escuro. O inverso do que está embaixo, como nos outros
+   dois sites, sumia no meio-tom do relevo colorido. */
+body.immersive > :not(#map),
+body.immersive #map > :not(.leaflet-map-pane, .leaflet-control-container, .clips-ghost-video),
+body.immersive .leaflet-control-container .leaflet-control:not(#eye-btn, .map-credit),
+body.immersive :is(.leaflet-popup-pane, .leaflet-tooltip-pane) { visibility: hidden !important; }
+body.immersive #map { position: fixed !important; inset: 0; cursor: grab; }
+body.immersive .leaflet-map-pane * { pointer-events: none !important; }
+body.immersive .leaflet-top { margin-top: var(--immersive-top); }
+body.immersive #eye-btn {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--ui-content-on-color);
+}
+body.immersive #eye-btn .icon {
+  filter: drop-shadow(0 0 1px var(--ui-content-plain)) drop-shadow(0 0 1px var(--ui-content-plain)) drop-shadow(0 0 2px var(--ui-content-plain));
+}
+/* Janela baixa (celular deitado): ao lado do localizar, senão cai na barra do Traçar. */
+@media (max-height: 480px) { #eye-btn { clear: none; } }
+
 /* Botão do norte (rotação do mapa, app.js setupMapRotation): só aparece com o
    mapa girado; a agulha acompanha o rumo. */
 .leaflet-control-north a { display: flex; align-items: center; justify-content: center; }

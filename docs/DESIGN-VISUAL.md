@@ -162,6 +162,9 @@ semana, hora ou ano. Nada de ISO (`2026-10-24`) na tela.
   inteiro.
 - **Avançado**: o que pouca gente mexe fica num `<details>` com esse nome (Ajustes,
   "Detalhes técnicos" da foto e da pessoa, identificador do passeio).
+- **O olho** (`#eye-btn`, `body.immersive`): só o mapa na tela, como na Câmera
+  Topográfica e no Simujaules. Fica branco com contorno escuro, sem fundo, e não sai do lugar.
+  Ficam à vista ele e o crédito do mapa; o resto volta como estava.
 - **Crédito do mapa** (`.map-credit`, o controle de atribuição do Leaflet, guiado por
   `mapCredit` no `app.js`): aparece aberto quando o amora abre ou quando entra uma fonte
   nova, e recolhe depois de 5 s à vista ou no primeiro gesto no mapa. É o que a diretriz

@@ -2767,6 +2767,7 @@ const MOSAIC_OPEN_DELAY_MS = 280;
 let _mosaicOpenTimer = 0;
 map.getContainer().addEventListener('click', (ev) => {
   if (!mosaicCtl.isOn() || drawingMode || document.body.classList.contains('poster-mode')) return;
+  if (document.body.classList.contains('immersive')) return;   // o olho: nada abre
   if (map.dragging?.moved?.() || map.boxZoom?.moved?.()) return;   // fim de arraste não é toque
   // Com as camadas sem eventos de ponteiro, o alvo é o próprio contêiner;
   // controles e o que mais mora nele fora do mapPane ficam de fora.
@@ -10304,7 +10305,7 @@ layersBtn?.addEventListener('click', () => {
 // "Esconder a barra" saiu na v497, com o botão que a trazia de volta. A chave
 // de quem a tinha escondido é apagada; a barra volta sozinha.
 storage.remove('phidro:headerHidden');
-// Coluna do alto à esquerda: busca, zoom, localização, norte.
+// Coluna do alto à esquerda: busca, zoom, localização, olho, norte.
 const leafletTopLeft = document.querySelector('.leaflet-top.leaflet-left');
 // O 🔍 da busca de endereços estaciona AQUI, e não lá embaixo, onde vive o
 // resto da busca: uma exceção no meio do arquivo o deixava órfão no fluxo do
@@ -10318,6 +10319,56 @@ const leafletTopLeft = document.querySelector('.leaflet-top.leaflet-left');
     L.DomEvent.disableClickPropagation(geoBtn);
     L.DomEvent.disableScrollPropagation(geoBtn);
   }
+}
+// ─── O olho: só o mapa ───────────────────────────────────────────────────────
+// Como na Câmera Topográfica e no Simujaules: um toque e só o mapa (e o olho)
+// fica à vista; outro toque, ou Esc, e tudo volta como estava. Quem esconde é o
+// CSS (`body.immersive`), por visibility: nada fecha nem perde a rolagem. Fica à
+// vista o crédito do mapa, que a licença do OpenStreetMap pede. Enquanto dura, o
+// toque no mapa não abre nem muda nada; arrastar, aproximar e girar valem.
+// Antes do norte, na coluna: ele aparece e some com o giro, e o olho não pode
+// sair do lugar.
+{
+  const eye = document.getElementById('eye-btn');
+  const box = map.getContainer();
+  const isOn = () => document.body.classList.contains('immersive');
+  leafletTopLeft?.insertBefore(eye, leafletTopLeft.querySelector('.leaflet-control-north'));
+  L.DomEvent.disableClickPropagation(eye);
+  const setImmersive = (on) => {
+    map.stop();
+    const before = box.getBoundingClientRect();
+    document.body.classList.toggle('immersive', on);
+    eye.setAttribute('aria-pressed', String(on));
+    // O mapa cresce por baixo da barra (e volta): o chão e o olho ficam parados
+    // na tela. O ResizeObserver do mapa chega depois e não acha o que mudar.
+    const after = box.getBoundingClientRect();
+    const dy = after.top - before.top;
+    if (on) document.body.style.setProperty('--immersive-top', `${-dy}px`);
+    map.invalidateSize({ animate: false, pan: false });
+    if (dy) map.panBy([0, dy], { animate: false });
+  };
+  eye.addEventListener('click', () => setImmersive(!isOn()));
+  // Na instância (como o setBearing): os `map.on('click')` são muitos, e engolir
+  // o click do DOM antes do Leaflet mataria o zoom de dois toques do celular.
+  const fireDOMEvent = map._fireDOMEvent;
+  map._fireDOMEvent = function (e, type, ...rest) {
+    if (isOn() && /^(pre)?click$|^contextmenu$/.test(type)) return undefined;
+    return fireDOMEvent.call(this, e, type, ...rest);
+  };
+  // Um diálogo que abra sozinho torna o mapa inerte, e o olho com ele: aí volta tudo.
+  new MutationObserver(() => { if (isOn() && box.inert) setImmersive(false); })
+    .observe(box, { attributeFilter: ['inert'] });
+  // E não chega a quem fecha painel com um toque fora dele.
+  for (const type of ['click', 'pointerdown', 'mousedown', 'touchstart']) {
+    box.addEventListener(type, (e) => { if (isOn()) e.stopPropagation(); }, { passive: true });
+  }
+  // Antes dos outros Esc: o que eles fechariam está fora de vista. Os atalhos
+  // com Ctrl/⌘ (desfazer o traçado) também esperam.
+  window.addEventListener('keydown', (e) => {
+    if (!isOn()) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setImmersive(false); }
+    else if (e.metaKey || e.ctrlKey) e.stopPropagation();
+  }, true);
 }
 // ─── Sidebar toggle (mobile drawer + desktop hide) ───────────────────────────
 // Two distinct states so behavior matches each viewport:
