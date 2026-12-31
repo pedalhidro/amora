@@ -68,6 +68,10 @@
       "name": "eye",
       "description": "Ver sem os pontos de edição."
     },
+    "map-only": {
+      "name": "eye",
+      "description": "Só o mapa: esconder botões e painéis."
+    },
     "search": {
       "name": "search",
       "description": "Buscar endereço."

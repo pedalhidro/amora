@@ -1524,7 +1524,14 @@ writes RDF directly. App.js reads `ph:Video` from `uploads.ttl` only.
     `refreshRideList`: na LISTA, período E busca; no MAPA, a busca só vale com a
     lista à vista (`routesSidebarOpen`). O que se acha está em `rideHaystack`.
     Filtro novo entra ali, nunca num `setRouteVisible` solto.
-  - **Coluna de botões do mapa:** busca, zoom, localização, norte. A
+  - **O olho (`#eye-btn`, v501):** `body.immersive` deixa só o mapa, o olho e o
+    crédito à vista (o crédito fica: ver "Crédito ao OpenStreetMap"). Esconde por
+    `visibility`, sem fechar nada, e tudo o que é filho do `body` ou do `#map` já
+    entra na regra: elemento flutuante novo não precisa de nada. O olho não pode
+    mudar de lugar (fica antes do norte na coluna; `--immersive-top`). O toque no
+    mapa é barrado no `map._fireDOMEvent`; quem ouvir `click` do DOM no contêiner
+    do mapa, na captura, confere `body.immersive` (como o mosaico).
+  - **Coluna de botões do mapa:** busca, zoom, localização, olho, norte. A
     barra de cima está sempre à vista (escondê-la saiu na v497).
   - **Largura das folhas no celular:** de ponta a ponta, por uma regra só
     (`.modal:not(.modal-window) > .modal-content`); a largura que cada
