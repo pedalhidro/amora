@@ -6131,7 +6131,7 @@ function showPhotos() {
     applyPhotoVisibility();
     recomputeSparqlFilterIfNeeded();
     if (photoMarkers.length === 0) {
-      showToast('Nenhuma imagem carregada (suba via upload_images.html)');
+      showToast('Nenhuma foto carregada ainda. Use + Novo para enviar.');
     }
   });
 }
@@ -22415,54 +22415,94 @@ let _syncModalBackdrop = null;   // setupModalA11y expõe o seu syncBackdrop aqu
 // Eventos de toque, não de ponteiro: com o pan nativo o navegador cancela os
 // pointermove; aqui o touchmove é não-passivo e segura o gesto.
 (function setupSheetDrag() {
-  const HANDLE_ZONE_PX = 44;
+  const HANDLE_ZONE_PX = 52;
   const SHEET_CLOSE_DY = 96;
+  const LOCK_SLOP_PX = 8;
   let drag = null;
+  let rafId = 0;
   // Painel vivo em folha (também entre 761 e 999 px, onde as outras não são).
   const paneOf = (sheet) => (sheet?.parentElement?.dataset.pane === 'sheet' ? sheet.parentElement : null);
   const sheetOf = (t) => t?.closest?.('.modal > .modal-content:not(.maximized), #sidebar, .layer-panel');
+  const isAtTop = (target, sheet) => {
+    for (let el = target; el && el !== sheet; el = el.parentElement) {
+      if (el.scrollTop > 0) return false;
+    }
+    return sheet.scrollTop <= 0;
+  };
+  const applyTransform = () => {
+    rafId = 0;
+    if (!drag || !drag.moved) return;
+    const y = drag.dy < 0 ? Math.max(-36, drag.dy * 0.35) : drag.dy;
+    drag.sheet.style.transform = `translateY(${y}px)`;
+  };
   document.addEventListener('touchstart', (e) => {
     drag = null;
     if (e.touches.length !== 1) return;
     const sheet = sheetOf(e.target);
-    if (!sheet || sheet.scrollTop > 0 || !(isMobileViewport() || paneOf(sheet))) return;
-    const y = e.touches[0].clientY;
-    if (y - sheet.getBoundingClientRect().top > HANDLE_ZONE_PX) return;
-    if (e.target.closest('button, a, input, select, textarea, summary, [role="button"]')) return;
-    drag = { sheet, y0: y, t0: performance.now(), dy: 0, moved: false };
+    if (!sheet || !(isMobileViewport() || paneOf(sheet))) return;
+    if (!isAtTop(e.target, sheet)) return;
+    if (e.target.closest('button, a, input, select, textarea, summary, [role="button"], .dual-range, .layer-row-drag')) return;
+    const t = e.touches[0];
+    const inHandle = (t.clientY - sheet.getBoundingClientRect().top) <= HANDLE_ZONE_PX;
+    drag = { sheet, x0: t.clientX, y0: t.clientY, t0: performance.now(), dy: 0, moved: false, inHandle };
   // Na captura: o painel de Camadas é um controle do Leaflet, que segura o
   // touchstart ali (disableClickPropagation) — borbulhando ele nunca chega.
   }, { passive: true, capture: true });
   document.addEventListener('touchmove', (e) => {
     if (!drag) return;
     if (e.touches.length !== 1) { settle(false); return; }
-    drag.dy = e.touches[0].clientY - drag.y0;
-    if (drag.dy < 0 && paneOf(drag.sheet) && e.cancelable) e.preventDefault();
-    if (drag.dy <= 0) { if (drag.moved) drag.sheet.style.transform = 'translateY(0px)'; return; }
+    const t = e.touches[0];
+    const dx = t.clientX - drag.x0;
+    const dy = t.clientY - drag.y0;
+    const pane = paneOf(drag.sheet);
+    if (!drag.moved) {
+      if (Math.abs(dx) < LOCK_SLOP_PX && Math.abs(dy) < LOCK_SLOP_PX) return;
+      if (Math.abs(dx) > Math.abs(dy) * 1.15) { drag = null; return; }
+      if (dy < 0 && !pane) { drag = null; return; }
+      if (!drag.inHandle && !isAtTop(e.target, drag.sheet)) { drag = null; return; }
+      drag.moved = true;
+      drag.sheet.style.transition = 'none';
+    }
+    drag.dy = dy;
+    if (dy <= 0 && !pane) {
+      drag.dy = 0;
+      if (!rafId) rafId = requestAnimationFrame(applyTransform);
+      return;
+    }
     if (e.cancelable) e.preventDefault();
-    drag.moved = true;
-    drag.sheet.style.transition = 'none';
-    drag.sheet.style.transform = `translateY(${drag.dy}px)`;
+    if (!rafId) rafId = requestAnimationFrame(applyTransform);
   }, { passive: false, capture: true });
   function settle(close) {
     const d = drag;
     drag = null;
+    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
     if (!d || !d.moved) return;
     const { sheet } = d;
     const clear = () => { sheet.style.transition = ''; sheet.style.transform = ''; };
+    const reduced = typeof prefersReducedMotion === 'function' && prefersReducedMotion();
     if (!close) {
-      sheet.style.transition = 'transform 160ms ease-out';
+      if (reduced) { clear(); return; }
+      sheet.style.transition = 'transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1)';
       sheet.style.transform = 'translateY(0px)';
-      setTimeout(clear, 180);
+      setTimeout(clear, 200);
       return;
     }
-    const dot = sheet.querySelector(':scope > .close-dot');
-    const modal = sheet.closest('.modal');
-    if (dot) dot.click();
-    else if (modal) { const fn = _modalClosers.get(modal); if (fn) fn(); else modal.click(); }
-    // Fechou: solta o estilo (a classe da folha fechada assume). Um formulário
-    // que perguntou e ficou aberto volta pro lugar.
-    setTimeout(clear, 0);
+    const doClose = () => {
+      const dot = sheet.querySelector(':scope > .close-dot');
+      const modal = sheet.closest('.modal');
+      if (dot) dot.click();
+      else if (modal) { const fn = _modalClosers.get(modal); if (fn) fn(); else modal.click(); }
+      setTimeout(clear, 0);
+    };
+    // Sidebar e Camadas já animam saída por classe CSS (transform).
+    if (sheet.id === 'sidebar' || sheet.classList.contains('layer-panel') || reduced) {
+      sheet.style.transition = '';
+      doClose();
+      return;
+    }
+    sheet.style.transition = 'transform 180ms cubic-bezier(0.4, 0, 1, 1)';
+    sheet.style.transform = 'translateY(100%)';
+    setTimeout(doClose, 180);
   }
   const onEnd = () => {
     if (!drag) return;

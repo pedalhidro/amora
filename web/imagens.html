@@ -35,6 +35,7 @@
   html, body { margin: 0; background: var(--bg); color: var(--text);
     font: var(--ui-text-label)/1.5 var(--ui-font-text); }
   button, input, select, textarea { font-family: inherit; }
+  :where(a, button, input, select, summary) { touch-action: manipulation; }
   h1, h2, .g-title { font-family: var(--ui-font-display); font-weight: 600; line-height: 1.25; }
   .tb-count, .sel-count, .g-count, .lb-count, .tb-nfilters, .range-end { font-family: var(--ui-font-data); }
   /* Rolar até a ponta não "vaza" pro app-pai (embutida no modal) nem dispara o

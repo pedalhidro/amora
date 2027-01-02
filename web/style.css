@@ -681,6 +681,11 @@ body.modal-open { overflow: hidden; }
    toque) sem cobrir o começo do conteúdo — ver "Bolinhas no toque" acima. */
 @media (pointer: coarse) {
   .modal-content header { height: 48px; padding: 6px 52px 0 16px; }
+  .modal-content:not(.upload-modal-content) > header {
+    position: sticky;
+    top: 0;
+    background: var(--ui-surface-panel);
+  }
   .modal-content header h2 {
     font: 600 var(--ui-text-lead)/1.1 var(--ui-font-display);
     letter-spacing: 0;
@@ -691,11 +696,16 @@ body.modal-open { overflow: hidden; }
   #upload-modal .modal-content header,
   #tour-modal .modal-content header,
   #route-modal .modal-content header { padding-left: 16px; padding-right: 96px; }
-  .modal-content > header + *:not(iframe) { padding-top: 48px; }
+  .modal-content:not(.upload-modal-content) > header + *:not(iframe) { padding-top: 8px; }
   .upload-modal-content { padding-top: 48px; }
   .upload-modal-content.maximized { padding-top: calc(48px + env(safe-area-inset-top, 0px)); }
+  #route-modal .modal-content.maximized > header {
+    top: 0;
+    height: calc(48px + env(safe-area-inset-top, 0px));
+    padding-top: calc(6px + env(safe-area-inset-top, 0px));
+  }
   #route-modal .modal-content.maximized > .route-modal-body {
-    padding-top: calc(48px + env(safe-area-inset-top, 0px));
+    padding-top: 8px;
   }
 }
 
@@ -853,6 +863,11 @@ body.modal-open { overflow: hidden; }
 .dual-range input[type="range"]::-moz-range-track {
   background: transparent;
 }
+@media (pointer: coarse) {
+  .dual-range { height: 36px; }
+  .dual-range input[type="range"]::-webkit-slider-thumb { width: 24px; height: 24px; }
+  .dual-range input[type="range"]::-moz-range-thumb { width: 24px; height: 24px; }
+}
 
 /* Routes hidden by the date filter — drop from sidebar entirely
    so the visible list stays compact. */
@@ -946,6 +961,7 @@ body.modal-open { overflow: hidden; }
     top: auto;
     width: auto;
     max-height: 62vh;                /* Passeios é um destino: mais que as 4 linhas dos 40vh */
+    max-height: 62dvh;
     transform: translateY(100%);
     transition: transform var(--ui-motion-slow) var(--ui-motion-ease);
     z-index: var(--ui-layer-sheet);
@@ -1070,6 +1086,7 @@ body.modal-open { overflow: hidden; }
     width: 100%;
     max-width: 100%;
     max-height: 40vh;
+    max-height: 40dvh;
     border-radius: 12px 12px 0 0;
     border-bottom: none;
     box-shadow: 0 -2px 18px var(--ui-shadow-color-panel);
@@ -1099,6 +1116,7 @@ body.modal-open { overflow: hidden; }
   #gpx-connect-modal .modal-content,
   #tour-article-modal .modal-content {
     max-height: 70vh;
+    max-height: 70dvh;
   }
   /* A colagem e os botões dela cabem sem rolar. */
   #ride-collage-modal .modal-content { max-height: 92vh; max-height: 92dvh; }
@@ -1116,14 +1134,14 @@ body.modal-open { overflow: hidden; }
     position: sticky;
     bottom: 0;
     display: block;
-    height: 30px;
-    margin-top: -30px;
-    padding-top: 12px;
+    height: 44px;
+    margin-top: -44px;
+    padding-top: 22px;
     text-align: center;
     font-size: var(--ui-text-small);
     font-weight: 600;
     color: var(--ui-content-muted);
-    background: linear-gradient(var(--ui-surface-fade), var(--ui-surface-panel) 65%);
+    background: linear-gradient(var(--ui-surface-fade), var(--ui-surface-panel) 46%);
     pointer-events: none;
     z-index: var(--ui-layer-inner-fade);
   }
@@ -1131,7 +1149,9 @@ body.modal-open { overflow: hidden; }
   .upload-modal-content {
     width: 100%;
     height: 70vh;
+    height: 70dvh;
     max-height: 70vh;
+    max-height: 70dvh;
     border-radius: 12px 12px 0 0;
   }
 }
@@ -1145,6 +1165,7 @@ body.modal-open { overflow: hidden; }
   width: min(92vw, 540px);
   max-width: 92vw;
   max-height: 85vh;
+  max-height: 85dvh;
   overflow-y: auto;
   padding: 0;
   background: var(--ui-surface-panel);
@@ -1432,11 +1453,13 @@ body.modal-open { overflow: hidden; }
 }
 /* Botões de toggle (Animação, Camadas, Rotas, Traçar GPX/Cancelar) acendem
    em laranja quando estão ativos; "desligado" fica igual aos botões comuns
-   (sem opacidade reduzida). */
-.topbar-actions .secondary-btn[aria-pressed="true"] {
-  background: var(--ui-state-hover-bar);
-  border-color: var(--ui-accent-default);
-  color: var(--ui-accent-default);
+   (sem opacidade reduzida). No celular (barra inferior) fica só cor + negrito. */
+@media (min-width: 761px) {
+  .topbar-actions .secondary-btn[aria-pressed="true"] {
+    background: var(--ui-state-hover-bar);
+    border-color: var(--ui-accent-default);
+    color: var(--ui-accent-default);
+  }
 }
 
 /* Layer panel hide toggle (driven by body.layers-hidden). */
@@ -2440,11 +2463,11 @@ body.immersive #eye-btn .icon {
 /* Folha do celular: com linhas de 44px, 40vh mostrava só ~6 camadas (as de
    conteúdo — Imagens, Pessoas ao vivo — ficam no fim da lista). */
 @media (pointer: coarse) and (max-width: 760px) {
-  body .layer-panel { max-height: 55vh; }
+  body .layer-panel { max-height: 55vh; max-height: 55dvh; }
 }
 /* Celular pequeno deitado: 55vh não chegavam à primeira camada. */
 @media (max-width: 760px) and (max-height: 500px) {
-  body .layer-panel { max-height: 78vh; }
+  body .layer-panel { max-height: 78vh; max-height: 78dvh; }
 }
 @media (pointer: coarse) {
   .layer-panel .layer-scroll > .layer-credit :is(a, .credit-more) { display: inline-block; padding: 12px 0; }
@@ -2457,8 +2480,6 @@ body.immersive #eye-btn .icon {
   font-size: 13px;
   line-height: 1.55;
   color: var(--ui-content-primary);
-  max-height: 75vh;
-  overflow-y: auto;
 }
 .help-body h3 {
   font-size: 13px;
@@ -3802,13 +3823,26 @@ body.poster-mode .poster-layers .layer-panel-title { display: none !important; }
     border-radius: var(--ui-radius-pill);
     background: var(--ui-border-default);
     pointer-events: none;
+    z-index: var(--ui-layer-inner-fade);
   }
   .modal-content.maximized::before { display: none; }
 }
 button, .nav-item, .subir-action, .layer-row, #routes-list li {
+  -webkit-tap-highlight-color: transparent;
   transition: background-color var(--ui-motion-fast) var(--ui-motion-ease),
               border-color var(--ui-motion-fast) var(--ui-motion-ease),
-              color var(--ui-motion-fast) var(--ui-motion-ease);
+              color var(--ui-motion-fast) var(--ui-motion-ease),
+              transform var(--ui-motion-fast) var(--ui-motion-ease);
+}
+@media (pointer: coarse) {
+  .topbar-actions .nav-item:active,
+  .subir-action:active,
+  .layer-row:active,
+  #routes-list li:active { background-color: var(--ui-surface-tint-strong); }
+  .topbar-actions .nav-novo:active,
+  .primary-btn:active,
+  .ride-action:active,
+  .welcome-choices button:active { transform: scale(0.97); }
 }
 
 /* ── Avisos (toast): três tipos, um sinal cada ───────────────────────────────
@@ -3837,9 +3871,25 @@ button, .nav-item, .subir-action, .layer-row, #routes-list li {
   animation: spin 0.9s linear infinite;
 }
 @media (max-width: 760px) {
-  /* No celular o pé da tela é da navegação e da barra do editor: avisos em cima. */
-  .toast { bottom: auto; top: calc(12px + env(safe-area-inset-top, 0px)); width: max-content; max-width: calc(100vw - 24px); }
-  .action-toasts { bottom: auto; top: calc(12px + env(safe-area-inset-top, 0px)); }
+  /* No celular o pé da tela é da navegação e da barra do editor: avisos em cima,
+     estreitos o bastante pra não cobrirem a busca (esquerda) nem as camadas (direita). */
+  .toast { bottom: auto; top: calc(12px + env(safe-area-inset-top, 0px)); width: max-content; max-width: calc(100vw - 128px); }
+  .action-toasts { bottom: auto; top: calc(12px + env(safe-area-inset-top, 0px)); max-width: calc(100vw - 128px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ui-motion-fast: 0ms;
+    --ui-motion-base: 0ms;
+    --ui-motion-slow: 0ms;
+  }
+  .modal:not([hidden]),
+  .modal:not([hidden]) > .modal-content,
+  .toast,
+  .toast[data-kind="working"]::before,
+  .action-menu,
+  .band-chip.pop,
+  .scene-chip,
+  .map-credit { animation: none; }
 }
 
 /* ── Faixas de kJ ────────────────────────────────────────────────────────────
@@ -4062,6 +4112,7 @@ code, kbd, .data, .trace-metrics, .range-value, .route-number.sidebar-badge,
   min-width: 232px;
   max-width: min(320px, calc(100vw - 16px));
   max-height: calc(100vh - 16px);
+  max-height: calc(100dvh - 16px);
   overflow-y: auto;
   padding: 6px;
   border-radius: var(--ui-radius-sheet);
@@ -4585,7 +4636,7 @@ body.trace-no-media .layer-row[data-id="photos"] > label > span::after { content
   .modal-content header .header-action:hover { background: var(--ui-state-hover); }
 }
 @media (max-width: 760px) {
-  .modal-content header .header-action { min-height: 36px; padding: 6px 10px; font-size: var(--ui-text-label); }
+  .modal-content header .header-action { min-height: var(--ui-target-min); padding: 0 10px; font-size: var(--ui-text-label); }
   .modal-content header .header-action .icon { width: 18px; height: 18px; }
 }
 .saved-route-band { margin-left: 2px; vertical-align: baseline; }
@@ -4665,6 +4716,9 @@ body.modal-open .creditos-bar { display: none; }   /* a folha aberta é mais est
   .leaflet-container .pool-badge { margin: 4px 10px 0 0; }
   .pool-badge .creditos-badge { --creditos-badge-bg: var(--ui-surface-panel); padding: 5px 11px; }
 }
+@media (pointer: coarse) {
+  .pool-badge .creditos-badge { min-height: var(--ui-target-min); display: inline-flex; align-items: center; gap: 4px; }
+}
 
 /* Em espera sem créditos: as camadas marcadas com data-pool e os envios do
    "+ Novo" esmaecem, mas seguem tocáveis — o toque explica o motivo e leva à
@@ -4742,11 +4796,13 @@ body.pool-empty #tour-article :is(img[src*="/photos/"], img[src*="/clips/"]) { d
   width: 100%;
   max-width: none;
   max-height: 38vh;
+  max-height: 38dvh;
   margin: 0 6px;
   border-radius: 12px 12px 0 0;
   border-bottom: 0;
+  transition: max-height var(--ui-motion-base) var(--ui-motion-ease);
 }
-.modal-window[data-pane="sheet"].is-tall > .modal-content { max-height: min(70vh, calc(100% - 64px)); }
+.modal-window[data-pane="sheet"].is-tall > .modal-content { max-height: min(70vh, calc(100% - 64px)); max-height: min(70dvh, calc(100% - 64px)); }
 body.drawing .modal-window[data-pane="sheet"] > .modal-content { border-bottom: 1px solid var(--ui-border-default); }
 @media (max-width: 760px) {
   body.drawing .modal-window[data-pane="sheet"] > .modal-content { border-radius: 12px; padding-bottom: 0; }
