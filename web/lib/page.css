@@ -14,3 +14,4 @@ code, kbd, pre, .data, td.num, .num {
 small { font-size: var(--ui-text-small); }
 input[type="checkbox"], input[type="radio"], input[type="range"], progress { accent-color: var(--ui-accent-default); }
 :where(a, button, input, select, textarea, summary):focus-visible { outline: 2px solid var(--ui-accent-default); outline-offset: 2px; }
+:where(a, button, input, select, summary) { touch-action: manipulation; }
